@@ -1,11 +1,12 @@
-import type {
-  ChokepointCode,
-  Facility,
-  RiskSignal,
-  RiskSignalKind,
-  RiskStatus,
-  SupplyLane,
-  TransportMode,
+import {
+  sectorsMatch,
+  type ChokepointCode,
+  type Facility,
+  type RiskSignal,
+  type RiskSignalKind,
+  type RiskStatus,
+  type SupplyLane,
+  type TransportMode,
 } from "@kulgo/shared";
 import { isPointInWktPolygon } from "./geo.js";
 
@@ -390,7 +391,12 @@ export function matchFacilityRiskSignals(
         continue;
       }
 
-      if (facility.sector && signal.affectedSectors.includes(facility.sector)) {
+      if (
+        facility.sector &&
+        signal.affectedSectors.some((affected) =>
+          sectorsMatch(facility.sector, affected),
+        )
+      ) {
         matches.push({
           facilityId: facility.facilityId,
           signalId: signal.signalId,

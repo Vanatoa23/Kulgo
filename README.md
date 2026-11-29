@@ -40,6 +40,7 @@ pnpm --filter @kulgo/web test:e2e:map # Verify worker loading & GeoJSON renderin
 * [Product & Engineering Roadmap](docs/ROADMAP.md)
 * [AI & Engineering Decision Ledger (Append-Only)](docs/AI_LEDGER.md)
 * [Architecture](docs/ARCHITECTURE.md)
+* [Domain Glossary & Authoritative Taxonomy](docs/DOMAIN_GLOSSARY.md)
 * [Privacy Contract](docs/PRIVACY_CONTRACT.md)
 * [Deployment & Operations Guide](docs/DEPLOYMENT.md)
 * [Architecture Decisions](docs/DECISIONS.md)

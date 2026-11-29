@@ -1,5 +1,6 @@
 import {
   FACTOR_MATRIX_VERSION,
+  resolveCanonicalSector,
   resolveFacilityRole,
   resolveLaneDirection,
   type CbamCoveredCategory,
@@ -338,7 +339,24 @@ export function resolveMaterialArchetype(
     };
   }
 
-  // 4. Broad sector fallback
+  // 4. Broad sector fallback (canonical NACE Rev. 2.1 / ISIC / NAICS / GICS aware)
+  const canonicalSector = resolveCanonicalSector(supplierFacility?.sector);
+  if (canonicalSector === "BASIC_METALS" || canonicalSector === "FABRICATED_METALS") {
+    return { archetype: "FABRICATED_CNC_METAL_PARTS", cbamCategory: null, eudrCommodity: null, matchConfidence: "SECTOR_FALLBACK" };
+  }
+  if (
+    canonicalSector === "ELECTRONICS_AND_OPTICS" ||
+    canonicalSector === "ELECTRICAL_EQUIPMENT_AND_BATTERIES"
+  ) {
+    return { archetype: "PCB_SEMICONDUCTOR_ELECTRONICS", cbamCategory: null, eudrCommodity: null, matchConfidence: "SECTOR_FALLBACK" };
+  }
+  if (canonicalSector === "CHEMICALS" || canonicalSector === "RUBBER_AND_PLASTICS") {
+    return { archetype: "PLASTICS_POLYMERS_RESINS", cbamCategory: null, eudrCommodity: null, matchConfidence: "SECTOR_FALLBACK" };
+  }
+  if (canonicalSector === "PAPER_AND_PACKAGING") {
+    return { archetype: "PACKAGING_CARDBOARD_PAPER", cbamCategory: null, eudrCommodity: null, matchConfidence: "SECTOR_FALLBACK" };
+  }
+
   const sector = (supplierFacility?.sector ?? "").toLowerCase();
   if (sector.includes("metal")) {
     return { archetype: "FABRICATED_CNC_METAL_PARTS", cbamCategory: null, eudrCommodity: null, matchConfidence: "SECTOR_FALLBACK" };

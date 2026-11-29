@@ -1,4 +1,9 @@
-import type { ConfidenceLevel, EsgSummary, TransportMode } from "@kulgo/shared";
+import {
+  getSectorBaselineKey,
+  type ConfidenceLevel,
+  type EsgSummary,
+  type TransportMode,
+} from "@kulgo/shared";
 import {
   LEVEL0_DEFAULT_BUYER_SHARE,
   SECTOR_BASELINE_SCOPE12_TCO2E,
@@ -125,7 +130,7 @@ export function computeSupplierScope3Attribution(
   // 4. Keep empty/cycle-broken inventories empty; otherwise use a public proxy.
   if (safeRawTotal === 0) return 0;
   const sectorBaseline =
-    SECTOR_BASELINE_SCOPE12_TCO2E[supplier.sector ?? "Manufacturing"] ??
+    SECTOR_BASELINE_SCOPE12_TCO2E[getSectorBaselineKey(supplier.sector)] ??
     SECTOR_BASELINE_SCOPE12_TCO2E.Manufacturing!;
   return sectorBaseline * LEVEL0_DEFAULT_BUYER_SHARE;
 }
@@ -162,7 +167,7 @@ export function computeEsgSummary(input: EsgRollupInput): EsgSummary {
     } else {
       const fallback =
         reportedScope12 ??
-        SECTOR_BASELINE_SCOPE12_TCO2E[supplier.sector ?? "Manufacturing"] ??
+        SECTOR_BASELINE_SCOPE12_TCO2E[getSectorBaselineKey(supplier.sector)] ??
         SECTOR_BASELINE_SCOPE12_TCO2E.Manufacturing!;
       upstreamScope3Tco2e += computeSupplierScope3Attribution(
         supplier,

@@ -9,4 +9,5 @@ export * from "./entity-alias.js";
 
 export * from "./registry.js";
 export * from "./catalogue.js";
+export * from "./sector.js";
 export * from "./training-vault.js";
