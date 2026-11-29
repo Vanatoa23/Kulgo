@@ -296,7 +296,10 @@ export function parsePortWatchGeoJson(
         regionCode: code,
         affectedCountryCodes: [],
         affectedChokepoints: [code],
-        affectedSectors: ["Maritime", "Logistics"],
+        affectedSectors: [
+          "MARITIME_AND_WATER_TRANSPORT",
+          "WAREHOUSING_AND_LOGISTICS",
+        ],
         polygonWkt: cp.polygonWkt,
         sourceUrls: ["https://portwatch.imf.org/"],
         publishedAt,

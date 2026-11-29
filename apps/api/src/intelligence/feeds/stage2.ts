@@ -1,6 +1,8 @@
 import { CHOKEPOINT_REGISTRY } from "@kulgo/engine";
 import {
   ChokepointCodeSchema,
+  KULGO_SECTOR_TAXONOMY,
+  normalizeSectorList,
   RiskSignalKindSchema,
   RiskSignalLifecycleSchema,
   RiskSignalSchema,
@@ -299,18 +301,26 @@ export function preFilterUnstructuredItems(
   ).accepted;
 }
 
-export const STAGE2_PROMPT_TEMPLATE_VERSION = "stage2-v1";
+export const STAGE2_PROMPT_TEMPLATE_VERSION = "stage2-v2";
 
-const STAGE2_SYSTEM_PROMPT = `You are Kulgo's Supply Chain Disruption Intelligence classifier.
+const VALID_CHOKEPOINT_LIST = ChokepointCodeSchema.options.join(" | ");
+const VALID_SECTOR_LIST = KULGO_SECTOR_TAXONOMY.map(
+  (s) => `${s.code} (NACE 2.1: ${s.naceRev21Codes.join("/")})`,
+).join(", ");
+
+export const STAGE2_SYSTEM_PROMPT = `You are Kulgo's Supply Chain Disruption Intelligence classifier.
 Extract ONLY real, operational supply-chain disruptions (sanctions, maritime chokepoints, port congestion, extreme weather, labor strikes, factory/grid outages, logistics cyberattacks, or corporate insolvencies).
 Ignore routine market commentary, opinion pieces, or unrelated news.
 Each input article includes an explicit "articleId".
 For every extracted disruption, you MUST return the matching "articleId" and a verbatim "evidenceQuote" substring copied directly from that input article's title or summary.
 Do NOT invent or return "sourceUrl", "publishedAt", or any extra fields.
 Return strict JSON matching: { "signals": [ { "articleId", "evidenceQuote", "kind", "severity", "title", "description", "affectedCountryCodes", "affectedChokepoints", "affectedSectors", "lifecycle", "eventStartAt", "eventEndAt", "confidence" } ] }.
-Valid kind: SANCTIONS | GEOPOLITICAL | MARITIME_CHOKEPOINT | PORT_CONGESTION | CLIMATE | LABOR_INDUSTRIAL | CYBER_FINANCIAL.
-Valid severity: GREEN | YELLOW | RED.
-Valid lifecycle: PLANNED | ACTIVE | RESOLVED.
+Valid kind: ${RiskSignalKindSchema.options.join(" | ")}.
+Valid severity: ${RiskStatusSchema.options.join(" | ")}.
+Valid lifecycle: ${RiskSignalLifecycleSchema.options.join(" | ")}.
+Valid affectedChokepoints (use ONLY these exact codes or []): ${VALID_CHOKEPOINT_LIST}.
+Valid affectedSectors (use ONLY these canonical NACE Rev. 2.1 sector codes or []): ${VALID_SECTOR_LIST}.
+Set affectedCountryCodes to ISO 3166-1 alpha-2 codes (e.g. "EE", "DE", "CN") or [].
 Set eventStartAt / eventEndAt to ISO-8601 UTC datetimes only when the article states when the disruption starts or ends; otherwise null.`;
 
 function normalizeForQuoteMatch(text: string): string {
@@ -533,7 +543,7 @@ export async function classifyUnstructuredItems(
               c.toUpperCase(),
             ),
             affectedChokepoints: item.affectedChokepoints,
-            affectedSectors: item.affectedSectors,
+            affectedSectors: normalizeSectorList(item.affectedSectors),
             polygonWkt: resolveSignalPolygonWkt(item.affectedChokepoints),
             sourceUrls: [matchedArticle.sourceUrl],
             evidenceQuotes: [item.evidenceQuote.trim()],

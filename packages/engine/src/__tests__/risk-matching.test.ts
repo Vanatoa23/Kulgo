@@ -78,6 +78,9 @@ describe("consistent alert and financial risk matching (#38)", () => {
     ["country", { ...signal, polygonWkt: "POLYGON EMPTY", affectedCountryCodes: ["CN"] }],
     ["region", { ...signal, polygonWkt: "POLYGON EMPTY", regionCode: "CN-SOUTH" }],
     ["sector", { ...signal, polygonWkt: "POLYGON EMPTY", affectedSectors: ["Electronics"] }],
+    ["canonical sector code", { ...signal, polygonWkt: "POLYGON EMPTY", affectedSectors: ["ELECTRONICS_AND_OPTICS"] }],
+    ["NACE Rev. 2.1 sector code", { ...signal, polygonWkt: "POLYGON EMPTY", affectedSectors: ["C26.11"] }],
+    ["NAICS sector code", { ...signal, polygonWkt: "POLYGON EMPTY", affectedSectors: ["NAICS:3344"] }],
     ["relevant chokepoint", { ...signal, polygonWkt: "POLYGON EMPTY", affectedChokepoints: ["SUEZ_CANAL"] }],
   ] as const)("matches %s for both alerts and exposure, once per signal", (_, fixture) => {
     const matched = RiskSignalSchema.parse(fixture);

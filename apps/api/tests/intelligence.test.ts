@@ -3,7 +3,11 @@ import { InMemoryInvitationRepository } from "../src/invites/repository.js";
 import { InMemoryWorkspaceRepository } from "../src/workspace/repository.js";
 import { buildOrgSlug, InMemoryAuthRepository } from "../src/auth/repository.js";
 import { matchFacilityRiskSignals } from "@kulgo/engine";
-import { RiskSignalSchema } from "@kulgo/shared";
+import {
+  ChokepointCodeSchema,
+  RiskSignalSchema,
+  SectorCodeSchema,
+} from "@kulgo/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { InMemoryRiskSignalRepository } from "../src/analytics/risk-signals.js";
@@ -25,6 +29,7 @@ import {
 import {
   classifyUnstructuredItems,
   preFilterUnstructuredItems,
+  STAGE2_SYSTEM_PROMPT,
   Stage2ExtractionBatchSchema,
 } from "../src/intelligence/feeds/stage2.js";
 import { LlmRouter, type LlmProviderAdapter } from "../src/intelligence/llm-router.js";
@@ -961,4 +966,69 @@ describe("structured event identity", () => {
     expect((await repo.listActive()).map(s => s.polygonWkt)).toEqual([wind.polygonWkt, flood.polygonWkt]);
   });
 });
+
+describe("Stage 2 canonical vocabulary sync & NACE Rev. 2.1 sector normalization", () => {
+  it("embeds every ChokepointCode and canonical SectorCode in STAGE2_SYSTEM_PROMPT to prevent schema drift", () => {
+    for (const chokepoint of ChokepointCodeSchema.options) {
+      expect(STAGE2_SYSTEM_PROMPT).toContain(chokepoint);
+    }
+    for (const sector of SectorCodeSchema.options) {
+      expect(STAGE2_SYSTEM_PROMPT).toContain(sector);
+    }
+  });
+
+  it("normalizes extracted affectedSectors across NACE Rev. 2.1, NAICS, and legacy labels while dropping unknown strings", async () => {
+    const mockRouter = new LlmRouter([
+      {
+        name: "gemini",
+        model: "gemini-2.5-flash-lite",
+        async completeJson() {
+          return JSON.stringify({
+            signals: [
+              {
+                articleId: "norm-1",
+                evidenceQuote: "Semiconductor fab halted after power outage",
+                kind: "LABOR_INDUSTRIAL",
+                severity: "RED",
+                title: "Fab Outage in Dresden",
+                description: "Power grid fault halted semiconductor production.",
+                affectedCountryCodes: ["de"],
+                affectedChokepoints: [],
+                affectedSectors: [
+                  "C26.11",
+                  "Electronics",
+                  "D35",
+                  "HallucinatedNonExistentSector123",
+                ],
+                lifecycle: "ACTIVE",
+                confidence: 0.9,
+              },
+            ],
+          });
+        },
+      },
+    ]);
+
+    const res = await classifyUnstructuredItems(
+      [
+        {
+          articleId: "norm-1",
+          title: "Semiconductor fab halted after power outage",
+          summary: "Dresden wafer plant offline for 24 hours.",
+          sourceUrl: "https://news.example/dresden-outage",
+          publishedAt: "2026-11-21T07:00:00Z",
+        },
+      ],
+      mockRouter,
+      "2026-11-21T08:00:00Z",
+    );
+
+    expect(res.signals).toHaveLength(1);
+    expect(res.signals[0]!.affectedSectors).toEqual([
+      "ELECTRONICS_AND_OPTICS",
+      "ENERGY_AND_UTILITIES",
+    ]);
+  });
+});
+
 
