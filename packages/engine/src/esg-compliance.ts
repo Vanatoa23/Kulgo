@@ -1,5 +1,6 @@
 import {
   FACTOR_MATRIX_VERSION,
+  getSectorBaselineKey,
   resolveCanonicalSector,
   resolveFacilityRole,
   resolveLaneDirection,
@@ -1155,7 +1156,7 @@ export function evaluateEsgAndCompliance(
           } else {
             // A reported inventory is not a buyer allocation. Without a usable basis,
             // retain the public scaled proxy rather than substituting that inventory.
-            const sectorKey = supplier.sector ?? "Manufacturing";
+            const sectorKey = getSectorBaselineKey(supplier.sector);
             const facilityBaseline =
               SECTOR_BASELINE_SCOPE12_TCO2E[sectorKey] ??
               SECTOR_BASELINE_SCOPE12_TCO2E.Manufacturing!;

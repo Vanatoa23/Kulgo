@@ -867,6 +867,25 @@ const PREFIXED_SCHEME_MAP: Record<string, SectorCodeScheme> = {
   GICS: "GICS",
 };
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const ALIAS_PHRASE_PATTERNS: readonly {
+  readonly code: SectorCode;
+  readonly length: number;
+  readonly pattern: RegExp;
+}[] = KULGO_SECTOR_TAXONOMY.flatMap((def) =>
+  def.aliases
+    .map((alias) => alias.toLowerCase())
+    .filter((a) => a.length >= 3)
+    .map((a) => ({
+      code: def.code,
+      length: a.length,
+      pattern: new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(a)}(?:$|[^a-z0-9])`),
+    })),
+);
+
 /**
  * Resolves any canonical `SectorCode`, explicit scheme-prefixed code
  * (`"NACE:C26"`, `"ISIC:26"`, `"NAICS:3344"`, `"GICS:4530"`, `"EMTAK:26111"`),
@@ -944,17 +963,13 @@ export function resolveCanonicalSector(
     }
   }
 
-  // 8. Phrase / substring alias match (longest alias wins so "industrial automation" beats "industrial")
+  // 8. Phrase / word-boundary alias match (longest alias wins so "industrial automation" beats "industrial")
   let bestAliasCode: SectorCode | null = null;
   let bestAliasLength = 0;
-  for (const def of KULGO_SECTOR_TAXONOMY) {
-    for (const alias of def.aliases) {
-      const a = alias.toLowerCase();
-      if (a.length < 3) continue;
-      if (lower.includes(a) && a.length > bestAliasLength) {
-        bestAliasCode = def.code;
-        bestAliasLength = a.length;
-      }
+  for (const entry of ALIAS_PHRASE_PATTERNS) {
+    if (entry.length > bestAliasLength && entry.pattern.test(lower)) {
+      bestAliasCode = entry.code;
+      bestAliasLength = entry.length;
     }
   }
   return bestAliasCode;

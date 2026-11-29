@@ -143,4 +143,17 @@ describe("Canonical NACE Rev. 2.1 Sector Taxonomy & International Crosswalks", (
     expect(getSectorBaselineKey("H50")).toBe("Logistics");
     expect(getSectorBaselineKey("unknown")).toBe("Manufacturing");
   });
+
+  it("uses word-boundary matching for alias phrases so short aliases do not false-positive", () => {
+    expect(resolveCanonicalSector("Conflict Minerals")).toBeNull();
+    expect(resolveCanonicalSector("District Heating")).toBeNull();
+    expect(resolveCanonicalSector("Sports")).toBeNull();
+    expect(resolveCanonicalSector("Imports & Exports")).toBeNull();
+    expect(resolveCanonicalSector("European ICT Services")).toBe(
+      "ICT_AND_DIGITAL_INFRASTRUCTURE",
+    );
+    expect(resolveCanonicalSector("Baltic Ports Operations")).toBe(
+      "WAREHOUSING_AND_LOGISTICS",
+    );
+  });
 });
