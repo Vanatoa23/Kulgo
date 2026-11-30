@@ -28,10 +28,10 @@ import {
   Box,
   Building2,
   CheckCircle2,
+  Database,
   Factory,
   Package,
   Plus,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
@@ -371,20 +371,20 @@ export function NetworkHubPage({
       subtitle: "Key customers & distribution accounts",
       addLabel: "+ Add Client",
       icon: Users,
-      accentText: "text-indigo-300",
-      accentBorder: "border-indigo-500/35",
+      accentText: "text-slate-200",
+      accentBorder: "border-slate-700/90",
       items: clients,
     },
   ];
 
   return (
-    <div className="flex-1 flex min-h-0 overflow-hidden bg-slate-950">
+    <div className="flex-1 flex min-h-0 overflow-hidden bg-kulgo-canvas">
       {/* Main 3-Column Flow Workspace */}
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
         {/* Page Header + Products/Materials Quick Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-white">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-100">
               Network Hub
             </h1>
             <p className="text-xs text-slate-400">
@@ -527,12 +527,12 @@ export function NetworkHubPage({
 
         {/* Empty Workspace Onboarding Banner */}
         {facilities.length === 0 && (
-          <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/40 via-slate-900 to-sky-950/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="text-sm font-semibold text-white">
+              <div className="text-sm font-semibold text-slate-100">
                 Start with Level 0 — or explore the Estonia Product X demo
               </div>
-              <p className="text-xs text-slate-300 max-w-xl">
+              <p className="text-xs text-slate-400 max-w-xl">
                 Add a supplier, warehouse, or client with just a name and country — no volumes or costs required upfront. Or load the full demo with 30/70 warehouse splits and live risk signals.
               </p>
             </div>
@@ -540,9 +540,9 @@ export function NetworkHubPage({
               type="button"
               disabled={seedingDemo}
               onClick={onSeedDemo}
-              className="shrink-0 inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer disabled:opacity-50"
+              className="shrink-0 inline-flex items-center gap-2 rounded-md bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-950 cursor-pointer disabled:opacity-50 transition"
             >
-              <Sparkles className="h-4 w-4" />
+              <Database className="h-3.5 w-3.5" />
               {seedingDemo ? "Loading Demo..." : "Load Estonia Product X Demo"}
             </button>
           </div>
