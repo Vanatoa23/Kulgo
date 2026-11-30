@@ -18,11 +18,40 @@ export const RISK_COLORS: Record<RiskStatus, RgbColor> = {
 };
 
 /**
- * Muted steel/slate baseline colors for healthy (GREEN) corridors on the map
- * so only at-risk (AMBER/RED), hovered, or selected corridors draw visual focus.
+ * Muted steel/slate baseline color for healthy (GREEN) corridors on the map
+ * so only at-risk (YELLOW/RED), hovered, or selected corridors draw visual focus.
  */
-export const INSTITUTIONAL_BASELINE_ARC_SOURCE: RgbaColor = [100, 116, 139, 95];
-export const INSTITUTIONAL_BASELINE_ARC_TARGET: RgbaColor = [148, 163, 184, 145];
+export const INSTITUTIONAL_BASELINE_PATH_COLOR: RgbaColor = [120, 138, 162, 135];
+
+export type LaneRiskTier = "CRITICAL" | "ELEVATED" | "BASELINE";
+
+export interface LaneCommercialRiskContext {
+  atRiskVolumePct?: number | null;
+  laneCommercialState?: string | null;
+}
+
+/**
+ * Single source of truth for classifying a corridor's visual risk tier across
+ * map coloring, line width, and at-risk facility label highlighting.
+ */
+export function classifyLaneRiskTier(
+  lane: Pick<SupplyLane, "riskStatus">,
+  derived?: LaneCommercialRiskContext | null,
+): LaneRiskTier {
+  if (
+    lane.riskStatus === "RED" ||
+    derived?.laneCommercialState === "LAPSED_UNCONTRACTED"
+  ) {
+    return "CRITICAL";
+  }
+  if (
+    lane.riskStatus === "YELLOW" ||
+    (derived?.atRiskVolumePct ?? 0) > 30
+  ) {
+    return "ELEVATED";
+  }
+  return "BASELINE";
+}
 
 export interface WorkspaceFilterState {
   productId: string | null;
@@ -55,14 +84,12 @@ export interface CorridorArcDatum {
   inputName: string | null;
   sourcePosition: [number, number];
   targetPosition: [number, number];
+  /** Smooth 2D curved path in [lng, lat] coordinates for overhead (pitch: 0) readability. */
+  path: [number, number][];
+  /** Signed lateral bow ratio relative to canonical (minFacilityId -> maxFacilityId) chord. */
+  canonicalLateralOffset: number;
   color: [number, number, number];
-  sourceColor: [number, number, number, number];
-  targetColor: [number, number, number, number];
   width: number;
-  /** Lateral tilt in degrees for separating parallel/bidirectional corridors. */
-  arcTilt: number;
-  /** Subtle arc height multiplier (kept low for clean cartographic readability). */
-  arcHeight: number;
   parallelIndex: number;
   parallelCount: number;
 }
@@ -183,20 +210,80 @@ export function computeCorridorWidth(
   return Number((shareComponent + spendBoost).toFixed(2));
 }
 
+const CORRIDOR_CURVE_SEGMENTS = 24;
+
+/**
+ * Generates a smooth 2D quadratic Bezier polyline in [lng, lat] space using a
+ * Mercator-corrected perpendicular normal computed from the canonical endpoint
+ * pair (canonicalFrom -> canonicalTo). Because the normal is anchored to the
+ * canonical direction, parallel and bidirectional lanes bow onto strictly
+ * distinct sides regardless of travel direction.
+ */
+export function buildCurvedCorridorPath(
+  source: readonly [number, number],
+  target: readonly [number, number],
+  canonicalFrom: readonly [number, number],
+  canonicalTo: readonly [number, number],
+  canonicalLateralOffset: number,
+  segments = CORRIDOR_CURVE_SEGMENTS,
+): [number, number][] {
+  const [sLng, sLat] = source;
+  const [tLng, tLat] = target;
+  const [cFromLng, cFromLat] = canonicalFrom;
+  const [cToLng, cToLat] = canonicalTo;
+
+  const avgLatRad = (((sLat + tLat) / 2) * Math.PI) / 180;
+  const cosLat = Math.max(0.2, Math.cos(avgLatRad));
+
+  const dx = (cToLng - cFromLng) * cosLat;
+  const dy = cToLat - cFromLat;
+  const chordLen = Math.hypot(dx, dy);
+
+  if (chordLen < 1e-6 || Math.abs(canonicalLateralOffset) < 1e-6) {
+    return [
+      [sLng, sLat],
+      [tLng, tLat],
+    ];
+  }
+
+  // Unit perpendicular vector in isotropic (lon * cosLat, lat) plane
+  const nx = -dy / chordLen;
+  const ny = dx / chordLen;
+
+  // For a quadratic Bezier, midpoint displacement = 0.5 * controlPointOffset.
+  // Multiply by 2 so the visible midpoint bow equals canonicalLateralOffset * chordLen.
+  const controlOffset = chordLen * canonicalLateralOffset * 2;
+  const midLng = (sLng + tLng) / 2;
+  const midLat = (sLat + tLat) / 2;
+  const ctrlLng = midLng + (nx * controlOffset) / cosLat;
+  const ctrlLat = midLat + ny * controlOffset;
+
+  const path: [number, number][] = [];
+  for (let i = 0; i <= segments; i += 1) {
+    const t = i / segments;
+    const inv = 1 - t;
+    const lng = inv * inv * sLng + 2 * inv * t * ctrlLng + t * t * tLng;
+    const lat = inv * inv * sLat + 2 * inv * t * ctrlLat + t * t * tLat;
+    path.push([lng, lat]);
+  }
+  return path;
+}
+
 export function buildCorridorArcs(
   lanes: readonly SupplyLane[],
   facilitiesById: ReadonlyMap<string, Facility>,
   inputsById?: ReadonlyMap<string, SupplyInput>,
 ): CorridorArcDatum[] {
-  const validEntries: Array<{
+  interface ValidCorridorEntry {
     lane: SupplyLane;
     fromFacility: Facility;
     toFacility: Facility;
+    canonicalFrom: Facility;
+    canonicalTo: Facility;
     pairKey: string;
-    isForwardCanonical: boolean;
-  }> = [];
+  }
 
-  const pairCounts = new Map<string, number>();
+  const groupsByPair = new Map<string, ValidCorridorEntry[]>();
 
   for (const lane of lanes) {
     const fromFacility = facilitiesById.get(lane.fromFacilityId);
@@ -206,37 +293,81 @@ export function buildCorridorArcs(
     }
 
     const isForwardCanonical = lane.fromFacilityId <= lane.toFacilityId;
-    const pairKey = isForwardCanonical
-      ? `${lane.fromFacilityId}::${lane.toFacilityId}`
-      : `${lane.toFacilityId}::${lane.fromFacilityId}`;
+    const canonicalFrom = isForwardCanonical ? fromFacility : toFacility;
+    const canonicalTo = isForwardCanonical ? toFacility : fromFacility;
+    const pairKey = `${canonicalFrom.facilityId}::${canonicalTo.facilityId}`;
 
-    pairCounts.set(pairKey, (pairCounts.get(pairKey) ?? 0) + 1);
-    validEntries.push({
+    const group = groupsByPair.get(pairKey) ?? [];
+    group.push({
       lane,
       fromFacility,
       toFacility,
+      canonicalFrom,
+      canonicalTo,
       pairKey,
-      isForwardCanonical,
     });
+    groupsByPair.set(pairKey, group);
   }
 
-  const pairSeen = new Map<string, number>();
+  // Sort each endpoint pair group deterministically by laneId so curve side
+  // never jumps when upstream filters change input array order.
+  const layoutByLaneId = new Map<
+    string,
+    { parallelIndex: number; parallelCount: number; canonicalLateralOffset: number }
+  >();
+
+  for (const group of groupsByPair.values()) {
+    const sorted = [...group].sort((a, b) =>
+      a.lane.laneId.localeCompare(b.lane.laneId),
+    );
+    const parallelCount = sorted.length;
+    for (let idx = 0; idx < parallelCount; idx += 1) {
+      const entry = sorted[idx]!;
+      let canonicalLateralOffset = 0.04;
+      if (parallelCount === 2) {
+        canonicalLateralOffset = idx === 0 ? -0.14 : 0.14;
+      } else if (parallelCount > 2) {
+        const maxSpread = Math.min(0.24, 0.14 + (parallelCount - 2) * 0.04);
+        const step = (maxSpread * 2) / (parallelCount - 1);
+        canonicalLateralOffset = Number(
+          (-maxSpread + idx * step).toFixed(4),
+        );
+      }
+      layoutByLaneId.set(entry.lane.laneId, {
+        parallelIndex: idx,
+        parallelCount,
+        canonicalLateralOffset,
+      });
+    }
+  }
+
   const arcs: CorridorArcDatum[] = [];
 
-  for (const entry of validEntries) {
-    const { lane, fromFacility, toFacility, pairKey, isForwardCanonical } = entry;
-    const parallelCount = pairCounts.get(pairKey) ?? 1;
-    const parallelIndex = pairSeen.get(pairKey) ?? 0;
-    pairSeen.set(pairKey, parallelIndex + 1);
-
-    let arcTilt = 0;
-    let arcHeight = 0.2;
-    if (parallelCount > 1) {
-      const stepDeg = Math.min(18, 42 / (parallelCount - 1));
-      const centeredOffset = (parallelIndex - (parallelCount - 1) / 2) * stepDeg;
-      arcTilt = Number((isForwardCanonical ? centeredOffset : -centeredOffset).toFixed(2));
-      arcHeight = Number((0.18 + (parallelIndex % 3) * 0.08).toFixed(2));
+  for (const lane of lanes) {
+    const fromFacility = facilitiesById.get(lane.fromFacilityId);
+    const toFacility = facilitiesById.get(lane.toFacilityId);
+    if (!fromFacility || !toFacility) {
+      continue;
     }
+
+    const isForwardCanonical = lane.fromFacilityId <= lane.toFacilityId;
+    const canonicalFrom = isForwardCanonical ? fromFacility : toFacility;
+    const canonicalTo = isForwardCanonical ? toFacility : fromFacility;
+    const layout = layoutByLaneId.get(lane.laneId) ?? {
+      parallelIndex: 0,
+      parallelCount: 1,
+      canonicalLateralOffset: 0.04,
+    };
+
+    const sourcePosition: [number, number] = [fromFacility.lng, fromFacility.lat];
+    const targetPosition: [number, number] = [toFacility.lng, toFacility.lat];
+    const path = buildCurvedCorridorPath(
+      sourcePosition,
+      targetPosition,
+      [canonicalFrom.lng, canonicalFrom.lat],
+      [canonicalTo.lng, canonicalTo.lat],
+      layout.canonicalLateralOffset,
+    );
 
     const baseRgb = RISK_COLORS[lane.riskStatus];
     const [r, g, b] = baseRgb;
@@ -248,16 +379,14 @@ export function buildCorridorArcs(
       fromFacility,
       toFacility,
       inputName: linkedInput?.name ?? null,
-      sourcePosition: [fromFacility.lng, fromFacility.lat],
-      targetPosition: [toFacility.lng, toFacility.lat],
+      sourcePosition,
+      targetPosition,
+      path,
+      canonicalLateralOffset: layout.canonicalLateralOffset,
       color: [r, g, b],
-      sourceColor: [r, g, b, 215],
-      targetColor: [r, g, b, 255],
       width: computeCorridorWidth(lane.volumeSharePct, lane.annualSpendEur),
-      arcTilt,
-      arcHeight,
-      parallelIndex,
-      parallelCount,
+      parallelIndex: layout.parallelIndex,
+      parallelCount: layout.parallelCount,
     });
   }
 

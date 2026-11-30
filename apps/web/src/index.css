@@ -1,7 +1,15 @@
 @import "tailwindcss";
 
+@theme {
+  --color-kulgo-canvas: #090d16;
+  --color-kulgo-rail: #0c111d;
+  --color-kulgo-surface: #0e1420;
+  --color-kulgo-elevated: #141c2c;
+}
+
 :root {
   --kulgo-bg-canvas: #090d16;
+  --kulgo-bg-rail: #0c111d;
   --kulgo-bg-surface: #0e1420;
   --kulgo-bg-elevated: #141c2c;
   --kulgo-border-subtle: #1e293b;

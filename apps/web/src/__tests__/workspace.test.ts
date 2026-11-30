@@ -30,6 +30,7 @@ import {
   buildFacilityMarkers,
   buildLogicalGraphModel,
   buildRiskSignalPolygons,
+  classifyLaneRiskTier,
   computeCorridorWidth,
   computeFacilitiesBounds,
   extractInviteTokenFromSearch,
@@ -349,7 +350,7 @@ describe("workspace-utils", () => {
     expect(arcs).toHaveLength(0);
   });
 
-  it("fans parallel and bidirectional corridors with distinct lateral arcTilt values", () => {
+  it("separates parallel and bidirectional corridors with distinct 2D curve midpoints independent of input order", () => {
     const network = makeSampleNetwork();
     const facilitiesById = new Map(
       network.facilities.map((f) => [f.facilityId, f]),
@@ -368,17 +369,56 @@ describe("workspace-utils", () => {
 
     const singleArcs = buildCorridorArcs([baseLane], facilitiesById);
     expect(singleArcs[0]?.parallelCount).toBe(1);
-    expect(singleArcs[0]?.arcTilt).toBe(0);
+    expect(singleArcs[0]?.path.length).toBeGreaterThan(2);
 
-    const fannedArcs = buildCorridorArcs(
+    const forwardOrder = buildCorridorArcs(
       [baseLane, parallelLane, reverseLane],
       facilitiesById,
     );
-    expect(fannedArcs).toHaveLength(3);
-    expect(fannedArcs.every((a) => a.parallelCount === 3)).toBe(true);
-    const uniqueTilts = new Set(fannedArcs.map((a) => a.arcTilt));
-    expect(uniqueTilts.size).toBeGreaterThanOrEqual(2);
-    expect(fannedArcs.some((a) => a.arcTilt !== 0)).toBe(true);
+    expect(forwardOrder).toHaveLength(3);
+    expect(forwardOrder.every((a) => a.parallelCount === 3)).toBe(true);
+
+    // All 3 lanes (including the reversed lane) must have strictly distinct canonical
+    // lateral offsets and strictly distinct 2D curve midpoints.
+    const uniqueOffsets = new Set(forwardOrder.map((a) => a.canonicalLateralOffset));
+    expect(uniqueOffsets.size).toBe(3);
+
+    const midpointKey = (path: readonly [number, number][]) => {
+      const mid = path[Math.floor(path.length / 2)]!;
+      return `${mid[0].toFixed(4)},${mid[1].toFixed(4)}`;
+    };
+    const uniqueMidpoints = new Set(forwardOrder.map((a) => midpointKey(a.path)));
+    expect(uniqueMidpoints.size).toBe(3);
+
+    // Input-order invariance: reversing the array produces the exact same curve side
+    // and midpoint for every laneId.
+    const reversedOrder = buildCorridorArcs(
+      [reverseLane, parallelLane, baseLane],
+      facilitiesById,
+    );
+    for (const arc of forwardOrder) {
+      const match = reversedOrder.find((r) => r.laneId === arc.laneId);
+      expect(match?.canonicalLateralOffset).toBe(arc.canonicalLateralOffset);
+      expect(midpointKey(match!.path)).toBe(midpointKey(arc.path));
+    }
+  });
+
+  it("classifies lane visual risk tiers consistently via classifyLaneRiskTier", () => {
+    expect(classifyLaneRiskTier({ riskStatus: "RED" })).toBe("CRITICAL");
+    expect(
+      classifyLaneRiskTier(
+        { riskStatus: "GREEN" },
+        { laneCommercialState: "LAPSED_UNCONTRACTED" },
+      ),
+    ).toBe("CRITICAL");
+    expect(classifyLaneRiskTier({ riskStatus: "YELLOW" })).toBe("ELEVATED");
+    expect(
+      classifyLaneRiskTier({ riskStatus: "GREEN" }, { atRiskVolumePct: 31 }),
+    ).toBe("ELEVATED");
+    expect(
+      classifyLaneRiskTier({ riskStatus: "GREEN" }, { atRiskVolumePct: 30 }),
+    ).toBe("BASELINE");
+    expect(classifyLaneRiskTier({ riskStatus: "GREEN" })).toBe("BASELINE");
   });
 
   it("builds distinct facility markers for Own HQ, SITE_VERIFIED, and HQ_ESTIMATED", () => {

@@ -73,7 +73,7 @@ export function AppShellNav({
   return (
     <aside
       aria-label="Primary navigation"
-      className={`shrink-0 flex flex-col border-r border-slate-800/90 bg-[#0c111d] transition-all duration-200 z-30 ${
+      className={`shrink-0 flex flex-col border-r border-slate-800/90 bg-kulgo-rail transition-all duration-200 z-30 ${
         collapsed ? "w-16" : "w-56"
       }`}
     >

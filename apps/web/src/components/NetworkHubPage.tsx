@@ -378,7 +378,7 @@ export function NetworkHubPage({
   ];
 
   return (
-    <div className="flex-1 flex min-h-0 overflow-hidden bg-[#090d16]">
+    <div className="flex-1 flex min-h-0 overflow-hidden bg-kulgo-canvas">
       {/* Main 3-Column Flow Workspace */}
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
         {/* Page Header + Products/Materials Quick Bar */}
@@ -527,7 +527,7 @@ export function NetworkHubPage({
 
         {/* Empty Workspace Onboarding Banner */}
         {facilities.length === 0 && (
-          <div className="rounded-lg border border-slate-800 bg-[#0e1420] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="text-sm font-semibold text-slate-100">
                 Start with Level 0 — or explore the Estonia Product X demo

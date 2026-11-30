@@ -60,7 +60,7 @@ export function TopContextBar({
     : inputs;
 
   return (
-    <header className="h-14 shrink-0 border-b border-slate-800/90 bg-[#0c111d] px-4 flex items-center justify-between gap-3 z-20">
+    <header className="h-14 shrink-0 border-b border-slate-800/90 bg-kulgo-rail px-4 flex items-center justify-between gap-3 z-20">
       {/* Left: Org Badge + Product/Material Filter Pills */}
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-900/90 border border-slate-800 min-w-0">
@@ -92,11 +92,11 @@ export function TopContextBar({
               onChange={(e) => onSelectProduct(e.target.value || null)}
               className="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer pr-1"
             >
-              <option value="" className="bg-[#0e1420]">
+              <option value="" className="bg-kulgo-surface">
                 All Products
               </option>
               {products.map((p) => (
-                <option key={p.productId} value={p.productId} className="bg-[#0e1420]">
+                <option key={p.productId} value={p.productId} className="bg-kulgo-surface">
                   {p.name}
                 </option>
               ))}
@@ -110,11 +110,11 @@ export function TopContextBar({
                   onChange={(e) => onSelectInput(e.target.value || null)}
                   className="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer pr-1"
                 >
-                  <option value="" className="bg-[#0e1420]">
+                  <option value="" className="bg-kulgo-surface">
                     All Materials
                   </option>
                   {visibleInputs.map((inp) => (
-                    <option key={inp.inputId} value={inp.inputId} className="bg-[#0e1420]">
+                    <option key={inp.inputId} value={inp.inputId} className="bg-kulgo-surface">
                       {inp.name}
                     </option>
                   ))}

@@ -192,7 +192,7 @@ export function ExecutiveDashboardPage({
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#090d16] p-6">
+    <div className="flex-1 overflow-y-auto bg-kulgo-canvas p-6">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header + Export Reports Dropdown */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -209,7 +209,7 @@ export function ExecutiveDashboardPage({
             <button
               type="button"
               onClick={onOpenSimulator}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-[#0e1420] hover:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-kulgo-surface hover:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer transition"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
               What-If Simulator
@@ -232,7 +232,7 @@ export function ExecutiveDashboardPage({
                 <div
                   role="menu"
                   data-testid="export-reports-menu"
-                  className="absolute right-0 mt-2 w-72 rounded-lg border border-slate-800 bg-[#0e1420]/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
+                  className="absolute right-0 mt-2 w-72 rounded-lg border border-slate-800 bg-kulgo-surface/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
                 >
                   <button
                     type="button"
@@ -319,7 +319,7 @@ export function ExecutiveDashboardPage({
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
         >
           {/* 1. Resilience Score */}
-          <div className="rounded-lg border border-slate-800 bg-[#0e1420] p-4 space-y-2">
+          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-4 space-y-2">
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
@@ -343,7 +343,7 @@ export function ExecutiveDashboardPage({
           </div>
 
           {/* 2. Expected Annual Loss (EAL) */}
-          <div className="rounded-lg border border-slate-800 bg-[#0e1420] p-4 space-y-2">
+          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-4 space-y-2">
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
                 <Coins className="h-3.5 w-3.5 text-amber-400" />
@@ -367,7 +367,7 @@ export function ExecutiveDashboardPage({
           </div>
 
           {/* 3. Total Carbon Footprint + PCAF */}
-          <div className="rounded-lg border border-slate-800 bg-[#0e1420] p-4 space-y-2">
+          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-4 space-y-2">
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
                 <Leaf className="h-3.5 w-3.5 text-emerald-400" />
@@ -388,7 +388,7 @@ export function ExecutiveDashboardPage({
           </div>
 
           {/* 4. Active Disruptions */}
-          <div className="rounded-lg border border-slate-800 bg-[#0e1420] p-4 space-y-2">
+          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-4 space-y-2">
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
                 <ShieldAlert className="h-3.5 w-3.5 text-red-400" />

@@ -89,13 +89,13 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
 
   return (
     <div
-      className={`w-[245px] rounded-lg border bg-[#0e1420]/95 px-3 py-2.5 shadow-lg transition-all cursor-pointer hover:border-slate-500 ${borderClass}`}
+      className={`w-[245px] rounded-lg border bg-kulgo-surface/95 px-3 py-2.5 shadow-lg transition-all cursor-pointer hover:border-slate-500 ${borderClass}`}
     >
       {!isProduct && (
         <Handle
           type="target"
           position={Position.Left}
-          className="!h-2 !w-2 !bg-slate-400 !border-[#0e1420]"
+          className="!h-2 !w-2 !bg-slate-400 !border-kulgo-surface"
         />
       )}
 
@@ -149,7 +149,7 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
         <Handle
           type="source"
           position={Position.Right}
-          className="!h-2 !w-2 !bg-slate-400 !border-[#0e1420]"
+          className="!h-2 !w-2 !bg-slate-400 !border-kulgo-surface"
         />
       )}
     </div>
@@ -212,7 +212,7 @@ export function LogicalGraphView({
   const flowEdges: Edge[] = useMemo(
     () =>
       model.edges.map((e) => {
-        const isElevated = e.color === "#f59e0b" || e.color === "#ef4444";
+        const isElevated = e.riskStatus === "YELLOW" || e.riskStatus === "RED";
         const strokeColor = e.isSelected
           ? "#f1f5f9"
           : isElevated
@@ -223,7 +223,7 @@ export function LogicalGraphView({
           source: e.source,
           target: e.target,
           label: e.label || undefined,
-          animated: e.color === "#ef4444",
+          animated: e.animated && e.riskStatus === "RED",
           data: { laneId: e.laneId },
           markerEnd: {
             type: MarkerType.ArrowClosed,

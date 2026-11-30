@@ -1,6 +1,6 @@
 import type { PickingInfo } from "@deck.gl/core";
 import {
-  ArcLayer,
+  PathLayer,
   PolygonLayer,
   ScatterplotLayer,
   TextLayer,
@@ -36,10 +36,10 @@ import {
   buildCorridorArcs,
   buildFacilityMarkers,
   buildRiskSignalPolygons,
+  classifyLaneRiskTier,
   computeFacilitiesBounds,
   formatEur,
-  INSTITUTIONAL_BASELINE_ARC_SOURCE,
-  INSTITUTIONAL_BASELINE_ARC_TARGET,
+  INSTITUTIONAL_BASELINE_PATH_COLOR,
   type CorridorArcDatum,
   type FacilityMarkerDatum,
   type RiskSignalPolygonDatum,
@@ -250,12 +250,7 @@ export function SupplyMap({
   const atRiskFacilityIds = useMemo(() => {
     const set = new Set<string>();
     for (const arc of arcs) {
-      const derived = derivedByLaneId.get(arc.laneId);
-      const isElevated =
-        arc.lane.riskStatus !== "GREEN" ||
-        (derived?.atRiskVolumePct ?? 0) > 30 ||
-        derived?.laneCommercialState === "LAPSED_UNCONTRACTED";
-      if (isElevated) {
+      if (classifyLaneRiskTier(arc.lane, derivedByLaneId.get(arc.laneId)) !== "BASELINE") {
         set.add(arc.lane.fromFacilityId);
         set.add(arc.lane.toFacilityId);
       }
@@ -331,14 +326,11 @@ export function SupplyMap({
       ...arcs.map((a) => a.lane.estimatedLaneCo2e ?? 0),
     );
 
-    const resolveArcColor = (
+    const resolvePathColor = (
       d: CorridorArcDatum,
-      endpoint: "source" | "target",
     ): [number, number, number, number] => {
       if (d.laneId === localSelectedLaneId) {
-        return endpoint === "source"
-          ? [226, 232, 240, 245]
-          : [255, 255, 255, 255];
+        return [241, 245, 249, 255];
       }
 
       const isConnectedToFocus =
@@ -353,38 +345,30 @@ export function SupplyMap({
         const r = Math.round(71 + ratio * 175);
         const g = Math.round(165 - ratio * 95);
         const b = Math.round(215 - ratio * 165);
-        return [r, g, b, dimmed ? 28 : endpoint === "source" ? 190 : 230];
+        return [r, g, b, dimmed ? 28 : 225];
       }
 
-      const derived = derivedByLaneId.get(d.laneId);
-      const isLapsed = derived?.laneCommercialState === "LAPSED_UNCONTRACTED";
-      const isRenewalCliff = (derived?.atRiskVolumePct ?? 0) > 30;
+      const riskTier = classifyLaneRiskTier(d.lane, derivedByLaneId.get(d.laneId));
 
-      // Critical (RED or LAPSED): high-signal crimson
-      if (d.lane.riskStatus === "RED" || isLapsed) {
-        return [239, 68, 68, dimmed ? 40 : endpoint === "source" ? 215 : 250];
+      if (riskTier === "CRITICAL") {
+        return [239, 68, 68, dimmed ? 40 : 240];
       }
 
-      // Elevated (YELLOW or >30% 90-day renewal cliff): disciplined amber
-      if (d.lane.riskStatus === "YELLOW" || isRenewalCliff) {
-        return [245, 158, 11, dimmed ? 36 : endpoint === "source" ? 195 : 235];
+      if (riskTier === "ELEVATED") {
+        return [245, 158, 11, dimmed ? 36 : 225];
       }
 
-      // Healthy (GREEN) corridor: elevate to crisp emerald only when hovered or focused
       if (isHovered || isConnectedToFocus) {
-        return [16, 185, 129, endpoint === "source" ? 195 : 240];
+        return [16, 185, 129, 230];
       }
 
-      // Default healthy baseline: muted steel/slate so risk & focus stand out cleanly
       if (dimmed) {
-        return [71, 85, 105, 26];
+        return [71, 85, 105, 28];
       }
-      return endpoint === "source"
-        ? [...INSTITUTIONAL_BASELINE_ARC_SOURCE]
-        : [...INSTITUTIONAL_BASELINE_ARC_TARGET];
+      return [...INSTITUTIONAL_BASELINE_PATH_COLOR];
     };
 
-    const arcLayer = new ArcLayer<CorridorArcDatum>({
+    const corridorLayer = new PathLayer<CorridorArcDatum>({
       id: "kulgo-corridors",
       data: arcs,
       pickable: !isPickingCoords,
@@ -393,20 +377,14 @@ export function SupplyMap({
       widthUnits: "pixels",
       widthMinPixels: 1.5,
       widthMaxPixels: 9,
-      greatCircle: false,
-      getSourcePosition: (d) => d.sourcePosition,
-      getTargetPosition: (d) => d.targetPosition,
-      getTilt: (d) => d.arcTilt,
-      getHeight: (d) => d.arcHeight,
-      getSourceColor: (d) => resolveArcColor(d, "source"),
-      getTargetColor: (d) => resolveArcColor(d, "target"),
+      capRounded: true,
+      jointRounded: true,
+      getPath: (d) => d.path,
+      getColor: (d) => resolvePathColor(d),
       getWidth: (d) => {
         const derived = derivedByLaneId.get(d.laneId);
         const derivedShare = derived?.knownMappedSharePct ?? d.lane.volumeSharePct;
-        const isAtRisk =
-          d.lane.riskStatus !== "GREEN" ||
-          (derived?.atRiskVolumePct ?? 0) > 30 ||
-          derived?.laneCommercialState === "LAPSED_UNCONTRACTED";
+        const isAtRisk = classifyLaneRiskTier(d.lane, derived) !== "BASELINE";
         const isHighlighted =
           d.laneId === localSelectedLaneId ||
           d.laneId === hoveredLaneId ||
@@ -440,14 +418,7 @@ export function SupplyMap({
         }
       },
       updateTriggers: {
-        getSourceColor: [
-          localSelectedLaneId,
-          hoveredLaneId,
-          activeFocusId,
-          showEmissions,
-          derivedByLaneId,
-        ],
-        getTargetColor: [
+        getColor: [
           localSelectedLaneId,
           hoveredLaneId,
           activeFocusId,
@@ -533,7 +504,7 @@ export function SupplyMap({
       data: markers,
       pickable: false,
       getPosition: (d) => d.position,
-      getText: (d) => d.facility.name,
+      getText: (d) => d.label,
       getSize: (d) =>
         d.facility.isOwnFacility || d.facilityId === activeFocusId ? 11.5 : 10.5,
       sizeUnits: "pixels",
@@ -651,7 +622,7 @@ export function SupplyMap({
       );
     }
 
-    layers.push(arcLayer, facilityLayer, labelLayer);
+    layers.push(corridorLayer, facilityLayer, labelLayer);
     overlay.setProps({ layers: layers as never });
   }, [
     arcs,
@@ -714,7 +685,7 @@ export function SupplyMap({
     : null;
 
   return (
-    <div className="relative flex-1 h-full w-full overflow-hidden bg-[#090d16]">
+    <div className="relative flex-1 h-full w-full overflow-hidden bg-kulgo-canvas">
       <div
         ref={containerRef}
         className={`h-full w-full ${mapMode !== "inspect" ? "cursor-crosshair" : ""}`}
@@ -726,7 +697,7 @@ export function SupplyMap({
           role="group"
           aria-label="Supply flow direction filter"
           data-testid="map-flow-toggle"
-          className="inline-flex items-center rounded-lg border border-slate-800 bg-[#0e1420]/95 backdrop-blur-md p-0.5 shadow-lg text-xs"
+          className="inline-flex items-center rounded-lg border border-slate-800 bg-kulgo-surface/95 backdrop-blur-md p-0.5 shadow-lg text-xs"
         >
           {(
             [
@@ -755,7 +726,7 @@ export function SupplyMap({
         {focusedFacility && (
           <div
             data-testid="map-focus-pill"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0e1420]/95 backdrop-blur-md px-3 py-1.5 text-xs text-slate-200 shadow-lg"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-kulgo-surface/95 backdrop-blur-md px-3 py-1.5 text-xs text-slate-200 shadow-lg"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
             <span className="truncate max-w-[180px] font-medium">
@@ -1097,7 +1068,7 @@ export function SupplyMap({
         {/* Layer Controls */}
         <div
           data-testid="map-layer-toggles"
-          className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0e1420]/95 backdrop-blur-md p-1 shadow-lg text-[11px]"
+          className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-kulgo-surface/95 backdrop-blur-md p-1 shadow-lg text-[11px]"
         >
           <button
             type="button"
@@ -1159,7 +1130,7 @@ export function SupplyMap({
 
         {/* Compact Route Inspector Selector (accessible keyboard/E2E way to inspect any visible arc) */}
         {visibleLanes.length > 0 && (
-          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0e1420]/95 backdrop-blur-md px-3 py-1.5 text-[11px] text-slate-300 shadow-lg w-fit">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-kulgo-surface/95 backdrop-blur-md px-3 py-1.5 text-[11px] text-slate-300 shadow-lg w-fit">
             <span className="text-slate-500 font-mono tabular-nums">
               {visibleLanes.length} route{visibleLanes.length === 1 ? "" : "s"}:
             </span>
@@ -1173,14 +1144,14 @@ export function SupplyMap({
               }}
               className="bg-transparent text-slate-200 focus:outline-none cursor-pointer max-w-[260px]"
             >
-              <option value="" className="bg-[#0e1420]">
+              <option value="" className="bg-kulgo-surface">
                 Select route to inspect...
               </option>
               {visibleLanes.map((l) => {
                 const f = facilitiesById.get(l.fromFacilityId);
                 const t = facilitiesById.get(l.toFacilityId);
                 return (
-                  <option key={l.laneId} value={l.laneId} className="bg-[#0e1420]">
+                  <option key={l.laneId} value={l.laneId} className="bg-kulgo-surface">
                     {f?.name ?? "Origin"} → {t?.name ?? "Dest"} ({l.transportMode})
                   </option>
                 );
@@ -1193,20 +1164,36 @@ export function SupplyMap({
       {/* Bottom-Right Institutional Cartographic Legend */}
       <div
         data-testid="map-legend"
-        className="hidden md:flex absolute bottom-9 right-4 z-20 items-center gap-3.5 rounded-lg border border-slate-800 bg-[#0e1420]/92 backdrop-blur-md px-3 py-1.5 text-[10px] text-slate-400 shadow-lg"
+        className="hidden md:flex absolute bottom-9 right-4 z-20 items-center gap-3 rounded-lg border border-slate-800 bg-kulgo-surface/92 backdrop-blur-md px-3 py-1.5 text-[10px] text-slate-400 shadow-lg"
       >
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-3.5 bg-slate-500 inline-block" />
-          Baseline
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-3.5 bg-amber-400 inline-block" />
-          Elevated / Cliff
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-3.5 bg-red-500 inline-block" />
-          Critical Risk
-        </span>
+        {showEmissions ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span>Low CO2e</span>
+            <span
+              className="h-1.5 w-14 rounded-full inline-block"
+              style={{
+                background:
+                  "linear-gradient(90deg, rgb(71, 165, 215) 0%, rgb(246, 70, 50) 100%)",
+              }}
+            />
+            <span>High CO2e</span>
+          </span>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-3.5 bg-slate-400 inline-block" />
+              Baseline
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-3.5 bg-amber-400 inline-block" />
+              Elevated / Cliff
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-3.5 bg-red-500 inline-block" />
+              Critical Risk
+            </span>
+          </>
+        )}
         <span className="h-3 w-px bg-slate-800" />
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
@@ -1215,6 +1202,10 @@ export function SupplyMap({
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-teal-400 inline-block" />
           Verified Partner
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" />
+          Estimated HQ
         </span>
       </div>
     </div>
