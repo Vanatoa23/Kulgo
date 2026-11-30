@@ -349,6 +349,38 @@ describe("workspace-utils", () => {
     expect(arcs).toHaveLength(0);
   });
 
+  it("fans parallel and bidirectional corridors with distinct lateral arcTilt values", () => {
+    const network = makeSampleNetwork();
+    const facilitiesById = new Map(
+      network.facilities.map((f) => [f.facilityId, f]),
+    );
+    const baseLane = network.lanes[0]!;
+    const parallelLane = {
+      ...baseLane,
+      laneId: "70000000-0000-4000-8000-000000000099",
+    };
+    const reverseLane = {
+      ...baseLane,
+      laneId: "70000000-0000-4000-8000-000000000098",
+      fromFacilityId: baseLane.toFacilityId,
+      toFacilityId: baseLane.fromFacilityId,
+    };
+
+    const singleArcs = buildCorridorArcs([baseLane], facilitiesById);
+    expect(singleArcs[0]?.parallelCount).toBe(1);
+    expect(singleArcs[0]?.arcTilt).toBe(0);
+
+    const fannedArcs = buildCorridorArcs(
+      [baseLane, parallelLane, reverseLane],
+      facilitiesById,
+    );
+    expect(fannedArcs).toHaveLength(3);
+    expect(fannedArcs.every((a) => a.parallelCount === 3)).toBe(true);
+    const uniqueTilts = new Set(fannedArcs.map((a) => a.arcTilt));
+    expect(uniqueTilts.size).toBeGreaterThanOrEqual(2);
+    expect(fannedArcs.some((a) => a.arcTilt !== 0)).toBe(true);
+  });
+
   it("builds distinct facility markers for Own HQ, SITE_VERIFIED, and HQ_ESTIMATED", () => {
     const network = makeSampleNetwork();
     const markers = buildFacilityMarkers(network.facilities, FAC_RIGA_ID);

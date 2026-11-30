@@ -6,7 +6,6 @@ import {
   Globe2,
   Network,
   Settings,
-  Sparkles,
   Upload,
 } from "lucide-react";
 
@@ -42,7 +41,7 @@ const NAV_ITEMS: ReadonlyArray<{
     id: "map",
     label: "Supply Map",
     shortLabel: "Map",
-    description: "Interactive Tactical Flow Map",
+    description: "Geospatial Supply Network",
     icon: Globe2,
   },
   {
@@ -74,25 +73,25 @@ export function AppShellNav({
   return (
     <aside
       aria-label="Primary navigation"
-      className={`shrink-0 flex flex-col border-r border-slate-800/90 bg-slate-950/95 transition-all duration-200 z-30 ${
-        collapsed ? "w-16" : "w-52"
+      className={`shrink-0 flex flex-col border-r border-slate-800/90 bg-[#0c111d] transition-all duration-200 z-30 ${
+        collapsed ? "w-16" : "w-56"
       }`}
     >
       {/* Brand Header */}
-      <div className="h-14 px-3 flex items-center justify-between border-b border-slate-800/80">
+      <div className="h-14 px-3 flex items-center justify-between border-b border-slate-800/90">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-emerald-500/25 to-sky-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(16,185,129,0.2)]">
-            <span className="text-sm font-black tracking-tight text-emerald-300">
+          <div className="h-7 w-7 rounded-md bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0">
+            <span className="text-xs font-bold tracking-tight text-emerald-400 font-mono">
               K
             </span>
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <div className="text-sm font-bold tracking-tight text-white truncate">
+              <div className="text-sm font-semibold tracking-tight text-slate-100 truncate">
                 Kulgo
               </div>
-              <div className="text-[10px] text-slate-400 truncate">
-                Supply Command
+              <div className="text-[10px] uppercase tracking-wider text-slate-500 truncate">
+                Risk &amp; ESG Terminal
               </div>
             </div>
           )}
@@ -102,7 +101,7 @@ export function AppShellNav({
           onClick={onToggleCollapse}
           title={collapsed ? "Expand navigation" : "Collapse navigation"}
           aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
-          className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/80 cursor-pointer"
+          className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-slate-800/70 cursor-pointer transition"
         >
           {collapsed ? (
             <ChevronRight className="h-4 w-4" />
@@ -113,7 +112,7 @@ export function AppShellNav({
       </div>
 
       {/* 4-Page Navigation Links */}
-      <nav className="flex-1 p-2 space-y-1">
+      <nav className="flex-1 p-2 space-y-0.5">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activePage === item.id;
@@ -125,20 +124,20 @@ export function AppShellNav({
               aria-current={isActive ? "page" : undefined}
               title={collapsed ? `${item.label} — ${item.description}` : undefined}
               onClick={() => onSelectPage(item.id)}
-              className={`w-full flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-left transition cursor-pointer ${
+              className={`w-full flex items-center gap-3 rounded-md px-2.5 py-2 text-left transition cursor-pointer ${
                 isActive
-                  ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 shadow-[0_0_14px_rgba(16,185,129,0.12)]"
-                  : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/90 border border-transparent"
-              } ${collapsed ? "justify-center" : ""}`}
+                  ? "bg-slate-800/85 text-slate-100 border-l-2 border-emerald-400"
+                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-900/80 border-l-2 border-transparent"
+              } ${collapsed ? "justify-center border-l-0" : ""}`}
             >
               <Icon
                 className={`h-4 w-4 shrink-0 ${
-                  isActive ? "text-emerald-400" : "text-slate-400"
+                  isActive ? "text-emerald-400" : "text-slate-500"
                 }`}
               />
               {!collapsed && (
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold truncate">
+                  <div className="text-xs font-medium truncate">
                     {item.label}
                   </div>
                   <div className="text-[10px] text-slate-500 truncate">
@@ -152,16 +151,16 @@ export function AppShellNav({
       </nav>
 
       {/* Utility Footer Actions */}
-      <div className="p-2 border-t border-slate-800/80 space-y-1">
+      <div className="p-2 border-t border-slate-800/90 space-y-1">
         <button
           type="button"
           onClick={onOpenImportExport}
           title={collapsed ? "Import / Export Workspace" : undefined}
-          className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-slate-300 hover:text-white hover:bg-slate-900 border border-transparent hover:border-slate-800 transition cursor-pointer ${
+          className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs text-slate-300 hover:text-white hover:bg-slate-900 border border-transparent hover:border-slate-800 transition cursor-pointer ${
             collapsed ? "justify-center" : ""
           }`}
         >
-          <Upload className="h-4 w-4 shrink-0 text-sky-400" />
+          <Upload className="h-3.5 w-3.5 shrink-0 text-slate-400" />
           {!collapsed && <span className="truncate">Import / Export</span>}
         </button>
 
@@ -171,11 +170,11 @@ export function AppShellNav({
             disabled={seedingDemo}
             onClick={onSeedDemo}
             title={collapsed ? "Load Estonia Product X Demo" : undefined}
-            className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 transition cursor-pointer disabled:opacity-50 ${
+            className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/30 transition cursor-pointer disabled:opacity-50 ${
               collapsed ? "justify-center" : ""
             }`}
           >
-            <Sparkles className="h-4 w-4 shrink-0" />
+            <Database className="h-3.5 w-3.5 shrink-0" />
             {!collapsed && (
               <span className="truncate">
                 {seedingDemo ? "Loading Demo..." : "Load Estonia Product X Demo"}
@@ -189,7 +188,7 @@ export function AppShellNav({
             type="button"
             disabled={seedingDemo}
             onClick={onSeedDemo}
-            className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-500 hover:text-slate-300 hover:bg-slate-900 transition cursor-pointer disabled:opacity-50"
+            className="w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[11px] text-slate-500 hover:text-slate-300 hover:bg-slate-900 transition cursor-pointer disabled:opacity-50"
           >
             <Database className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">

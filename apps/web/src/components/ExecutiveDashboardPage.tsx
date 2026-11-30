@@ -192,12 +192,12 @@ export function ExecutiveDashboardPage({
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto bg-slate-950 p-6">
+    <div className="flex-1 overflow-y-auto bg-[#090d16] p-6">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header + Export Reports Dropdown */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-white">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-100">
               Executive Dashboard
             </h1>
             <p className="text-xs text-slate-400">
@@ -209,9 +209,9 @@ export function ExecutiveDashboardPage({
             <button
               type="button"
               onClick={onOpenSimulator}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-[#0e1420] hover:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer transition"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
               What-If Simulator
             </button>
 
@@ -221,7 +221,7 @@ export function ExecutiveDashboardPage({
                 type="button"
                 data-testid="export-reports-btn"
                 onClick={() => setExportMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-lg cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-md bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-sm cursor-pointer transition"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>{exportBusy ? "Exporting..." : "Export Reports"}</span>
@@ -232,14 +232,14 @@ export function ExecutiveDashboardPage({
                 <div
                   role="menu"
                   data-testid="export-reports-menu"
-                  className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-700 bg-slate-950/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
+                  className="absolute right-0 mt-2 w-72 rounded-lg border border-slate-800 bg-[#0e1420]/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
                 >
                   <button
                     type="button"
                     role="menuitem"
                     disabled={!analytics}
                     onClick={handleDownloadPdf}
-                    className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-slate-200 hover:bg-slate-900 disabled:opacity-40 cursor-pointer"
+                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-slate-200 hover:bg-slate-800/80 disabled:opacity-40 cursor-pointer"
                   >
                     <FileText className="h-4 w-4 text-emerald-400 shrink-0" />
                     <div>
@@ -253,7 +253,7 @@ export function ExecutiveDashboardPage({
                     type="button"
                     role="menuitem"
                     onClick={() => void handleDownloadCsv()}
-                    className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-slate-200 hover:bg-slate-900 cursor-pointer"
+                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-slate-200 hover:bg-slate-800/80 cursor-pointer"
                   >
                     <FileSpreadsheet className="h-4 w-4 text-sky-400 shrink-0" />
                     <div>
@@ -267,9 +267,9 @@ export function ExecutiveDashboardPage({
                     type="button"
                     role="menuitem"
                     onClick={() => void handleDownloadJsonReport()}
-                    className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-slate-200 hover:bg-slate-900 cursor-pointer"
+                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-slate-200 hover:bg-slate-800/80 cursor-pointer"
                   >
-                    <FileJson className="h-4 w-4 text-violet-400 shrink-0" />
+                    <FileJson className="h-4 w-4 text-slate-300 shrink-0" />
                     <div>
                       <div className="font-semibold">Structured JSON Report</div>
                       <div className="text-[10px] text-slate-400">
@@ -285,7 +285,7 @@ export function ExecutiveDashboardPage({
                       setExportMenuOpen(false);
                       onOpenImportExport();
                     }}
-                    className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-slate-200 hover:bg-slate-900 cursor-pointer"
+                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-slate-200 hover:bg-slate-800/80 cursor-pointer"
                   >
                     <Upload className="h-4 w-4 text-amber-400 shrink-0" />
                     <div>
@@ -302,32 +302,32 @@ export function ExecutiveDashboardPage({
         </div>
 
         {exportNotice && (
-          <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200 flex items-center gap-2">
+          <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200 flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{exportNotice}</span>
           </div>
         )}
         {exportError && (
-          <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-3.5 py-2 text-xs text-red-200">
+          <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-3.5 py-2 text-xs text-red-200">
             {exportError}
           </div>
         )}
 
-        {/* Top KPI Strip (4 Cards) */}
+        {/* Top KPI Strip (4 Institutional Metric Cards) */}
         <div
           data-testid="dashboard-kpi-strip"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
         >
           {/* 1. Resilience Score */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span className="font-medium flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+          <div className="rounded-lg border border-slate-800 bg-[#0e1420] p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
                 Resilience Score
               </span>
               {analytics && (
                 <span
-                  className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${statusBadgeClass}`}
+                  className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded border ${statusBadgeClass}`}
                 >
                   {analytics.overallStatus === "YELLOW"
                     ? "AMBER"
@@ -335,7 +335,7 @@ export function ExecutiveDashboardPage({
                 </span>
               )}
             </div>
-            <div className="text-2xl font-black font-mono text-white">
+            <div className="text-2xl font-bold font-mono tabular-nums text-slate-100">
               {analytics ? `${analytics.resilienceScore}` : "—"}
               <span className="text-xs font-normal text-slate-500"> / 100</span>
             </div>
@@ -343,10 +343,10 @@ export function ExecutiveDashboardPage({
           </div>
 
           {/* 2. Expected Annual Loss (EAL) */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span className="font-medium flex items-center gap-1.5">
-                <Coins className="h-4 w-4 text-amber-400" />
+          <div className="rounded-lg border border-slate-800 bg-[#0e1420] p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
+                <Coins className="h-3.5 w-3.5 text-amber-400" />
                 Expected Annual Loss
               </span>
               {fin?.confidenceBadge && (
@@ -355,31 +355,31 @@ export function ExecutiveDashboardPage({
                 </span>
               )}
             </div>
-            <div className="text-xl font-black font-mono text-white">
+            <div className="text-xl font-bold font-mono tabular-nums text-slate-100">
               {fin
                 ? `${formatEurCompact(fin.lowEur)} – ${formatEurCompact(fin.highEur)}`
                 : "—"}
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-slate-400 font-mono tabular-nums">
               Base EAL: {fin ? formatEurCompact(fin.baseEur) : "—"} (
               {financialViewMode === "RUN_RATE" ? "Run-Rate" : "Window T"})
             </div>
           </div>
 
           {/* 3. Total Carbon Footprint + PCAF */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span className="font-medium flex items-center gap-1.5">
-                <Leaf className="h-4 w-4 text-emerald-400" />
+          <div className="rounded-lg border border-slate-800 bg-[#0e1420] p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
+                <Leaf className="h-3.5 w-3.5 text-emerald-400" />
                 Total Carbon Footprint
               </span>
               {esg?.weightedPcafScore != null && (
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-300 border border-emerald-500/30">
                   PCAF {esg.weightedPcafScore.toFixed(1)}
                 </span>
               )}
             </div>
-            <div className="text-2xl font-black font-mono text-white">
+            <div className="text-2xl font-bold font-mono tabular-nums text-slate-100">
               {esg ? formatTco2e(esg.totalTco2e) : "—"}
             </div>
             <div className="text-[11px] text-slate-400">
@@ -388,23 +388,23 @@ export function ExecutiveDashboardPage({
           </div>
 
           {/* 4. Active Disruptions */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span className="font-medium flex items-center gap-1.5">
-                <ShieldAlert className="h-4 w-4 text-red-400" />
+          <div className="rounded-lg border border-slate-800 bg-[#0e1420] p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
+                <ShieldAlert className="h-3.5 w-3.5 text-red-400" />
                 Active Disruptions
               </span>
-              <span className="text-[10px] font-mono text-slate-400">Live</span>
+              <span className="text-[10px] font-mono uppercase text-slate-500">Live</span>
             </div>
-            <div className="text-2xl font-black font-mono text-white">
+            <div className="text-2xl font-bold font-mono tabular-nums text-slate-100">
               {totalDisruptions}
             </div>
-            <div className="text-[11px] flex items-center gap-2">
-              <span className="text-red-300 font-mono">
+            <div className="text-[11px] flex items-center gap-2 font-mono tabular-nums">
+              <span className="text-red-300">
                 {activeRedDisruptions} RED
               </span>
               <span className="text-slate-600">·</span>
-              <span className="text-amber-300 font-mono">
+              <span className="text-amber-300">
                 {activeAmberDisruptions} AMBER
               </span>
             </div>

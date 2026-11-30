@@ -17,7 +17,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Box, Factory, Layers, Network } from "lucide-react";
+import { Box, CheckCircle2, Factory, Layers, Network } from "lucide-react";
 import { useMemo } from "react";
 import {
   buildLogicalGraphModel,
@@ -49,39 +49,35 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
   const isVerifiedPartner = Boolean(data.isPartnerVerified);
 
   const borderClass = data.isSelected
-    ? "border-white ring-2 ring-emerald-400/70"
+    ? "border-slate-200 ring-1 ring-slate-200/70"
     : data.riskStatus === "RED"
       ? "border-red-500/60"
       : data.riskStatus === "YELLOW"
         ? "border-amber-500/50"
         : isVerifiedPartner
-          ? "border-teal-400/70"
+          ? "border-teal-500/50"
           : isOwn
-            ? "border-emerald-500/60"
-            : isProduct
-              ? "border-indigo-500/50"
-              : isInput
-                ? "border-sky-500/45"
-                : "border-slate-700";
+            ? "border-emerald-500/50"
+            : "border-slate-700/90";
 
   const iconBgClass = isProduct
-    ? "bg-indigo-500/15 text-indigo-300"
+    ? "bg-slate-800 text-slate-200"
     : isInput
-      ? "bg-sky-500/15 text-sky-300"
+      ? "bg-sky-500/12 text-sky-300"
       : isOwn
-        ? "bg-emerald-500/15 text-emerald-300"
+        ? "bg-emerald-500/12 text-emerald-300"
         : isVerifiedPartner
-          ? "bg-teal-500/20 text-teal-300"
-          : "bg-cyan-500/15 text-cyan-300";
+          ? "bg-teal-500/15 text-teal-300"
+          : "bg-slate-800 text-slate-300";
 
   const badgeClass = data.isSpof
-    ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+    ? "bg-amber-500/15 text-amber-300 border-amber-500/35"
     : isVerifiedPartner
-      ? "bg-teal-500/20 text-teal-200 border-teal-400/50"
+      ? "bg-teal-500/12 text-teal-200 border-teal-500/35"
       : isOwn
-        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+        ? "bg-emerald-500/12 text-emerald-300 border-emerald-500/35"
         : data.badge === "HQ_ESTIMATED"
-          ? "bg-amber-500/15 text-amber-300 border-amber-500/35"
+          ? "bg-amber-500/12 text-amber-300 border-amber-500/30"
           : "bg-slate-800 text-slate-300 border-slate-700";
 
   const riskDotClass =
@@ -93,20 +89,20 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
 
   return (
     <div
-      className={`w-[245px] rounded-xl border bg-slate-950/95 px-3 py-2.5 shadow-xl transition-all cursor-pointer hover:border-slate-500 ${borderClass}`}
+      className={`w-[245px] rounded-lg border bg-[#0e1420]/95 px-3 py-2.5 shadow-lg transition-all cursor-pointer hover:border-slate-500 ${borderClass}`}
     >
       {!isProduct && (
         <Handle
           type="target"
           position={Position.Left}
-          className="!h-2.5 !w-2.5 !bg-slate-400 !border-slate-950"
+          className="!h-2 !w-2 !bg-slate-400 !border-[#0e1420]"
         />
       )}
 
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <div
-            className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${iconBgClass}`}
+            className={`h-7 w-7 rounded-md flex items-center justify-center shrink-0 ${iconBgClass}`}
           >
             {isProduct ? (
               <Box className="h-3.5 w-3.5" />
@@ -117,7 +113,7 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
             )}
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-white truncate">
+            <p className="text-xs font-semibold text-slate-100 truncate">
               {data.label}
             </p>
             <p className="text-[10px] text-slate-400 truncate">
@@ -132,13 +128,20 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800/80">
-        <span className="text-[10px] uppercase tracking-wider text-slate-500">
+        <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
           {data.kind}
         </span>
         <span
-          className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${badgeClass}`}
+          className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded border ${badgeClass}`}
         >
-          {isVerifiedPartner ? "✓ Network-Verified" : data.badge}
+          {isVerifiedPartner ? (
+            <>
+              <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
+              Network-Verified
+            </>
+          ) : (
+            data.badge
+          )}
         </span>
       </div>
 
@@ -146,7 +149,7 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
         <Handle
           type="source"
           position={Position.Right}
-          className="!h-2.5 !w-2.5 !bg-slate-400 !border-slate-950"
+          className="!h-2 !w-2 !bg-slate-400 !border-[#0e1420]"
         />
       )}
     </div>
@@ -208,36 +211,44 @@ export function LogicalGraphView({
 
   const flowEdges: Edge[] = useMemo(
     () =>
-      model.edges.map((e) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        label: e.label || undefined,
-        animated: e.animated,
-        data: { laneId: e.laneId },
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: e.isSelected ? "#ffffff" : e.color,
-          width: 16,
-          height: 16,
-        },
-        style: {
-          stroke: e.isSelected ? "#ffffff" : e.color,
-          strokeWidth: e.isSelected ? 3.5 : e.kind === "bom" ? 1.5 : 2.5,
-          strokeDasharray: e.kind === "bom" ? "4 4" : undefined,
-        },
-        labelStyle: {
-          fill: "#e2e8f0",
-          fontSize: 10,
-          fontWeight: 600,
-        },
-        labelBgStyle: {
-          fill: "#020617",
-          fillOpacity: 0.88,
-        },
-        labelBgPadding: [6, 3] as [number, number],
-        labelBgBorderRadius: 6,
-      })),
+      model.edges.map((e) => {
+        const isElevated = e.color === "#f59e0b" || e.color === "#ef4444";
+        const strokeColor = e.isSelected
+          ? "#f1f5f9"
+          : isElevated
+            ? e.color
+            : "#64748b";
+        return {
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          label: e.label || undefined,
+          animated: e.color === "#ef4444",
+          data: { laneId: e.laneId },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: strokeColor,
+            width: 14,
+            height: 14,
+          },
+          style: {
+            stroke: strokeColor,
+            strokeWidth: e.isSelected ? 3 : isElevated ? 2.25 : 1.5,
+            strokeDasharray: e.kind === "bom" ? "4 4" : undefined,
+          },
+          labelStyle: {
+            fill: "#cbd5e1",
+            fontSize: 10,
+            fontWeight: 500,
+          },
+          labelBgStyle: {
+            fill: "#090d16",
+            fillOpacity: 0.9,
+          },
+          labelBgPadding: [5, 2] as [number, number],
+          labelBgBorderRadius: 4,
+        };
+      }),
     [model.edges],
   );
 

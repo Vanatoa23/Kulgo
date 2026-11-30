@@ -17,6 +17,13 @@ export const RISK_COLORS: Record<RiskStatus, RgbColor> = {
   RED: [239, 68, 68],
 };
 
+/**
+ * Muted steel/slate baseline colors for healthy (GREEN) corridors on the map
+ * so only at-risk (AMBER/RED), hovered, or selected corridors draw visual focus.
+ */
+export const INSTITUTIONAL_BASELINE_ARC_SOURCE: RgbaColor = [100, 116, 139, 95];
+export const INSTITUTIONAL_BASELINE_ARC_TARGET: RgbaColor = [148, 163, 184, 145];
+
 export interface WorkspaceFilterState {
   productId: string | null;
   inputId: string | null;
@@ -52,6 +59,12 @@ export interface CorridorArcDatum {
   sourceColor: [number, number, number, number];
   targetColor: [number, number, number, number];
   width: number;
+  /** Lateral tilt in degrees for separating parallel/bidirectional corridors. */
+  arcTilt: number;
+  /** Subtle arc height multiplier (kept low for clean cartographic readability). */
+  arcHeight: number;
+  parallelIndex: number;
+  parallelCount: number;
 }
 
 export interface FacilityMarkerDatum {
@@ -175,13 +188,54 @@ export function buildCorridorArcs(
   facilitiesById: ReadonlyMap<string, Facility>,
   inputsById?: ReadonlyMap<string, SupplyInput>,
 ): CorridorArcDatum[] {
-  const arcs: CorridorArcDatum[] = [];
+  const validEntries: Array<{
+    lane: SupplyLane;
+    fromFacility: Facility;
+    toFacility: Facility;
+    pairKey: string;
+    isForwardCanonical: boolean;
+  }> = [];
+
+  const pairCounts = new Map<string, number>();
 
   for (const lane of lanes) {
     const fromFacility = facilitiesById.get(lane.fromFacilityId);
     const toFacility = facilitiesById.get(lane.toFacilityId);
     if (!fromFacility || !toFacility) {
       continue;
+    }
+
+    const isForwardCanonical = lane.fromFacilityId <= lane.toFacilityId;
+    const pairKey = isForwardCanonical
+      ? `${lane.fromFacilityId}::${lane.toFacilityId}`
+      : `${lane.toFacilityId}::${lane.fromFacilityId}`;
+
+    pairCounts.set(pairKey, (pairCounts.get(pairKey) ?? 0) + 1);
+    validEntries.push({
+      lane,
+      fromFacility,
+      toFacility,
+      pairKey,
+      isForwardCanonical,
+    });
+  }
+
+  const pairSeen = new Map<string, number>();
+  const arcs: CorridorArcDatum[] = [];
+
+  for (const entry of validEntries) {
+    const { lane, fromFacility, toFacility, pairKey, isForwardCanonical } = entry;
+    const parallelCount = pairCounts.get(pairKey) ?? 1;
+    const parallelIndex = pairSeen.get(pairKey) ?? 0;
+    pairSeen.set(pairKey, parallelIndex + 1);
+
+    let arcTilt = 0;
+    let arcHeight = 0.2;
+    if (parallelCount > 1) {
+      const stepDeg = Math.min(18, 42 / (parallelCount - 1));
+      const centeredOffset = (parallelIndex - (parallelCount - 1) / 2) * stepDeg;
+      arcTilt = Number((isForwardCanonical ? centeredOffset : -centeredOffset).toFixed(2));
+      arcHeight = Number((0.18 + (parallelIndex % 3) * 0.08).toFixed(2));
     }
 
     const baseRgb = RISK_COLORS[lane.riskStatus];
@@ -200,6 +254,10 @@ export function buildCorridorArcs(
       sourceColor: [r, g, b, 215],
       targetColor: [r, g, b, 255],
       width: computeCorridorWidth(lane.volumeSharePct, lane.annualSpendEur),
+      arcTilt,
+      arcHeight,
+      parallelIndex,
+      parallelCount,
     });
   }
 

@@ -38,6 +38,8 @@ import {
   buildRiskSignalPolygons,
   computeFacilitiesBounds,
   formatEur,
+  INSTITUTIONAL_BASELINE_ARC_SOURCE,
+  INSTITUTIONAL_BASELINE_ARC_TARGET,
   type CorridorArcDatum,
   type FacilityMarkerDatum,
   type RiskSignalPolygonDatum,
@@ -60,13 +62,6 @@ interface ChokepointMarkerDatum {
   label: string;
 }
 
-interface FlowPulseDatum {
-  laneId: string;
-  position: [number, number];
-  color: [number, number, number, number];
-  radius: number;
-}
-
 function computePolygonCentroid(
   polygon: readonly [number, number][],
 ): [number, number] | null {
@@ -78,14 +73,6 @@ function computePolygonCentroid(
     sumLat += lat;
   }
   return [sumLng / polygon.length, sumLat / polygon.length];
-}
-
-function lerpPosition(
-  a: [number, number],
-  b: [number, number],
-  t: number,
-): [number, number] {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
 export interface SupplyMapProps {
@@ -148,7 +135,7 @@ export function SupplyMap({
   );
   const [tileError, setTileError] = useState<string | null>(null);
 
-  // Strategy-game HUD state
+  // Map layer & inspection state
   const [flowFilter, setFlowFilter] = useState<FlowFilterMode>("both");
   const [showRiskPolygons, setShowRiskPolygons] = useState(true);
   const [showChokepoints, setShowChokepoints] = useState(true);
@@ -159,7 +146,6 @@ export function SupplyMap({
   const [localFocusFacilityId, setLocalFocusFacilityId] = useState<
     string | null
   >(selectedFacilityId);
-  const [pulsePhase, setPulsePhase] = useState(0);
 
   useEffect(() => {
     setLocalSelectedLaneId(selectedLaneId);
@@ -168,21 +154,6 @@ export function SupplyMap({
   useEffect(() => {
     setLocalFocusFacilityId(selectedFacilityId);
   }, [selectedFacilityId]);
-
-  // Subtle animated directional flow pulses (~16fps)
-  useEffect(() => {
-    let rafId = 0;
-    let lastTs = 0;
-    const step = (ts: number) => {
-      if (ts - lastTs >= 60) {
-        lastTs = ts;
-        setPulsePhase((p) => (p + 0.022) % 1);
-      }
-      rafId = window.requestAnimationFrame(step);
-    };
-    rafId = window.requestAnimationFrame(step);
-    return () => window.cancelAnimationFrame(rafId);
-  }, []);
 
   const mapModeRef = useRef<MapInteractionMode>(mapMode);
   mapModeRef.current = mapMode;
@@ -258,6 +229,7 @@ export function SupplyMap({
   // Focus / Isolation mode: hovered facility takes precedence, else locked focus facility
   const activeFocusId =
     hover?.kind === "facility" ? hover.datum.facilityId : localFocusFacilityId;
+  const hoveredLaneId = hover?.kind === "lane" ? hover.datum.laneId : null;
 
   const focusedConnectedFacilityIds = useMemo(() => {
     if (!activeFocusId) return null;
@@ -274,27 +246,22 @@ export function SupplyMap({
     return set;
   }, [activeFocusId, arcs]);
 
-  // Animated directional pulse dots along visible arcs
-  const pulseDots = useMemo<FlowPulseDatum[]>(() => {
-    const dots: FlowPulseDatum[] = [];
+  // Facilities connected to any elevated/critical corridor remain crisp in labels
+  const atRiskFacilityIds = useMemo(() => {
+    const set = new Set<string>();
     for (const arc of arcs) {
-      const isDimmed =
-        activeFocusId !== null &&
-        arc.lane.fromFacilityId !== activeFocusId &&
-        arc.lane.toFacilityId !== activeFocusId;
-      if (isDimmed) continue;
-      for (const offset of [0, 0.5]) {
-        const t = (pulsePhase + offset) % 1;
-        dots.push({
-          laneId: arc.laneId,
-          position: lerpPosition(arc.sourcePosition, arc.targetPosition, t),
-          color: [arc.color[0], arc.color[1], arc.color[2], 235],
-          radius: Math.max(3, Math.min(6, arc.width * 0.75)),
-        });
+      const derived = derivedByLaneId.get(arc.laneId);
+      const isElevated =
+        arc.lane.riskStatus !== "GREEN" ||
+        (derived?.atRiskVolumePct ?? 0) > 30 ||
+        derived?.laneCommercialState === "LAPSED_UNCONTRACTED";
+      if (isElevated) {
+        set.add(arc.lane.fromFacilityId);
+        set.add(arc.lane.toFacilityId);
       }
     }
-    return dots;
-  }, [arcs, pulsePhase, activeFocusId]);
+    return set;
+  }, [arcs, derivedByLaneId]);
 
   // Imperative MapLibre + Deck.gl MapboxOverlay lifecycle
   useEffect(() => {
@@ -306,7 +273,7 @@ export function SupplyMap({
       style: DARK_BASEMAP_STYLE,
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
-      pitch: 24,
+      pitch: 0,
       bearing: 0,
       attributionControl: { compact: true },
     });
@@ -364,66 +331,94 @@ export function SupplyMap({
       ...arcs.map((a) => a.lane.estimatedLaneCo2e ?? 0),
     );
 
+    const resolveArcColor = (
+      d: CorridorArcDatum,
+      endpoint: "source" | "target",
+    ): [number, number, number, number] => {
+      if (d.laneId === localSelectedLaneId) {
+        return endpoint === "source"
+          ? [226, 232, 240, 245]
+          : [255, 255, 255, 255];
+      }
+
+      const isConnectedToFocus =
+        activeFocusId !== null &&
+        (d.lane.fromFacilityId === activeFocusId ||
+          d.lane.toFacilityId === activeFocusId);
+      const isHovered = d.laneId === hoveredLaneId;
+      const dimmed = activeFocusId !== null && !isConnectedToFocus && !isHovered;
+
+      if (showEmissions) {
+        const ratio = Math.min(1, (d.lane.estimatedLaneCo2e ?? 0) / maxCo2);
+        const r = Math.round(71 + ratio * 175);
+        const g = Math.round(165 - ratio * 95);
+        const b = Math.round(215 - ratio * 165);
+        return [r, g, b, dimmed ? 28 : endpoint === "source" ? 190 : 230];
+      }
+
+      const derived = derivedByLaneId.get(d.laneId);
+      const isLapsed = derived?.laneCommercialState === "LAPSED_UNCONTRACTED";
+      const isRenewalCliff = (derived?.atRiskVolumePct ?? 0) > 30;
+
+      // Critical (RED or LAPSED): high-signal crimson
+      if (d.lane.riskStatus === "RED" || isLapsed) {
+        return [239, 68, 68, dimmed ? 40 : endpoint === "source" ? 215 : 250];
+      }
+
+      // Elevated (YELLOW or >30% 90-day renewal cliff): disciplined amber
+      if (d.lane.riskStatus === "YELLOW" || isRenewalCliff) {
+        return [245, 158, 11, dimmed ? 36 : endpoint === "source" ? 195 : 235];
+      }
+
+      // Healthy (GREEN) corridor: elevate to crisp emerald only when hovered or focused
+      if (isHovered || isConnectedToFocus) {
+        return [16, 185, 129, endpoint === "source" ? 195 : 240];
+      }
+
+      // Default healthy baseline: muted steel/slate so risk & focus stand out cleanly
+      if (dimmed) {
+        return [71, 85, 105, 26];
+      }
+      return endpoint === "source"
+        ? [...INSTITUTIONAL_BASELINE_ARC_SOURCE]
+        : [...INSTITUTIONAL_BASELINE_ARC_TARGET];
+    };
+
     const arcLayer = new ArcLayer<CorridorArcDatum>({
       id: "kulgo-corridors",
       data: arcs,
       pickable: !isPickingCoords,
       autoHighlight: !isPickingCoords,
-      highlightColor: [255, 255, 255, 110],
+      highlightColor: [241, 245, 249, 130],
       widthUnits: "pixels",
-      widthMinPixels: 2,
-      widthMaxPixels: 12,
+      widthMinPixels: 1.5,
+      widthMaxPixels: 9,
+      greatCircle: false,
       getSourcePosition: (d) => d.sourcePosition,
       getTargetPosition: (d) => d.targetPosition,
-      getSourceColor: (d) => {
-        if (d.laneId === localSelectedLaneId) return [255, 255, 255, 255];
-        const dimmed =
-          activeFocusId !== null &&
-          d.lane.fromFacilityId !== activeFocusId &&
-          d.lane.toFacilityId !== activeFocusId;
-        if (showEmissions) {
-          const ratio = Math.min(1, (d.lane.estimatedLaneCo2e ?? 0) / maxCo2);
-          const r = Math.round(56 + ratio * 195);
-          const g = Math.round(189 - ratio * 120);
-          const b = Math.round(248 - ratio * 200);
-          return [r, g, b, dimmed ? 32 : 210];
-        }
-        const derived = derivedByLaneId.get(d.laneId);
-        if ((derived?.atRiskVolumePct ?? 0) > 30 && d.lane.riskStatus === "GREEN") {
-          return [245, 158, 11, dimmed ? 32 : 220];
-        }
-        return [
-          d.sourceColor[0],
-          d.sourceColor[1],
-          d.sourceColor[2],
-          dimmed ? 32 : d.sourceColor[3],
-        ];
-      },
-      getTargetColor: (d) => {
-        if (d.laneId === localSelectedLaneId) return [255, 255, 255, 255];
-        const dimmed =
-          activeFocusId !== null &&
-          d.lane.fromFacilityId !== activeFocusId &&
-          d.lane.toFacilityId !== activeFocusId;
-        if (showEmissions) {
-          const ratio = Math.min(1, (d.lane.estimatedLaneCo2e ?? 0) / maxCo2);
-          const r = Math.round(56 + ratio * 195);
-          const g = Math.round(189 - ratio * 120);
-          const b = Math.round(248 - ratio * 200);
-          return [r, g, b, dimmed ? 32 : 240];
-        }
-        return [
-          d.targetColor[0],
-          d.targetColor[1],
-          d.targetColor[2],
-          dimmed ? 32 : d.targetColor[3],
-        ];
-      },
+      getTilt: (d) => d.arcTilt,
+      getHeight: (d) => d.arcHeight,
+      getSourceColor: (d) => resolveArcColor(d, "source"),
+      getTargetColor: (d) => resolveArcColor(d, "target"),
       getWidth: (d) => {
         const derived = derivedByLaneId.get(d.laneId);
         const derivedShare = derived?.knownMappedSharePct ?? d.lane.volumeSharePct;
-        const baseWidth = Math.max(2, Math.min(10, 2 + (derivedShare / 100) * 6.5));
-        return d.laneId === localSelectedLaneId ? baseWidth + 2.5 : baseWidth;
+        const isAtRisk =
+          d.lane.riskStatus !== "GREEN" ||
+          (derived?.atRiskVolumePct ?? 0) > 30 ||
+          derived?.laneCommercialState === "LAPSED_UNCONTRACTED";
+        const isHighlighted =
+          d.laneId === localSelectedLaneId ||
+          d.laneId === hoveredLaneId ||
+          (activeFocusId !== null &&
+            (d.lane.fromFacilityId === activeFocusId ||
+              d.lane.toFacilityId === activeFocusId));
+
+        // Healthy baseline lines stay thin and understated; at-risk or focused corridors scale up
+        const baseWidth = isAtRisk || isHighlighted
+          ? Math.max(2.2, Math.min(6.5, 2 + (derivedShare / 100) * 4.2))
+          : Math.max(1.5, Math.min(3.4, 1.5 + (derivedShare / 100) * 1.9));
+        return d.laneId === localSelectedLaneId ? baseWidth + 2 : baseWidth;
       },
       onHover: (info: PickingInfo<CorridorArcDatum>) => {
         if (info.object) {
@@ -445,22 +440,22 @@ export function SupplyMap({
         }
       },
       updateTriggers: {
-        getSourceColor: [localSelectedLaneId, activeFocusId, showEmissions, derivedByLaneId],
-        getTargetColor: [localSelectedLaneId, activeFocusId, showEmissions],
-        getWidth: [localSelectedLaneId, derivedByLaneId],
+        getSourceColor: [
+          localSelectedLaneId,
+          hoveredLaneId,
+          activeFocusId,
+          showEmissions,
+          derivedByLaneId,
+        ],
+        getTargetColor: [
+          localSelectedLaneId,
+          hoveredLaneId,
+          activeFocusId,
+          showEmissions,
+          derivedByLaneId,
+        ],
+        getWidth: [localSelectedLaneId, hoveredLaneId, activeFocusId, derivedByLaneId],
       },
-    });
-
-    const pulseLayer = new ScatterplotLayer<FlowPulseDatum>({
-      id: "kulgo-flow-pulses",
-      data: pulseDots,
-      pickable: false,
-      stroked: false,
-      filled: true,
-      radiusUnits: "pixels",
-      getPosition: (d) => d.position,
-      getRadius: (d) => d.radius,
-      getFillColor: (d) => d.color,
     });
 
     const facilityLayer = new ScatterplotLayer<FacilityMarkerDatum>({
@@ -474,7 +469,9 @@ export function SupplyMap({
       lineWidthUnits: "pixels",
       getPosition: (d) => d.position,
       getRadius: (d) =>
-        d.facilityId === activeFocusId ? d.radiusPixels + 2.5 : d.radiusPixels,
+        d.facilityId === activeFocusId
+          ? d.radiusPixels + 2
+          : Math.max(5.5, d.radiusPixels - 1),
       getFillColor: (d) => {
         const dimmed =
           focusedConnectedFacilityIds !== null &&
@@ -483,7 +480,7 @@ export function SupplyMap({
           d.fillColor[0],
           d.fillColor[1],
           d.fillColor[2],
-          dimmed ? 65 : d.fillColor[3],
+          dimmed ? 55 : d.fillColor[3],
         ];
       },
       getLineColor: (d) => {
@@ -494,15 +491,15 @@ export function SupplyMap({
           d.lineColor[0],
           d.lineColor[1],
           d.lineColor[2],
-          dimmed ? 65 : d.lineColor[3],
+          dimmed ? 55 : 230,
         ];
       },
       getLineWidth: (d) =>
         d.facilityId === activeFocusId
-          ? 3
+          ? 2.5
           : d.facility.locationPrecision === "HQ_ESTIMATED"
-            ? 2
-            : 1.5,
+            ? 1.5
+            : 1.25,
       onHover: (info: PickingInfo<FacilityMarkerDatum>) => {
         if (info.object) {
           setHover({
@@ -536,25 +533,41 @@ export function SupplyMap({
       data: markers,
       pickable: false,
       getPosition: (d) => d.position,
-      getText: (d) => d.label,
-      getSize: 11,
+      getText: (d) => d.facility.name,
+      getSize: (d) =>
+        d.facility.isOwnFacility || d.facilityId === activeFocusId ? 11.5 : 10.5,
       sizeUnits: "pixels",
-      getPixelOffset: [0, -16],
+      getPixelOffset: [0, -14],
       getColor: (d) => {
         const dimmed =
           focusedConnectedFacilityIds !== null &&
           !focusedConnectedFacilityIds.has(d.facilityId);
-        return [226, 232, 240, dimmed ? 75 : 235];
+        if (dimmed) return [148, 163, 184, 65];
+        if (
+          d.facility.isOwnFacility ||
+          d.facilityId === activeFocusId ||
+          atRiskFacilityIds.has(d.facilityId)
+        ) {
+          return [241, 245, 249, 245];
+        }
+        return [203, 213, 225, 210];
       },
       getTextAnchor: "middle",
       getAlignmentBaseline: "bottom",
       background: true,
-      getBackgroundColor: [2, 6, 23, 185],
-      backgroundPadding: [4, 2],
-      fontFamily: "ui-sans-serif, system-ui, sans-serif",
-      fontWeight: 600,
+      getBackgroundColor: (d) => {
+        const dimmed =
+          focusedConnectedFacilityIds !== null &&
+          !focusedConnectedFacilityIds.has(d.facilityId);
+        return [9, 13, 22, dimmed ? 80 : 215];
+      },
+      backgroundPadding: [5, 2],
+      fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+      fontWeight: 500,
       updateTriggers: {
-        getColor: [activeFocusId],
+        getSize: [activeFocusId],
+        getColor: [activeFocusId, atRiskFacilityIds],
+        getBackgroundColor: [activeFocusId],
       },
     });
 
@@ -582,7 +595,7 @@ export function SupplyMap({
           pickable: !isPickingCoords,
           stroked: true,
           filled: true,
-          lineWidthMinPixels: 1.5,
+          lineWidthMinPixels: 1.25,
           getPolygon: (d) => d.polygon,
           getFillColor: (d) => d.fillColor,
           getLineColor: (d) => d.lineColor,
@@ -617,17 +630,17 @@ export function SupplyMap({
           stroked: true,
           filled: true,
           radiusUnits: "pixels",
-          getRadius: 11,
-          lineWidthMinPixels: 2,
+          getRadius: 9,
+          lineWidthMinPixels: 1.5,
           getPosition: (d) => d.position,
           getFillColor: (d) =>
             d.signal.severity === "RED"
-              ? [239, 68, 68, 120]
-              : [245, 158, 11, 120],
+              ? [239, 68, 68, 110]
+              : [245, 158, 11, 110],
           getLineColor: (d) =>
             d.signal.severity === "RED"
-              ? [254, 202, 202, 240]
-              : [253, 230, 138, 240],
+              ? [254, 202, 202, 230]
+              : [253, 230, 138, 230],
           onClick: (info: PickingInfo<ChokepointMarkerDatum>) => {
             if (info.object && mapModeRef.current === "inspect") {
               setInspectedSignal(info.object.signal);
@@ -638,16 +651,17 @@ export function SupplyMap({
       );
     }
 
-    layers.push(arcLayer, pulseLayer, facilityLayer, labelLayer);
+    layers.push(arcLayer, facilityLayer, labelLayer);
     overlay.setProps({ layers: layers as never });
   }, [
     arcs,
     markers,
-    pulseDots,
     riskPolygons,
     localSelectedLaneId,
+    hoveredLaneId,
     activeFocusId,
     focusedConnectedFacilityIds,
+    atRiskFacilityIds,
     mapMode,
     showRiskPolygons,
     showChokepoints,
@@ -700,19 +714,19 @@ export function SupplyMap({
     : null;
 
   return (
-    <div className="relative flex-1 h-full w-full overflow-hidden bg-slate-950">
+    <div className="relative flex-1 h-full w-full overflow-hidden bg-[#090d16]">
       <div
         ref={containerRef}
         className={`h-full w-full ${mapMode !== "inspect" ? "cursor-crosshair" : ""}`}
       />
 
-      {/* Top-Center Floating Strategy-Game Flow Toggle: [ Suppliers | Both | Clients ] */}
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+      {/* Top-Center Flow Direction Filter: [ Suppliers | Both | Clients ] */}
+      <div className="absolute top-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
         <div
           role="group"
           aria-label="Supply flow direction filter"
           data-testid="map-flow-toggle"
-          className="inline-flex items-center rounded-xl border border-slate-700/90 bg-slate-950/90 backdrop-blur-md p-1 shadow-2xl text-xs"
+          className="inline-flex items-center rounded-lg border border-slate-800 bg-[#0e1420]/95 backdrop-blur-md p-0.5 shadow-lg text-xs"
         >
           {(
             [
@@ -726,10 +740,10 @@ export function SupplyMap({
               type="button"
               data-testid={`map-flow-${opt.id}`}
               onClick={() => setFlowFilter(opt.id)}
-              className={`px-3.5 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
                 flowFilter === opt.id
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
-                  : "text-slate-400 hover:text-slate-100 border border-transparent"
+                  ? "bg-slate-800 text-slate-100 border border-slate-700"
+                  : "text-slate-400 hover:text-slate-200 border border-transparent"
               }`}
             >
               {opt.label}
@@ -741,17 +755,17 @@ export function SupplyMap({
         {focusedFacility && (
           <div
             data-testid="map-focus-pill"
-            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-slate-950/90 backdrop-blur-md px-3 py-1.5 text-xs text-emerald-200 shadow-xl"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0e1420]/95 backdrop-blur-md px-3 py-1.5 text-xs text-slate-200 shadow-lg"
           >
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="truncate max-w-[160px]">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
+            <span className="truncate max-w-[180px] font-medium">
               Hub: {focusedFacility.name}
             </span>
             <button
               type="button"
               aria-label="Clear hub focus"
               onClick={() => setLocalFocusFacilityId(null)}
-              className="p-0.5 rounded hover:bg-slate-800 text-slate-300 cursor-pointer"
+              className="p-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-100 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -1078,19 +1092,19 @@ export function SupplyMap({
         </div>
       )}
 
-      {/* Bottom-Left Floating Strategy-Game Layer Toggles & Quick Route Picker */}
+      {/* Bottom-Left Layer Controls & Route Inspector */}
       <div className="absolute bottom-4 left-4 z-20 flex flex-col gap-2 max-w-[calc(100%-2rem)]">
         {/* Layer Controls */}
         <div
           data-testid="map-layer-toggles"
-          className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-950/90 backdrop-blur-md p-1.5 shadow-2xl text-[11px]"
+          className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0e1420]/95 backdrop-blur-md p-1 shadow-lg text-[11px]"
         >
           <button
             type="button"
             onClick={() => setShowRiskPolygons((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition cursor-pointer ${
               showRiskPolygons
-                ? "bg-amber-500/15 text-amber-300 border border-amber-500/40"
+                ? "bg-amber-500/12 text-amber-300 border border-amber-500/35"
                 : "text-slate-400 hover:text-slate-200 border border-transparent"
             }`}
           >
@@ -1100,9 +1114,9 @@ export function SupplyMap({
           <button
             type="button"
             onClick={() => setShowChokepoints((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition cursor-pointer ${
               showChokepoints
-                ? "bg-red-500/15 text-red-300 border border-red-500/40"
+                ? "bg-red-500/12 text-red-300 border border-red-500/35"
                 : "text-slate-400 hover:text-slate-200 border border-transparent"
             }`}
           >
@@ -1112,9 +1126,9 @@ export function SupplyMap({
           <button
             type="button"
             onClick={() => setShowEmissions((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition cursor-pointer ${
               showEmissions
-                ? "bg-sky-500/15 text-sky-300 border border-sky-500/40"
+                ? "bg-sky-500/12 text-sky-300 border border-sky-500/35"
                 : "text-slate-400 hover:text-slate-200 border border-transparent"
             }`}
           >
@@ -1125,9 +1139,9 @@ export function SupplyMap({
             <button
               type="button"
               onClick={onToggleLogicalGraph}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
             >
-              <GitBranch className="h-3.5 w-3.5 text-emerald-400" />
+              <GitBranch className="h-3.5 w-3.5 text-slate-400" />
               Logical Graph
             </button>
           )}
@@ -1135,7 +1149,7 @@ export function SupplyMap({
             <button
               type="button"
               onClick={onOpenSimulator}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 transition cursor-pointer"
             >
               <Sliders className="h-3.5 w-3.5" />
               What-If Simulator
@@ -1145,8 +1159,8 @@ export function SupplyMap({
 
         {/* Compact Route Inspector Selector (accessible keyboard/E2E way to inspect any visible arc) */}
         {visibleLanes.length > 0 && (
-          <div className="inline-flex items-center gap-2 rounded-xl border border-slate-800/90 bg-slate-950/85 backdrop-blur-md px-3 py-1.5 text-[11px] text-slate-300 shadow-lg w-fit">
-            <span className="text-slate-500">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0e1420]/95 backdrop-blur-md px-3 py-1.5 text-[11px] text-slate-300 shadow-lg w-fit">
+            <span className="text-slate-500 font-mono tabular-nums">
               {visibleLanes.length} route{visibleLanes.length === 1 ? "" : "s"}:
             </span>
             <select
@@ -1159,14 +1173,14 @@ export function SupplyMap({
               }}
               className="bg-transparent text-slate-200 focus:outline-none cursor-pointer max-w-[260px]"
             >
-              <option value="" className="bg-slate-950">
+              <option value="" className="bg-[#0e1420]">
                 Select route to inspect...
               </option>
               {visibleLanes.map((l) => {
                 const f = facilitiesById.get(l.fromFacilityId);
                 const t = facilitiesById.get(l.toFacilityId);
                 return (
-                  <option key={l.laneId} value={l.laneId} className="bg-slate-950">
+                  <option key={l.laneId} value={l.laneId} className="bg-[#0e1420]">
                     {f?.name ?? "Origin"} → {t?.name ?? "Dest"} ({l.transportMode})
                   </option>
                 );
@@ -1174,6 +1188,34 @@ export function SupplyMap({
             </select>
           </div>
         )}
+      </div>
+
+      {/* Bottom-Right Institutional Cartographic Legend */}
+      <div
+        data-testid="map-legend"
+        className="hidden md:flex absolute bottom-9 right-4 z-20 items-center gap-3.5 rounded-lg border border-slate-800 bg-[#0e1420]/92 backdrop-blur-md px-3 py-1.5 text-[10px] text-slate-400 shadow-lg"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-3.5 bg-slate-500 inline-block" />
+          Baseline
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-3.5 bg-amber-400 inline-block" />
+          Elevated / Cliff
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-3.5 bg-red-500 inline-block" />
+          Critical Risk
+        </span>
+        <span className="h-3 w-px bg-slate-800" />
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
+          Own Hub
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-teal-400 inline-block" />
+          Verified Partner
+        </span>
       </div>
     </div>
   );
