@@ -30,6 +30,8 @@ import {
   Network,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { InfoTooltip } from "./InfoTooltip.js";
+import { formatGraphNodeBadge } from "../lib/labels.js";
 import {
   buildLogicalGraphModel,
   type LogicalGraphNodeModel,
@@ -270,7 +272,16 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
               Network-Verified
             </>
           ) : (
-            data.badge
+            <>
+              {formatGraphNodeBadge(data.badge)}
+              {(data.isSpof || data.badge === "SPOF") && (
+                <InfoTooltip
+                  label="Single Point of Failure (SPOF)"
+                  description="A supplier, facility, or corridor with no active backup — a single disruption halts downstream flow."
+                  align="right"
+                />
+              )}
+            </>
           )}
         </span>
       </div>

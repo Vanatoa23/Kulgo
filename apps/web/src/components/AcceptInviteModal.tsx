@@ -266,7 +266,7 @@ export function AcceptInviteModal({
                   <div className="text-xs">
                     <span className="font-semibold text-white inline-flex items-center gap-1.5">
                       <MapPin className="h-3.5 w-3.5 text-cyan-400" />
-                      Refine Site Coordinates (SITE_VERIFIED)
+                      Refine Exact Site Coordinates
                     </span>
                     <p className="text-[11px] text-slate-400 mt-0.5">
                       Upgrade your buyer&apos;s estimated HQ pin to your exact

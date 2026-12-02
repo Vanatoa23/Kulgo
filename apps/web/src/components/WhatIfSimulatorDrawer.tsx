@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { simulateAnalytics } from "../lib/api.js";
+import { InfoTooltip } from "./InfoTooltip.js";
 
 export interface WhatIfAlternativePreset {
   facilityId: string;
@@ -481,15 +482,25 @@ export function WhatIfSimulatorDrawer({
               </div>
 
               <div className="rounded-lg border border-slate-800 bg-slate-950/90 p-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500">
-                  Avg Material HHI
+                <div className="text-[10px] uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                  <span>Avg Material HHI</span>
+                  <InfoTooltip
+                    label="Herfindahl-Hirschman Index (HHI)"
+                    description="Measures supplier concentration (0–10,000). Diversifying volume across suppliers lowers HHI."
+                    healthyRange="Healthy: < 1,500"
+                  />
                 </div>
                 <div className="mt-1 flex items-center justify-between text-xs font-mono">
                   <span className="text-white font-semibold">
                     {hhiDelta?.text}
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-[10px] text-slate-500">
                     SPOF Δ {result.deltas.spofCountDelta >= 0 ? `+${result.deltas.spofCountDelta}` : result.deltas.spofCountDelta}
+                    <InfoTooltip
+                      label="Single Point of Failure (SPOF)"
+                      description="Materials or nodes with only one active supplier or route and no backup."
+                      align="right"
+                    />
                   </span>
                 </div>
               </div>
@@ -537,8 +548,13 @@ export function WhatIfSimulatorDrawer({
                 className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 space-y-1.5 text-[11px]"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">
-                    Financial EAL &amp; Buffer ROI
+                  <span className="text-[10px] uppercase tracking-wider text-amber-300 font-semibold inline-flex items-center gap-1">
+                    <span>Financial EAL &amp; Buffer ROI</span>
+                    <InfoTooltip
+                      label="Expected Annual Loss (EAL)"
+                      description="Probability-weighted annual disruption loss. Negative EAL Δ means the simulated change reduces expected loss."
+                      align="left"
+                    />
                   </span>
                   {result.deltas.financialDeltas.workingCapitalRoiPct !== null && (
                     <span className="font-mono text-[10px] font-semibold text-emerald-300">
@@ -686,7 +702,15 @@ export function WhatIfSimulatorDrawer({
                 {/* Safety Stock Buffer (TTS) Slider */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400">Safety Stock (TTS)</span>
+                    <span className="text-slate-400 inline-flex items-center gap-1">
+                      <span>Safety Stock (TTS)</span>
+                      <InfoTooltip
+                        label="Time-to-Survive (TTS)"
+                        description="Days your safety stock buffer can keep operations running if a supplier or lane is disrupted."
+                        healthyRange="Target: TTS ≥ Time-to-Recover (TTR)"
+                        align="left"
+                      />
+                    </span>
                     <span className="font-mono text-white">
                       {draft.safetyStockDays}d
                       {draft.safetyStockDays !== baseStock && (

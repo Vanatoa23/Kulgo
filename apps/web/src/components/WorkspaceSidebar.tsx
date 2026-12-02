@@ -766,7 +766,7 @@ export function WorkspaceSidebar({
                             </p>
                           </div>
                           <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
-                            HQ_ESTIMATED
+                            Estimated city center
                           </span>
                         </div>
 
@@ -848,7 +848,7 @@ export function WorkspaceSidebar({
                                 ) : (
                                   <CheckCircle2 className="h-3.5 w-3.5" />
                                 )}
-                                <span>Verify Site (SITE_VERIFIED)</span>
+                                <span>Verify Site</span>
                               </button>
                               <button
                                 type="button"

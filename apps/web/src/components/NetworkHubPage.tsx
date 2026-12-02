@@ -436,7 +436,7 @@ export function NetworkHubPage({
               Network Hub
             </h1>
             <p className="text-xs text-slate-400">
-              Map your end-to-end flow from suppliers to your facilities and clients. Click any node to manage routes, 30/70 splits, and contracts.
+              Map your end-to-end flow from suppliers to your facilities and clients. Click any node to manage routes, volume splits, and contracts.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-wrap lg:flex-nowrap">
@@ -755,10 +755,10 @@ export function NetworkHubPage({
           <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="text-sm font-semibold text-slate-100">
-                Start with Level 0 — or explore the Estonia Product X demo
+                Start with basic supplier names — or explore the Estonia Product X demo
               </div>
               <p className="text-xs text-slate-400 max-w-xl">
-                Add a supplier, warehouse, or client with just a name and country — no volumes or costs required upfront. Or load the full demo with 30/70 warehouse splits and live risk signals.
+                Add a supplier, warehouse, or client with just a name and country — no volumes or costs required upfront. Or load the full demo with multi-supplier allocation splits and live risk signals.
               </p>
             </div>
             <button
