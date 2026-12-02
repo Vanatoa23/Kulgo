@@ -16,7 +16,24 @@ This guide covers local development, production Docker Compose deployment, Arcad
 
 ## 2. Local Development
 
-### Option A: Zero-Docker In-Memory Mode (Fastest for UI / E2E dev)
+### One-Line Startup (Recommended — PowerShell, macOS, Linux)
+```powershell
+# Zero-Docker in-memory mode with pre-seeded demo account & Estonia Product X data:
+pnpm dev:demo
+
+# Zero-Docker in-memory mode (clean slate):
+pnpm dev
+
+# Full stack with persistent Docker ArcadeDB (auto-generates .env if missing,
+# starts ArcadeDB, runs pnpm db:bootstrap, and launches API + Web together):
+pnpm dev:db
+```
+
+Pass `-- --no-open` to prevent automatically opening `http://localhost:5173`, or `pnpm dev:db -- --demo` to pre-seed demo data into ArcadeDB.
+
+### Manual Multi-Terminal Startup
+
+#### Option A: Zero-Docker In-Memory Mode
 ```bash
 pnpm install
 pnpm --filter @kulgo/api start:memory
@@ -24,8 +41,8 @@ pnpm --filter @kulgo/api start:memory
 pnpm dev:web
 ```
 
-### Option B: Full Stack with Local ArcadeDB
-1. Copy `.env.example` to `.env` and set strong local values for `SESSION_SECRET`, `ARCADEDB_PASSWORD`, and `WEB_ORIGIN=http://localhost:5173`.
+#### Option B: Full Stack with Local ArcadeDB
+1. Copy `.env.example` to `.env` and set `NODE_ENV=development` plus local values for `SESSION_SECRET`, `ARCADEDB_PASSWORD`, and `WEB_ORIGIN=http://localhost:5173`.
 2. Start ArcadeDB only (bound strictly to `127.0.0.1:2480`):
    ```bash
    docker compose --env-file .env -f infra/docker-compose.yml up -d arcadedb

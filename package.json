@@ -7,6 +7,9 @@
     "node": ">=22.0.0"
   },
   "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:demo": "node scripts/dev.mjs --demo",
+    "dev:db": "node scripts/dev.mjs --db",
     "dev:api": "pnpm --filter @kulgo/api dev",
     "dev:web": "pnpm --filter @kulgo/web dev",
     "build": "pnpm -r build",
