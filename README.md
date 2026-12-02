@@ -10,8 +10,28 @@
 
 ## Quickstart (Local Development)
 
+Run **one command** in PowerShell, macOS, or Linux:
+
+```powershell
+# Fastest for testing with sample data (zero Docker, auto-installs deps,
+# pre-seeds Estonia "Product X" demo account, opens http://localhost:5173):
+pnpm dev:demo
+
+# Clean zero-Docker start (in-memory API + Web UI, no pre-seeded account):
+pnpm dev
+
+# Full stack with persistent ArcadeDB in Docker (auto-creates .env,
+# starts ArcadeDB, bootstraps schema, launches API + Web UI):
+pnpm dev:db
+```
+
+> Pass `-- --no-open` to skip automatically opening the browser, or `pnpm dev:db -- --demo` to combine persistent ArcadeDB with the pre-seeded demo account. Press `Ctrl+C` to stop both servers cleanly.
+
+<details>
+<summary>Manual multi-terminal startup (optional)</summary>
+
 ```bash
-# 1. Copy environment variables
+# 1. Copy environment variables (set NODE_ENV=development, WEB_ORIGIN, SESSION_SECRET, ARCADEDB_PASSWORD)
 cp .env.example .env
 
 # 2. Start hardened ArcadeDB container
@@ -25,6 +45,7 @@ pnpm db:bootstrap
 pnpm dev:api
 pnpm dev:web
 ```
+</details>
 
 ## Verification Commands
 ```bash
