@@ -17,6 +17,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import type { LiveAlertFeedResponse } from "../lib/api.js";
+import { getMatchedSignalIds } from "../lib/labels.js";
 
 export interface LiveAlertsPanelProps {
   feed: LiveAlertFeedResponse | null;
@@ -70,6 +71,9 @@ export function LiveAlertsPanel({
     Record<string, AlertAckReason | "">
   >({});
   const signals = feed?.signals ?? [];
+  const matchedIds = getMatchedSignalIds(feed);
+  const matchedSignals = signals.filter((s) => matchedIds.has(s.signalId));
+  const unmatchedSignals = signals.filter((s) => !matchedIds.has(s.signalId));
   const ackBySignalId = new Map<string, OrgAlertAck>(
     (feed?.acknowledgements ?? []).map((a) => [a.signalId, a]),
   );
@@ -85,7 +89,7 @@ export function LiveAlertsPanel({
             Live Disruption Feed
           </h3>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            3x daily UTC sweeps · Pull Once, Match Many
+            3x daily UTC global risk sweeps
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -121,50 +125,55 @@ export function LiveAlertsPanel({
           <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
           Loading live risk signals…
         </div>
-      ) : signals.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-xs text-slate-400">
-          No active disruption signals detected.
-        </div>
       ) : (
-        <div className="space-y-3">
-          {signals.map((signal) => {
-            const ack = ackBySignalId.get(signal.signalId);
-            const facHits = (feed?.facilityMatches ?? []).filter(
-              (m) => m.signalId === signal.signalId,
-            );
-            const laneHits = (feed?.laneMatches ?? []).filter(
-              (m) => m.signalId === signal.signalId,
-            );
-            const partnerHits = (feed?.partnerRegionAlerts ?? []).filter(
-              (a) => a.signalId === signal.signalId,
-            );
-            const isMuted = ack?.status === "MUTED";
-            const isAcked = ack?.status === "ACKNOWLEDGED";
+        <div className="space-y-4">
+          {matchedSignals.length === 0 ? (
+            <div
+              data-testid="alerts-empty-matched"
+              className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-xs text-slate-400"
+            >
+              No active disruption alerts affect your mapped facilities, lanes, or partners.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {matchedSignals.map((signal) => {
+                const ack = ackBySignalId.get(signal.signalId);
+                const facHits = (feed?.facilityMatches ?? []).filter(
+                  (m) => m.signalId === signal.signalId,
+                );
+                const laneHits = (feed?.laneMatches ?? []).filter(
+                  (m) => m.signalId === signal.signalId,
+                );
+                const partnerHits = (feed?.partnerRegionAlerts ?? []).filter(
+                  (a) => a.signalId === signal.signalId,
+                );
+                const isMuted = ack?.status === "MUTED";
+                const isAcked = ack?.status === "ACKNOWLEDGED";
 
-            return (
-              <div
-                key={signal.signalId}
-                data-testid={`alert-card-${signal.signalId}`}
-                className={`rounded-xl border p-3 space-y-2 transition ${
-                  isMuted
-                    ? "border-slate-800/70 bg-slate-900/30 opacity-65"
-                    : signal.severity === "RED"
-                      ? "border-red-500/35 bg-red-950/20"
-                      : "border-amber-500/35 bg-amber-950/15"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
-                          signal.severity === "RED"
-                            ? "bg-red-500/20 text-red-300 border border-red-500/40"
-                            : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                        }`}
-                      >
-                        {signal.severity} · {signal.kind.replace(/_/g, " ")}
-                      </span>
+                return (
+                  <div
+                    key={signal.signalId}
+                    data-testid={`alert-card-${signal.signalId}`}
+                    className={`rounded-xl border p-3 space-y-2 transition ${
+                      isMuted
+                        ? "border-slate-800/70 bg-slate-900/30 opacity-65"
+                        : signal.severity === "RED"
+                          ? "border-red-500/35 bg-red-950/20"
+                          : "border-amber-500/35 bg-amber-950/15"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                              signal.severity === "RED"
+                                ? "bg-red-500/20 text-red-300 border border-red-500/40"
+                                : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                            }`}
+                          >
+                            {signal.severity} · {signal.kind.replace(/_/g, " ")}
+                          </span>
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[10px] font-medium ${verificationBadgeStyle(signal.verificationStatus)}`}
                       >
@@ -335,6 +344,68 @@ export function LiveAlertsPanel({
               </div>
             );
           })}
+            </div>
+          )}
+
+          {unmatchedSignals.length > 0 && (
+            <div
+              data-testid="global-watchlist-section"
+              className="space-y-2.5 pt-2 border-t border-slate-800/80"
+            >
+              <div>
+                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Global Watchlist (unmatched)
+                </h4>
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  Monitored global corridors not intersecting your current network.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {unmatchedSignals.map((signal) => (
+                  <div
+                    key={signal.signalId}
+                    data-testid={`watchlist-card-${signal.signalId}`}
+                    className="rounded-xl border border-slate-800/80 bg-slate-900/45 p-3 space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium uppercase bg-slate-800 text-slate-300 border border-slate-700">
+                        {signal.severity} · {signal.kind.replace(/_/g, " ")}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[10px] font-medium ${verificationBadgeStyle(signal.verificationStatus)}`}
+                      >
+                        {signal.verificationStatus}
+                      </span>
+                    </div>
+                    <h5 className="text-xs font-medium text-slate-200 leading-snug">
+                      {signal.title}
+                    </h5>
+                    {signal.description && (
+                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                        {signal.description}
+                      </p>
+                    )}
+                    {signal.sourceUrls.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        {signal.sourceUrls.slice(0, 2).map((url, idx) => (
+                          <a
+                            key={url}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-200 underline"
+                          >
+                            Source {idx + 1}
+                            <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

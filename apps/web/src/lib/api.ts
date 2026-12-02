@@ -714,7 +714,11 @@ export async function exportWorkspaceCsv(): Promise<string> {
 // --- CSRD / Executive Risk & ESG Report (M4) ---
 
 export async function getExecutiveReport(
-  filters?: NetworkQueryFilters & { viewMode?: FinancialViewMode },
+  filters?: NetworkQueryFilters & {
+    viewMode?: FinancialViewMode;
+    windowStart?: string;
+    windowEndExclusive?: string;
+  },
 ): Promise<ExecutiveReport> {
   const params = new URLSearchParams();
   if (filters?.productId) {
@@ -726,6 +730,12 @@ export async function getExecutiveReport(
   if (filters?.viewMode) {
     params.set("viewMode", filters.viewMode);
   }
+  if (filters?.windowStart) {
+    params.set("windowStart", filters.windowStart);
+  }
+  if (filters?.windowEndExclusive) {
+    params.set("windowEndExclusive", filters.windowEndExclusive);
+  }
   const query = params.toString();
   const path = query
     ? `/api/v1/analytics/report?${query}`
@@ -736,24 +746,40 @@ export async function getExecutiveReport(
 }
 
 export async function getEsgLedgerJson(
-  filters?: NetworkQueryFilters & { viewMode?: FinancialViewMode },
+  filters?: NetworkQueryFilters & {
+    viewMode?: FinancialViewMode;
+    windowStart?: string;
+    windowEndExclusive?: string;
+  },
 ): Promise<EsgLedgerResponse> {
   const params = new URLSearchParams({ format: "json" });
   if (filters?.productId) params.set("productId", filters.productId);
   if (filters?.inputId) params.set("inputId", filters.inputId);
   if (filters?.viewMode) params.set("viewMode", filters.viewMode);
+  if (filters?.windowStart) params.set("windowStart", filters.windowStart);
+  if (filters?.windowEndExclusive) {
+    params.set("windowEndExclusive", filters.windowEndExclusive);
+  }
   return apiRequest(`/api/v1/analytics/esg-ledger?${params.toString()}`, { method: "GET" }, (res) =>
     parseWithSchema(EsgLedgerResponseSchema, res),
   );
 }
 
 export async function exportEsgLedgerCsv(
-  filters?: NetworkQueryFilters & { viewMode?: FinancialViewMode },
+  filters?: NetworkQueryFilters & {
+    viewMode?: FinancialViewMode;
+    windowStart?: string;
+    windowEndExclusive?: string;
+  },
 ): Promise<string> {
   const params = new URLSearchParams({ format: "csv" });
   if (filters?.productId) params.set("productId", filters.productId);
   if (filters?.inputId) params.set("inputId", filters.inputId);
   if (filters?.viewMode) params.set("viewMode", filters.viewMode);
+  if (filters?.windowStart) params.set("windowStart", filters.windowStart);
+  if (filters?.windowEndExclusive) {
+    params.set("windowEndExclusive", filters.windowEndExclusive);
+  }
   const response = await fetch(`/api/v1/analytics/esg-ledger?${params.toString()}`, {
     method: "GET",
     credentials: "include",

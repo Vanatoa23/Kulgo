@@ -23,6 +23,10 @@ import {
 import { useState } from "react";
 import { exportEsgLedgerCsv } from "../lib/api.js";
 import { downloadEsgExecutiveSummaryPdf } from "../lib/esgPdfExport.js";
+import {
+  formatAttributionMethod,
+  formatConfidenceBadge,
+} from "../lib/labels.js";
 
 export interface AnalyticsPanelProps {
   analytics: AnalyticsSummary | null;
@@ -211,7 +215,7 @@ export function AnalyticsPanel({
                   data-testid="financial-confidence-badge"
                   className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded border border-sky-500/35 bg-sky-500/10 text-sky-300"
                 >
-                  {fin.confidenceBadge}
+                  {formatConfidenceBadge(fin.confidenceBadge)}
                 </span>
                 {fin.networkVerified && (
                   <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded border border-emerald-500/35 bg-emerald-500/10 text-emerald-300">
@@ -794,8 +798,8 @@ export function AnalyticsPanel({
                     <div className="flex flex-wrap items-center gap-1 text-[10px] text-slate-400">
                       <span className="truncate">{h.materialCategory}</span>
                       <span>·</span>
-                      <span className="rounded bg-slate-800 px-1 py-0.2 font-mono text-[9px] text-slate-300">
-                        {h.attributionMethod}
+                      <span className="rounded bg-slate-800 px-1 py-0.2 text-[9px] text-slate-300">
+                        {formatAttributionMethod(h.attributionMethod)}
                       </span>
                       <span className="rounded bg-slate-800 px-1 py-0.2 font-mono text-[9px] text-emerald-300">
                         P{h.pcafScore}

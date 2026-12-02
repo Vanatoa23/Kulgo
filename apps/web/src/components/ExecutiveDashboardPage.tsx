@@ -26,6 +26,11 @@ import {
 import { useState } from "react";
 import { exportEsgLedgerCsv, getExecutiveReport } from "../lib/api.js";
 import { downloadEsgExecutiveSummaryPdf } from "../lib/esgPdfExport.js";
+import {
+  formatAttributionMethod,
+  formatConfidenceBadge,
+} from "../lib/labels.js";
+import { InfoTooltip } from "./InfoTooltip.js";
 
 export type DashboardTab = "overview" | "financial" | "esg" | "compliance";
 
@@ -37,6 +42,9 @@ export interface ExecutiveDashboardPageProps {
   activeProductId: string | null;
   activeInputId: string | null;
   financialViewMode: FinancialViewMode;
+  periodWindowLabel?: string;
+  windowStart?: string;
+  windowEndExclusive?: string;
   activeRedDisruptions: number;
   activeAmberDisruptions: number;
   onSelectFacility: (facilityId: string) => void;
@@ -70,6 +78,9 @@ export function ExecutiveDashboardPage({
   activeProductId,
   activeInputId,
   financialViewMode,
+  periodWindowLabel = "Pro-rated Period",
+  windowStart,
+  windowEndExclusive,
   activeRedDisruptions,
   activeAmberDisruptions,
   onSelectFacility,
@@ -89,6 +100,9 @@ export function ExecutiveDashboardPage({
     productId: activeProductId ?? undefined,
     inputId: activeInputId ?? undefined,
     viewMode: financialViewMode,
+    ...(financialViewMode === "PERIOD_WINDOW" && windowStart && windowEndExclusive
+      ? { windowStart, windowEndExclusive }
+      : {}),
   };
 
   const handleDownloadPdf = () => {
@@ -201,7 +215,7 @@ export function ExecutiveDashboardPage({
               Executive Dashboard
             </h1>
             <p className="text-xs text-slate-400">
-              Board-ready financial exposure, PCAF-scored carbon footprint, and regional compliance readiness ({financialViewMode === "RUN_RATE" ? "Current Run-Rate" : "Selected Period Window T"}).
+              Board-ready financial exposure, PCAF-scored carbon footprint, and regional compliance readiness ({financialViewMode === "RUN_RATE" ? "Current Run-Rate · annualized" : `Period Window · ${periodWindowLabel}`}).
             </p>
           </div>
 
@@ -348,10 +362,30 @@ export function ExecutiveDashboardPage({
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
                 <Coins className="h-3.5 w-3.5 text-amber-400" />
                 Expected Annual Loss
+                <InfoTooltip
+                  label="Expected Annual Loss (EAL)"
+                  description="Probability-weighted financial loss from supply disruptions across active lanes, factoring in contract spend, margin at risk, and recovery time."
+                  healthyRange="Lower is better; compare against buffer holding cost."
+                />
               </span>
               {fin?.confidenceBadge && (
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                  {fin.confidenceBadge}
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                  {formatConfidenceBadge(fin.confidenceBadge)}
+                  <InfoTooltip
+                    label={
+                      fin.confidenceBadge === "HYBRID"
+                        ? "Hybrid Valuation Basis"
+                        : `${formatConfidenceBadge(fin.confidenceBadge)} Valuation Basis`
+                    }
+                    description={
+                      fin.confidenceBadge === "HYBRID"
+                        ? "Combines verified contract pricing with modeled sector or lane baselines where contracts are incomplete."
+                        : fin.confidenceBadge === "CONTRACTED"
+                          ? "Derived directly from active supplier contract pricing and terms."
+                          : "Modeled from lane spend and sector baselines."
+                    }
+                    align="right"
+                  />
                 </span>
               )}
             </div>
@@ -362,7 +396,7 @@ export function ExecutiveDashboardPage({
             </div>
             <div className="text-[11px] text-slate-400 font-mono tabular-nums">
               Base EAL: {fin ? formatEurCompact(fin.baseEur) : "—"} (
-              {financialViewMode === "RUN_RATE" ? "Run-Rate" : "Window T"})
+              {financialViewMode === "RUN_RATE" ? "Annualized Run-Rate" : periodWindowLabel})
             </div>
           </div>
 
@@ -374,8 +408,14 @@ export function ExecutiveDashboardPage({
                 Total Carbon Footprint
               </span>
               {esg?.weightedPcafScore != null && (
-                <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-300 border border-emerald-500/30">
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-300 border border-emerald-500/30">
                   PCAF {esg.weightedPcafScore.toFixed(1)}
+                  <InfoTooltip
+                    label="PCAF Data Quality Score (1–5)"
+                    description="Partnership for Carbon Accounting Financials score measuring emissions data precision from 1 (verified primary supplier data) to 5 (spend/sector estimates)."
+                    healthyRange="Target: ≤ 2.5 (primary or physical-factor data)"
+                    align="right"
+                  />
                 </span>
               )}
             </div>
@@ -515,6 +555,11 @@ export function ExecutiveDashboardPage({
                   <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
                     <BarChart3 className="h-4 w-4 text-sky-400" />
                     Supplier Concentration (HHI)
+                    <InfoTooltip
+                      label="Herfindahl-Hirschman Index (HHI)"
+                      description="Measures supplier concentration on a 0–10,000 scale based on volume shares. Higher values indicate heavy reliance on one or two suppliers."
+                      healthyRange="Healthy: < 1,500 · Moderate: 1,500–2,500 · High: > 2,500"
+                    />
                   </h2>
                   <div className="space-y-2">
                     {analytics.hhiMetrics.map((metric) => (
@@ -570,7 +615,13 @@ export function ExecutiveDashboardPage({
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-1">
-                        <div className="text-slate-400">Expected Annual Loss (Low / Base / High)</div>
+                        <div className="text-slate-400 flex items-center gap-1.5">
+                          <span>Expected Annual Loss (Low / Base / High)</span>
+                          <InfoTooltip
+                            label="Expected Annual Loss (EAL)"
+                            description="Probability-weighted disruption loss across your supply network under low, base, and high severity assumptions."
+                          />
+                        </div>
                         <div className="text-lg font-mono font-bold text-white">
                           {formatEurCompact(fin.lowEur)} /{" "}
                           <span className="text-amber-300">
@@ -580,7 +631,13 @@ export function ExecutiveDashboardPage({
                         </div>
                       </div>
                       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-1">
-                        <div className="text-slate-400">Worst-Case Tail VaR (95%)</div>
+                        <div className="text-slate-400 flex items-center gap-1.5">
+                          <span>Worst-Case Tail VaR (95%)</span>
+                          <InfoTooltip
+                            label="Value at Risk — VaR (95%)"
+                            description="Severe tail-risk disruption loss exceeded in only 5% of modeled scenarios, capturing correlated corridor outages."
+                          />
+                        </div>
                         <div className="text-lg font-mono font-bold text-red-300">
                           {formatEurCompact(fin.varP95Eur)}
                         </div>
@@ -598,8 +655,13 @@ export function ExecutiveDashboardPage({
 
                     {fin.materials.length > 0 && (
                       <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 space-y-2.5">
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                          Material Exposure, Outage Gaps &amp; Defect Buffers
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+                          <span>Material Exposure, Outage Gaps &amp; Defect Buffers</span>
+                          <InfoTooltip
+                            label="Time-to-Survive (TTS) vs. Time-to-Recover (TTR)"
+                            description="Outage gap = TTR minus TTS. TTS is how long inventory lasts during a disruption; TTR is how long a supplier or lane takes to recover."
+                            healthyRange="Healthy: Unprotected gap = 0d (TTS ≥ TTR)"
+                          />
                         </h3>
                         <div className="divide-y divide-slate-800">
                           {fin.materials.map((mat) => (
@@ -690,7 +752,7 @@ export function ExecutiveDashboardPage({
                               </div>
                               <div className="text-[11px] text-slate-400">
                                 {sup ? `${sup.countryCode} · ` : `${hs.countryCode} · `}
-                                {hs.attributionMethod} · PCAF {hs.pcafScore}
+                                {formatAttributionMethod(hs.attributionMethod)} · PCAF {hs.pcafScore}
                               </div>
                             </div>
                             <div className="font-mono font-bold text-emerald-300 shrink-0">

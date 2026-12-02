@@ -65,7 +65,12 @@ function attachDownstreamLaneCommercials<
   inputs: Parameters<typeof deriveNetworkCommercials>[1],
   contracts: Parameters<typeof deriveNetworkCommercials>[2],
   contractLines: Parameters<typeof deriveNetworkCommercials>[3],
-  options: { asOfDate: string; viewMode: FinancialViewMode },
+  options: {
+    asOfDate: string;
+    viewMode: FinancialViewMode;
+    windowStart?: string;
+    windowEndExclusive?: string;
+  },
 ): T {
   const facById = new Map(facilities.map((f) => [f.facilityId, f]));
   const downstreamLanes = lanes.filter(
@@ -210,6 +215,7 @@ export interface AnalyticsRepository {
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode?: FinancialViewMode,
+    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
   ): Promise<AnalyticsSummary>;
 
   getExecutiveReport(
@@ -217,6 +223,7 @@ export interface AnalyticsRepository {
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode?: FinancialViewMode,
+    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
   ): Promise<ExecutiveReport>;
 
   getEsgLedger(
@@ -224,6 +231,7 @@ export interface AnalyticsRepository {
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode?: FinancialViewMode,
+    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
   ): Promise<EsgLedgerResponse>;
 
   simulate(
@@ -281,6 +289,7 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode: FinancialViewMode = "PERIOD_WINDOW",
+    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
   ): Promise<AnalyticsSummary> {
     const safeOrgId = assertOrgId(orgId);
     const effectiveAsOfDate = asOfDate ?? new Date();
@@ -300,7 +309,13 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
       network.inputs,
       network.contracts ?? [],
       network.contractLines ?? [],
-      { asOfDate: isoDate, viewMode, facilities: network.facilities },
+      {
+        asOfDate: isoDate,
+        viewMode,
+        windowStart: windowOptions?.windowStart,
+        windowEndExclusive: windowOptions?.windowEndExclusive,
+        facilities: network.facilities,
+      },
     );
 
     const financialRisk = attachDownstreamLaneCommercials(
@@ -319,13 +334,20 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
         commercials,
         asOfDate: isoDate,
         viewMode,
+        windowStart: windowOptions?.windowStart,
+        windowEndExclusive: windowOptions?.windowEndExclusive,
       }),
       network.lanes,
       network.facilities,
       network.inputs,
       network.contracts ?? [],
       network.contractLines ?? [],
-      { asOfDate: isoDate, viewMode },
+      {
+        asOfDate: isoDate,
+        viewMode,
+        windowStart: windowOptions?.windowStart,
+        windowEndExclusive: windowOptions?.windowEndExclusive,
+      },
     );
 
     const incotermsByLaneId = buildLaneIncotermsMap(
@@ -353,6 +375,7 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode: FinancialViewMode = "PERIOD_WINDOW",
+    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
   ): Promise<EsgLedgerResponse> {
     const safeOrgId = assertOrgId(orgId);
     const effectiveAsOfDate = asOfDate ?? new Date();
@@ -375,7 +398,13 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
       network.inputs,
       network.contracts ?? [],
       network.contractLines ?? [],
-      { asOfDate: isoDate, viewMode, facilities: network.facilities },
+      {
+        asOfDate: isoDate,
+        viewMode,
+        windowStart: windowOptions?.windowStart,
+        windowEndExclusive: windowOptions?.windowEndExclusive,
+        facilities: network.facilities,
+      },
     );
     const incotermsByLaneId = buildLaneIncotermsMap(
       network.contracts,
@@ -410,6 +439,7 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode: FinancialViewMode = "PERIOD_WINDOW",
+    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
   ): Promise<ExecutiveReport> {
     const safeOrgId = assertOrgId(orgId);
     const effectiveAsOfDate = asOfDate ?? new Date();
@@ -433,7 +463,13 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
       network.inputs,
       network.contracts ?? [],
       network.contractLines ?? [],
-      { asOfDate: isoDate, viewMode, facilities: network.facilities },
+      {
+        asOfDate: isoDate,
+        viewMode,
+        windowStart: windowOptions?.windowStart,
+        windowEndExclusive: windowOptions?.windowEndExclusive,
+        facilities: network.facilities,
+      },
     );
 
     const financialRisk = attachDownstreamLaneCommercials(
@@ -452,6 +488,8 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
         commercials,
         asOfDate: isoDate,
         viewMode,
+        windowStart: windowOptions?.windowStart,
+        windowEndExclusive: windowOptions?.windowEndExclusive,
       }),
       network.lanes,
       network.facilities,

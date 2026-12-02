@@ -15,6 +15,12 @@ import {
   X,
 } from "lucide-react";
 
+import { InfoTooltip } from "./InfoTooltip.js";
+import {
+  PERIOD_WINDOW_PRESETS,
+  type PeriodWindowPreset,
+} from "../lib/labels.js";
+
 export interface TopContextBarProps {
   organization: Organization;
   user: User;
@@ -26,6 +32,8 @@ export interface TopContextBarProps {
   onSelectInput: (inputId: string | null) => void;
   financialViewMode: FinancialViewMode;
   onChangeFinancialViewMode: (mode: FinancialViewMode) => void;
+  periodWindowPreset?: PeriodWindowPreset;
+  onChangePeriodWindowPreset?: (preset: PeriodWindowPreset) => void;
   unreadRedCount: number;
   unreadAmberCount: number;
   alertsOpen: boolean;
@@ -46,6 +54,8 @@ export function TopContextBar({
   onSelectInput,
   financialViewMode,
   onChangeFinancialViewMode,
+  periodWindowPreset = "90D",
+  onChangePeriodWindowPreset,
   unreadRedCount,
   unreadAmberCount,
   alertsOpen,
@@ -143,39 +153,67 @@ export function TopContextBar({
 
       {/* Right: Time View Toggle + Alert Bell + User Menu */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* Global Time View Toggle: Current Run-Rate vs. Period Window T */}
-        <div
-          role="group"
-          aria-label="Commercial time view"
-          className="hidden sm:inline-flex items-center rounded-md border border-slate-800 bg-slate-900/90 p-0.5 text-[11px]"
-        >
-          <span className="px-1.5 text-slate-500 flex items-center">
-            <Clock className="h-3 w-3" />
-          </span>
-          <button
-            type="button"
-            data-testid="time-view-run-rate"
-            onClick={() => onChangeFinancialViewMode("RUN_RATE")}
-            className={`px-2 py-1 rounded font-medium transition cursor-pointer ${
-              financialViewMode === "RUN_RATE"
-                ? "bg-slate-800 text-slate-100 border border-slate-700"
-                : "text-slate-400 hover:text-slate-200 border border-transparent"
-            }`}
+        {/* Global Time View Toggle: Current Run-Rate vs. Period Window (pro-rated) */}
+        <div className="hidden sm:inline-flex items-center gap-1.5">
+          <div
+            role="group"
+            aria-label="Commercial time view"
+            className="inline-flex items-center rounded-md border border-slate-800 bg-slate-900/90 p-0.5 text-[11px]"
           >
-            Current Run-Rate
-          </button>
-          <button
-            type="button"
-            data-testid="time-view-period-window"
-            onClick={() => onChangeFinancialViewMode("PERIOD_WINDOW")}
-            className={`px-2 py-1 rounded font-medium transition cursor-pointer ${
-              financialViewMode === "PERIOD_WINDOW"
-                ? "bg-slate-800 text-slate-100 border border-slate-700"
-                : "text-slate-400 hover:text-slate-200 border border-transparent"
-            }`}
-          >
-            Period Window T
-          </button>
+            <span className="px-1.5 text-slate-500 flex items-center">
+              <Clock className="h-3 w-3" />
+            </span>
+            <button
+              type="button"
+              data-testid="time-view-run-rate"
+              onClick={() => onChangeFinancialViewMode("RUN_RATE")}
+              className={`px-2 py-1 rounded font-medium transition cursor-pointer ${
+                financialViewMode === "RUN_RATE"
+                  ? "bg-slate-800 text-slate-100 border border-slate-700"
+                  : "text-slate-400 hover:text-slate-200 border border-transparent"
+              }`}
+            >
+              Current Run-Rate
+            </button>
+            <button
+              type="button"
+              data-testid="time-view-period-window"
+              onClick={() => onChangeFinancialViewMode("PERIOD_WINDOW")}
+              className={`px-2 py-1 rounded font-medium transition cursor-pointer ${
+                financialViewMode === "PERIOD_WINDOW"
+                  ? "bg-slate-800 text-slate-100 border border-slate-700"
+                  : "text-slate-400 hover:text-slate-200 border border-transparent"
+              }`}
+            >
+              Period Window
+            </button>
+            {financialViewMode === "PERIOD_WINDOW" && onChangePeriodWindowPreset && (
+              <select
+                data-testid="period-window-preset"
+                aria-label="Reporting period window"
+                value={periodWindowPreset}
+                onChange={(e) =>
+                  onChangePeriodWindowPreset(e.target.value as PeriodWindowPreset)
+                }
+                className="ml-1 rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[11px] text-sky-200 focus:outline-none cursor-pointer"
+              >
+                {PERIOD_WINDOW_PRESETS.map((preset) => (
+                  <option
+                    key={preset.id}
+                    value={preset.id}
+                    className="bg-kulgo-surface text-slate-100"
+                  >
+                    {preset.shortLabel}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <InfoTooltip
+            label="Time View: Run-Rate vs. Period Window"
+            description="Current Run-Rate shows annualized volume, spend, and exposure based on currently active contracts. Period Window (pro-rated) scales exposure and volume to the selected reporting window."
+            align="right"
+          />
         </div>
 
         {/* Partner Invite Acceptance (OWNER) */}

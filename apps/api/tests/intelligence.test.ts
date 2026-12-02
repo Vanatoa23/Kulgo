@@ -1031,4 +1031,94 @@ describe("Stage 2 canonical vocabulary sync & NACE Rev. 2.1 sector normalization
   });
 });
 
+describe("Alert Scoping (#92) & Period Window Pro-Rating (#89)", () => {
+  it("empty newly registered org has 0 matched alerts while Estonia Product X demo surfaces matching RED/YELLOW alerts", async () => {
+    const app = createTestApp();
+    const reg = await app.request("/api/v1/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "empty-alerts@example.com",
+        password: "StrongPassword123!",
+        organizationName: "Empty Alerts Org",
+        countryCode: "EE",
+        sector: "Electronics",
+      }),
+    });
+    expect(reg.status).toBe(201);
+    const cookie = /kulgo_session=([^;]+)/.exec(
+      reg.headers.get("set-cookie") ?? "",
+    )![0];
+
+    const emptyFeedRes = await app.request("/api/v1/alerts/feed", {
+      headers: { Cookie: cookie },
+    });
+    expect(emptyFeedRes.status).toBe(200);
+    const emptyFeed = (await emptyFeedRes.json()) as {
+      signals: Array<{ signalId: string }>;
+      facilityMatches: unknown[];
+      laneMatches: unknown[];
+      partnerRegionAlerts: unknown[];
+    };
+    expect(emptyFeed.facilityMatches).toEqual([]);
+    expect(emptyFeed.laneMatches).toEqual([]);
+    expect(emptyFeed.partnerRegionAlerts).toEqual([]);
+
+    // Now seed Estonia Product X demo and verify matching RED & YELLOW alerts surface
+    const seedRes = await app.request("/api/v1/workspace/seed-demo", {
+      method: "POST",
+      headers: { Cookie: cookie },
+    });
+    expect(seedRes.status).toBe(201);
+
+    const demoFeedRes = await app.request("/api/v1/alerts/feed", {
+      headers: { Cookie: cookie },
+    });
+    expect(demoFeedRes.status).toBe(200);
+    const demoFeed = (await demoFeedRes.json()) as {
+      signals: Array<{ signalId: string; severity: string }>;
+      facilityMatches: Array<{ signalId: string }>;
+      laneMatches: Array<{ signalId: string }>;
+    };
+    const matchedIds = new Set([
+      ...demoFeed.facilityMatches.map((m) => m.signalId),
+      ...demoFeed.laneMatches.map((m) => m.signalId),
+    ]);
+    const matchedSignals = demoFeed.signals.filter((s) =>
+      matchedIds.has(s.signalId),
+    );
+    expect(matchedSignals.some((s) => s.severity === "RED")).toBe(true);
+    expect(matchedSignals.some((s) => s.severity === "YELLOW")).toBe(true);
+
+    // Also verify PERIOD_WINDOW with 90-day window pro-rates financialRisk vs RUN_RATE (#89)
+    const runRateRes = await app.request(
+      "/api/v1/analytics/summary?viewMode=RUN_RATE",
+      { headers: { Cookie: cookie } },
+    );
+    expect(runRateRes.status).toBe(200);
+    const runRate = (await runRateRes.json()) as {
+      financialRisk: { baseEur: number };
+    };
+
+    const windowRes = await app.request(
+      "/api/v1/analytics/summary?viewMode=PERIOD_WINDOW&windowStart=2026-01-01&windowEndExclusive=2026-04-01",
+      { headers: { Cookie: cookie } },
+    );
+    expect(windowRes.status).toBe(200);
+    const windowSummary = (await windowRes.json()) as {
+      financialRisk: { baseEur: number };
+    };
+    expect(windowSummary.financialRisk.baseEur).toBeLessThan(
+      runRate.financialRisk.baseEur,
+    );
+
+    const badWindowRes = await app.request(
+      "/api/v1/analytics/summary?viewMode=PERIOD_WINDOW&windowStart=2026-04-01&windowEndExclusive=2026-01-01",
+      { headers: { Cookie: cookie } },
+    );
+    expect(badWindowRes.status).toBe(400);
+  });
+});
+
+
 

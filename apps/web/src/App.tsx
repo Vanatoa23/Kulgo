@@ -66,6 +66,11 @@ import {
 } from "./lib/api.js";
 import { createRequestGuard, type RequestTicket } from "./lib/request-guard";
 import {
+  countUnreadMatchedAlerts,
+  resolvePeriodWindowBounds,
+  type PeriodWindowPreset,
+} from "./lib/labels.js";
+import {
   extractInviteTokenFromSearch,
   filterWorkspaceNetwork,
 } from "./lib/workspace-utils.js";
@@ -137,6 +142,12 @@ export function App() {
   const [financialViewMode, setFinancialViewMode] = useState<
     "RUN_RATE" | "PERIOD_WINDOW"
   >("RUN_RATE");
+  const [periodWindowPreset, setPeriodWindowPreset] =
+    useState<PeriodWindowPreset>("90D");
+  const periodWindowBounds = useMemo(
+    () => resolvePeriodWindowBounds(periodWindowPreset),
+    [periodWindowPreset],
+  );
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [simulatorOpen, setSimulatorOpen] = useState(false);
@@ -358,6 +369,12 @@ export function App() {
           productId: activeProductId ?? undefined,
           inputId: activeInputId ?? undefined,
           viewMode: financialViewMode,
+          ...(financialViewMode === "PERIOD_WINDOW"
+            ? {
+                windowStart: periodWindowBounds.windowStart,
+                windowEndExclusive: periodWindowBounds.windowEndExclusive,
+              }
+            : {}),
         });
         if (!active) return;
         setAnalytics(summary);
@@ -374,7 +391,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [session, network, activeProductId, activeInputId, financialViewMode]);
+  }, [session, network, activeProductId, activeInputId, financialViewMode, periodWindowBounds]);
 
   const refreshAlertFeed = useCallback(async () => {
     const ticket = alertGuard.begin();
@@ -832,15 +849,7 @@ export function App() {
     return <AuthView onAuthenticated={handleAuthenticated} />;
   }
 
-  const ackedSignalIds = new Set(
-    (alertFeed?.acknowledgements ?? []).map((a) => a.signalId),
-  );
-  const unreadRedCount = (alertFeed?.signals ?? []).filter(
-    (s) => s.severity === "RED" && !ackedSignalIds.has(s.signalId),
-  ).length;
-  const unreadAmberCount = (alertFeed?.signals ?? []).filter(
-    (s) => s.severity === "YELLOW" && !ackedSignalIds.has(s.signalId),
-  ).length;
+  const { unreadRedCount, unreadAmberCount } = countUnreadMatchedAlerts(alertFeed);
 
   return (
     <PendingContractSavesProvider key={`${session.organization.orgId}:${session.user.userId}`}>
@@ -871,6 +880,8 @@ export function App() {
           onSelectInput={setActiveInputId}
           financialViewMode={financialViewMode}
           onChangeFinancialViewMode={setFinancialViewMode}
+          periodWindowPreset={periodWindowPreset}
+          onChangePeriodWindowPreset={setPeriodWindowPreset}
           unreadRedCount={unreadRedCount}
           unreadAmberCount={unreadAmberCount}
           alertsOpen={alertsDrawerOpen}
@@ -1094,6 +1105,17 @@ export function App() {
               activeProductId={activeProductId}
               activeInputId={activeInputId}
               financialViewMode={financialViewMode}
+              periodWindowLabel={periodWindowBounds.label}
+              windowStart={
+                financialViewMode === "PERIOD_WINDOW"
+                  ? periodWindowBounds.windowStart
+                  : undefined
+              }
+              windowEndExclusive={
+                financialViewMode === "PERIOD_WINDOW"
+                  ? periodWindowBounds.windowEndExclusive
+                  : undefined
+              }
               activeRedDisruptions={unreadRedCount}
               activeAmberDisruptions={unreadAmberCount}
               onSelectFacility={(facilityId) => {
