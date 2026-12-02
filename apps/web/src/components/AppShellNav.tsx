@@ -74,7 +74,7 @@ export function AppShellNav({
     <aside
       aria-label="Primary navigation"
       className={`shrink-0 flex flex-col border-r border-slate-800/90 bg-kulgo-rail transition-all duration-200 z-30 ${
-        collapsed ? "w-16" : "w-56"
+        collapsed ? "w-16" : "w-64"
       }`}
     >
       {/* Brand Header */}
@@ -163,25 +163,6 @@ export function AppShellNav({
           <Upload className="h-3.5 w-3.5 shrink-0 text-slate-400" />
           {!collapsed && <span className="truncate">Import / Export</span>}
         </button>
-
-        {!hasNetworkData && (
-          <button
-            type="button"
-            disabled={seedingDemo}
-            onClick={onSeedDemo}
-            title={collapsed ? "Load Estonia Product X Demo" : undefined}
-            className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/30 transition cursor-pointer disabled:opacity-50 ${
-              collapsed ? "justify-center" : ""
-            }`}
-          >
-            <Database className="h-3.5 w-3.5 shrink-0" />
-            {!collapsed && (
-              <span className="truncate">
-                {seedingDemo ? "Loading Demo..." : "Load Estonia Product X Demo"}
-              </span>
-            )}
-          </button>
-        )}
 
         {hasNetworkData && !collapsed && (
           <button

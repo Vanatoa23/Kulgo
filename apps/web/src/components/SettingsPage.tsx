@@ -479,8 +479,8 @@ export function SettingsPage({
                 <strong className="text-slate-200">
                   {dailyAmberDigestEnabled ? "Enabled" : "Disabled"}
                 </strong>
-                . Organization owners can adjust alert channels under{" "}
-                <em>Organization &amp; Markets</em>.
+                . Adjust alert channels via the top-bar{" "}
+                <em>Live Disruption Alerts</em> bell (&rarr; <em>Channels</em>).
               </p>
             </div>
           </section>

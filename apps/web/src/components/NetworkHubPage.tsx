@@ -339,6 +339,7 @@ export function NetworkHubPage({
     role: FacilityRelationshipRole;
     title: string;
     subtitle: string;
+    emptyLabel: string;
     addLabel: string;
     icon: typeof Factory;
     accentText: string;
@@ -349,6 +350,7 @@ export function NetworkHubPage({
       role: "SUPPLIER",
       title: "Upstream Suppliers",
       subtitle: "Raw materials, components & subassemblies",
+      emptyLabel: "No upstream suppliers yet.",
       addLabel: "+ Add Supplier",
       icon: Factory,
       accentText: "text-sky-300",
@@ -359,6 +361,7 @@ export function NetworkHubPage({
       role: "OWN",
       title: "My Facilities & Warehouses",
       subtitle: "Plants, assembly hubs & storage sites",
+      emptyLabel: "No facilities or warehouses yet.",
       addLabel: "+ Add Warehouse / Factory",
       icon: Building2,
       accentText: "text-emerald-300",
@@ -369,6 +372,7 @@ export function NetworkHubPage({
       role: "CLIENT",
       title: "Downstream Clients",
       subtitle: "Key customers & distribution accounts",
+      emptyLabel: "No downstream clients yet.",
       addLabel: "+ Add Client",
       icon: Users,
       accentText: "text-slate-200",
@@ -717,7 +721,7 @@ export function NetworkHubPage({
                 <div className="p-3 space-y-2">
                   {col.items.length === 0 ? (
                     <div className="py-6 text-center text-xs text-slate-500">
-                      No {col.title.toLowerCase()} yet.
+                      {col.emptyLabel}
                     </div>
                   ) : (
                     col.items.map((fac) => {
