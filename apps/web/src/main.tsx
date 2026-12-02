@@ -10,6 +10,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
 import { AppErrorBoundary } from "./components/AppErrorBoundary.js";
+import { ThemeProvider } from "./lib/theme.js";
 import "./index.css";
 
 const rootEl = document.getElementById("root");
@@ -19,8 +20,10 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    <AppErrorBoundary>
-      <App />
-    </AppErrorBoundary>
+    <ThemeProvider>
+      <AppErrorBoundary>
+        <App />
+      </AppErrorBoundary>
+    </ThemeProvider>
   </StrictMode>,
 );

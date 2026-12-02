@@ -39,12 +39,12 @@ export interface LiveAlertsPanelProps {
 
 function verificationBadgeStyle(status: RiskSignal["verificationStatus"]): string {
   if (status === "CONFIRMED") {
-    return "bg-emerald-500/15 text-emerald-300 border-emerald-500/35";
+    return "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border-[#B3DFD0] dark:border-emerald-500/35";
   }
   if (status === "CORROBORATED") {
-    return "bg-sky-500/15 text-sky-300 border-sky-500/35";
+    return "bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-500/35";
   }
-  return "bg-slate-700/50 text-slate-300 border-slate-600/60";
+  return "bg-[#E2E5E1] dark:bg-slate-700/50 text-[#2C363C] dark:text-slate-300 border-[#C7CDC5] dark:border-slate-600/60";
 }
 
 const ACK_REASON_LABELS: Record<AlertAckReason, string> = {
@@ -84,11 +84,11 @@ export function LiveAlertsPanel({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
-            <Radio className="h-3.5 w-3.5 text-red-400" />
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+            <Radio className="h-3.5 w-3.5 text-[#B42318] dark:text-red-400" />
             Live Disruption Feed
           </h3>
-          <p className="text-[11px] text-slate-400 mt-0.5">
+          <p className="text-[11px] text-[#59656C] dark:text-slate-400 mt-0.5">
             3x daily UTC global risk sweeps
           </p>
         </div>
@@ -97,7 +97,7 @@ export function LiveAlertsPanel({
             type="button"
             onClick={onOpenSettings}
             title="Configure email & webhook alert preferences"
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white transition"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-[#2C363C] dark:text-slate-300 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 hover:text-[#11181C] dark:hover:text-white transition"
           >
             <Settings2 className="h-3 w-3" />
             Channels
@@ -107,7 +107,7 @@ export function LiveAlertsPanel({
               type="button"
               disabled={sweeping}
               onClick={() => void onTriggerSweep()}
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50 transition"
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-200 dark:border-cyan-500/40 bg-cyan-50 dark:bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-800 dark:text-cyan-200 hover:bg-cyan-100 dark:hover:bg-cyan-500/20 disabled:opacity-50 transition"
             >
               {sweeping ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -121,8 +121,8 @@ export function LiveAlertsPanel({
       </div>
 
       {loading && !feed ? (
-        <div className="flex items-center justify-center py-8 text-xs text-slate-400 gap-2">
-          <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+        <div className="flex items-center justify-center py-8 text-xs text-[#59656C] dark:text-slate-400 gap-2">
+          <Loader2 className="h-4 w-4 animate-spin text-cyan-800 dark:text-cyan-400" />
           Loading live risk signals…
         </div>
       ) : (
@@ -130,7 +130,7 @@ export function LiveAlertsPanel({
           {matchedSignals.length === 0 ? (
             <div
               data-testid="alerts-empty-matched"
-              className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-xs text-slate-400"
+              className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 text-center text-xs text-[#59656C] dark:text-slate-400"
             >
               No active disruption alerts affect your mapped facilities, lanes, or partners.
             </div>
@@ -156,10 +156,10 @@ export function LiveAlertsPanel({
                     data-testid={`alert-card-${signal.signalId}`}
                     className={`rounded-xl border p-3 space-y-2 transition ${
                       isMuted
-                        ? "border-slate-800/70 bg-slate-900/30 opacity-65"
+                        ? "border-[#E2E5E1] dark:border-slate-800/70 bg-white dark:bg-slate-900/30 opacity-65"
                         : signal.severity === "RED"
-                          ? "border-red-500/35 bg-red-950/20"
-                          : "border-amber-500/35 bg-amber-950/15"
+                          ? "border-[#F6C8C4] dark:border-red-500/35 bg-[#FDF2F2] dark:bg-red-950/20"
+                          : "border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-950/15"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -168,8 +168,8 @@ export function LiveAlertsPanel({
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
                               signal.severity === "RED"
-                                ? "bg-red-500/20 text-red-300 border border-red-500/40"
-                                : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                                ? "bg-[#FDF2F2] dark:bg-red-500/20 text-[#B42318] dark:text-red-300 border border-[#F6C8C4] dark:border-red-500/40"
+                                : "bg-[#FEF7E6] dark:bg-amber-500/20 text-[#9A5B00] dark:text-amber-300 border border-[#F2D59B] dark:border-amber-500/40"
                             }`}
                           >
                             {signal.severity} · {signal.kind.replace(/_/g, " ")}
@@ -180,14 +180,14 @@ export function LiveAlertsPanel({
                         {signal.verificationStatus}
                       </span>
                     </div>
-                    <h4 className="text-xs font-semibold text-white leading-snug">
+                    <h4 className="text-xs font-semibold text-[#11181C] dark:text-white leading-snug">
                       {signal.title}
                     </h4>
                   </div>
                 </div>
 
                 {signal.description && (
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                  <p className="text-[11px] text-[#2C363C] dark:text-slate-300 leading-relaxed">
                     {signal.description}
                   </p>
                 )}
@@ -196,10 +196,10 @@ export function LiveAlertsPanel({
                 {(facHits.length > 0 ||
                   laneHits.length > 0 ||
                   partnerHits.length > 0) && (
-                  <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                  <div className="space-y-1.5 pt-1 border-t border-[#E2E5E1] dark:border-slate-800/80">
                     {facHits.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                           Facilities:
                         </span>
                         {facHits.map((m) => (
@@ -207,7 +207,7 @@ export function LiveAlertsPanel({
                             key={`${m.facilityId}-${m.matchType}`}
                             type="button"
                             onClick={() => onSelectFacility(m.facilityId)}
-                            className="rounded bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 text-[10px] text-cyan-200 transition"
+                            className="rounded bg-[#ECEEEB] dark:bg-slate-800 hover:bg-[#E2E5E1] dark:hover:bg-slate-700 px-1.5 py-0.5 text-[10px] text-cyan-800 dark:text-cyan-200 transition"
                           >
                             {facById.get(m.facilityId)?.name ?? m.facilityId.slice(0, 8)}
                           </button>
@@ -216,7 +216,7 @@ export function LiveAlertsPanel({
                     )}
                     {laneHits.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                           Lanes:
                         </span>
                         {laneHits.map((m) => {
@@ -226,7 +226,7 @@ export function LiveAlertsPanel({
                               key={m.laneId}
                               type="button"
                               onClick={() => onSelectLane(m.laneId)}
-                              className="rounded bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 text-[10px] text-amber-200 transition"
+                              className="rounded bg-[#ECEEEB] dark:bg-slate-800 hover:bg-[#E2E5E1] dark:hover:bg-slate-700 px-1.5 py-0.5 text-[10px] text-[#9A5B00] dark:text-amber-200 transition"
                             >
                               {lane?.materialCategory ?? "Lane"} (
                               {m.matchedChokepoints.join(", ")})
@@ -236,7 +236,7 @@ export function LiveAlertsPanel({
                       </div>
                     )}
                     {partnerHits.length > 0 && (
-                      <div className="flex items-center gap-1.5 text-[10px] text-rose-300">
+                      <div className="flex items-center gap-1.5 text-[10px] text-[#B42318] dark:text-rose-300">
                         <ShieldAlert className="h-3 w-3 shrink-0" />
                         <span>
                           Anonymized Tier-2+ partner exposure:{" "}
@@ -258,7 +258,7 @@ export function LiveAlertsPanel({
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[10px] text-cyan-300 hover:text-cyan-200 underline"
+                        className="inline-flex items-center gap-1 text-[10px] text-cyan-800 dark:text-cyan-300 hover:text-cyan-900 dark:hover:text-cyan-200 underline"
                       >
                         Source {idx + 1}
                         <ExternalLink className="h-2.5 w-2.5" />
@@ -268,8 +268,8 @@ export function LiveAlertsPanel({
                 )}
 
                 {/* Acknowledge / Mute Controls */}
-                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800/70">
-                  <span className="text-[10px] text-slate-400">
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#E2E5E1] dark:border-slate-800/70">
+                  <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                     {isAcked
                       ? "✓ Acknowledged"
                       : isMuted
@@ -292,7 +292,7 @@ export function LiveAlertsPanel({
                             | "",
                         }))
                       }
-                      className="rounded-md border border-slate-700 bg-slate-900 px-1 py-0.5 text-[10px] text-slate-300"
+                      className="rounded-md border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-1 py-0.5 text-[10px] text-[#2C363C] dark:text-slate-300"
                     >
                       <option value="">Reason (optional)</option>
                       {(Object.keys(ACK_REASON_LABELS) as AlertAckReason[]).map(
@@ -314,8 +314,8 @@ export function LiveAlertsPanel({
                       }
                       className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
                         isAcked
-                          ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200"
-                          : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
+                          ? "border-[#B3DFD0] dark:border-emerald-500/50 bg-[#E6F4EF] dark:bg-emerald-500/20 text-[#046C4E] dark:text-emerald-200"
+                          : "border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#2C363C] dark:text-slate-300 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 hover:text-[#11181C] dark:hover:text-white"
                       }`}
                     >
                       <CheckCircle2 className="h-3 w-3" />
@@ -332,8 +332,8 @@ export function LiveAlertsPanel({
                       }
                       className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
                         isMuted
-                          ? "border-amber-500/50 bg-amber-500/20 text-amber-200"
-                          : "border-slate-700 bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-white"
+                          ? "border-[#F2D59B] dark:border-amber-500/50 bg-[#FEF7E6] dark:bg-amber-500/20 text-[#9A5B00] dark:text-amber-200"
+                          : "border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#59656C] dark:text-slate-400 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 hover:text-[#11181C] dark:hover:text-white"
                       }`}
                     >
                       <BellOff className="h-3 w-3" />
@@ -350,13 +350,13 @@ export function LiveAlertsPanel({
           {unmatchedSignals.length > 0 && (
             <div
               data-testid="global-watchlist-section"
-              className="space-y-2.5 pt-2 border-t border-slate-800/80"
+              className="space-y-2.5 pt-2 border-t border-[#E2E5E1] dark:border-slate-800/80"
             >
               <div>
-                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[#59656C] dark:text-slate-400">
                   Global Watchlist (unmatched)
                 </h4>
-                <p className="text-[10px] text-slate-500 mt-0.5">
+                <p className="text-[10px] text-[#59656C] dark:text-slate-500 mt-0.5">
                   Monitored global corridors not intersecting your current network.
                 </p>
               </div>
@@ -365,10 +365,10 @@ export function LiveAlertsPanel({
                   <div
                     key={signal.signalId}
                     data-testid={`watchlist-card-${signal.signalId}`}
-                    className="rounded-xl border border-slate-800/80 bg-slate-900/45 p-3 space-y-1.5"
+                    className="rounded-xl border border-[#E2E5E1] dark:border-slate-800/80 bg-white dark:bg-slate-900/45 p-3 space-y-1.5"
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium uppercase bg-slate-800 text-slate-300 border border-slate-700">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium uppercase bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300 border border-[#C7CDC5] dark:border-slate-700">
                         {signal.severity} · {signal.kind.replace(/_/g, " ")}
                       </span>
                       <span
@@ -377,11 +377,11 @@ export function LiveAlertsPanel({
                         {signal.verificationStatus}
                       </span>
                     </div>
-                    <h5 className="text-xs font-medium text-slate-200 leading-snug">
+                    <h5 className="text-xs font-medium text-[#11181C] dark:text-slate-200 leading-snug">
                       {signal.title}
                     </h5>
                     {signal.description && (
-                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                      <p className="text-[11px] text-[#59656C] dark:text-slate-400 leading-relaxed">
                         {signal.description}
                       </p>
                     )}
@@ -393,7 +393,7 @@ export function LiveAlertsPanel({
                             href={url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-200 underline"
+                            className="inline-flex items-center gap-1 text-[10px] text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200 underline"
                           >
                             Source {idx + 1}
                             <ExternalLink className="h-2.5 w-2.5" />

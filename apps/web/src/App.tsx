@@ -833,12 +833,12 @@ export function App() {
 
   if (bootstrapping) {
     return (
-      <div className="h-screen bg-slate-950 text-slate-200 flex flex-col items-center justify-center gap-3">
-        <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+      <div className="h-screen bg-kulgo-canvas text-[#11181C] dark:text-slate-200 flex flex-col items-center justify-center gap-3">
+        <div className="h-10 w-10 rounded-xl bg-[#E6F4EF] border border-[#B3DFD0] text-[#047857] dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-400 flex items-center justify-center">
           <Globe2 className="h-5 w-5" />
         </div>
-        <div className="flex items-center gap-2 text-sm text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
+        <div className="flex items-center gap-2 text-sm text-[#59656C] dark:text-slate-400">
+          <Loader2 className="h-4 w-4 animate-spin text-[#047857] dark:text-emerald-400" />
           <span>Initializing Kulgo workspace...</span>
         </div>
       </div>
@@ -853,7 +853,7 @@ export function App() {
 
   return (
     <PendingContractSavesProvider key={`${session.organization.orgId}:${session.user.userId}`}>
-    <div className="h-screen w-screen flex overflow-hidden bg-slate-950 text-slate-100">
+    <div className="h-screen w-screen flex overflow-hidden bg-kulgo-canvas text-[#11181C] dark:bg-slate-950 dark:text-slate-100">
       {/* Slim Persistent Left Icon-Rail */}
       <AppShellNav
         activePage={activePage}
@@ -892,15 +892,15 @@ export function App() {
         />
 
         {bannerError && (
-          <div className="shrink-0 bg-red-950/90 border-b border-red-800 px-4 py-2 text-xs text-red-200 flex items-center justify-between gap-2 z-20">
+          <div className="shrink-0 bg-[#FDF2F2] border-b border-[#F6C8C4] text-[#B42318] dark:bg-red-950/90 dark:border-red-800 dark:text-red-200 px-4 py-2 text-xs flex items-center justify-between gap-2 z-20">
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
+              <AlertCircle className="h-4 w-4 text-[#B42318] dark:text-red-400 shrink-0" />
               <span>{bannerError}</span>
             </div>
             <button
               type="button"
               onClick={() => setBannerError(null)}
-              className="p-0.5 rounded hover:bg-red-900/60 cursor-pointer"
+              className="p-0.5 rounded hover:bg-[#F6C8C4]/50 dark:hover:bg-red-900/60 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -910,8 +910,8 @@ export function App() {
         {/* Active Page Canvas */}
         <main className="relative flex-1 flex min-h-0 overflow-hidden">
           {loadingNetwork && (
-            <div className="pointer-events-none absolute top-3 left-3 z-20 inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-1.5 text-xs text-slate-300">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+            <div className="pointer-events-none absolute top-3 left-3 z-20 inline-flex items-center gap-2 rounded-lg border border-[#E2E5E1] bg-white/95 text-[#11181C] shadow-sm dark:border-slate-800 dark:bg-slate-950/90 dark:text-slate-300 px-3 py-1.5 text-xs">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#047857] dark:text-emerald-400" />
               <span>Syncing network...</span>
             </div>
           )}
@@ -1149,17 +1149,17 @@ export function App() {
           {alertsDrawerOpen && (
             <aside
               aria-label="Live disruption alerts"
-              className="absolute top-0 right-0 bottom-0 w-full max-w-md z-30 border-l border-slate-800 bg-slate-950/98 shadow-2xl flex flex-col"
+              className="absolute top-0 right-0 bottom-0 w-full max-w-md z-30 border-l border-[#E2E5E1] bg-white/98 dark:border-slate-800 dark:bg-slate-950/98 shadow-2xl flex flex-col"
             >
-              <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
+              <div className="px-4 py-3 border-b border-[#E2E5E1] dark:border-slate-800 flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#11181C] dark:text-slate-200">
                   Live Disruption Alerts
                 </span>
                 <button
                   type="button"
                   aria-label="Close live alerts"
                   onClick={() => setAlertsDrawerOpen(false)}
-                  className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                  className="p-1 rounded text-[#59656C] hover:text-[#11181C] hover:bg-[#ECEEEB] dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>

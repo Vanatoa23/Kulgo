@@ -57,11 +57,11 @@ function formatEurDelta(value: number | null | undefined): {
   className: string;
 } {
   if (value === null || value === undefined || !Number.isFinite(value)) {
-    return { text: "—", className: "text-slate-400" };
+    return { text: "—", className: "text-[#59656C] dark:text-slate-400" };
   }
   const rounded = Math.round(value);
   if (rounded === 0) {
-    return { text: "€0", className: "text-slate-400" };
+    return { text: "€0", className: "text-[#59656C] dark:text-slate-400" };
   }
   const sign = rounded > 0 ? "+" : "-";
   const abs = Math.abs(rounded);
@@ -69,7 +69,7 @@ function formatEurDelta(value: number | null | undefined): {
     abs >= 1000 ? `${(abs / 1000).toFixed(1)}k` : abs.toLocaleString("en-US");
   return {
     text: `${sign}€${formatted}`,
-    className: rounded < 0 ? "text-emerald-400" : "text-amber-300",
+    className: rounded < 0 ? "text-[#046C4E] dark:text-emerald-400" : "text-[#9A5B00] dark:text-amber-300",
   };
 }
 
@@ -80,13 +80,13 @@ function formatDelta(
 ): { text: string; className: string } {
   const rounded = Math.round(value * 100) / 100;
   if (rounded === 0) {
-    return { text: `0${unit}`, className: "text-slate-400" };
+    return { text: `0${unit}`, className: "text-[#59656C] dark:text-slate-400" };
   }
   const sign = rounded > 0 ? "+" : "";
   const isGood = positiveIsGood ? rounded > 0 : rounded < 0;
   return {
     text: `${sign}${rounded}${unit}`,
-    className: isGood ? "text-emerald-400" : "text-red-400",
+    className: isGood ? "text-[#046C4E] dark:text-emerald-400" : "text-[#B42318] dark:text-red-400",
   };
 }
 
@@ -335,19 +335,19 @@ export function WhatIfSimulatorDrawer({
     <div
       role="dialog"
       aria-label="What-If Supply Chain Simulator"
-      className="fixed inset-y-0 right-0 z-40 w-full max-w-[460px] border-l border-slate-800 bg-slate-950/98 shadow-2xl backdrop-blur-xl flex flex-col"
+      className="fixed inset-y-0 right-0 z-40 w-full max-w-[460px] border-l border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950/98 shadow-2xl backdrop-blur-xl flex flex-col"
     >
       {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+      <div className="px-4 py-3 border-b border-[#E2E5E1] dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-8 w-8 rounded-lg bg-indigo-500/15 border border-indigo-500/35 flex items-center justify-center text-indigo-300 shrink-0">
+          <div className="h-8 w-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/35 flex items-center justify-center text-indigo-800 dark:text-indigo-300 shrink-0">
             <SlidersHorizontal className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-white truncate">
+            <h2 className="text-sm font-semibold text-[#11181C] dark:text-white truncate">
               What-If Simulator
             </h2>
-            <p className="text-[11px] text-slate-400 truncate">
+            <p className="text-[11px] text-[#59656C] dark:text-slate-400 truncate">
               Stateless scenario preview · workspace data unchanged
             </p>
           </div>
@@ -355,7 +355,7 @@ export function WhatIfSimulatorDrawer({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+          className="rounded-lg p-1.5 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 transition-colors cursor-pointer"
           aria-label="Close What-If Simulator"
         >
           <X className="h-4 w-4" />
@@ -363,11 +363,11 @@ export function WhatIfSimulatorDrawer({
       </div>
 
       {/* Quick Presets */}
-      <div className="px-4 py-2.5 border-b border-slate-800/80 bg-slate-900/50 flex flex-wrap items-center gap-2 shrink-0">
+      <div className="px-4 py-2.5 border-b border-[#E2E5E1] dark:border-slate-800/80 bg-white dark:bg-slate-900/50 flex flex-wrap items-center gap-2 shrink-0">
         <button
           type="button"
           onClick={applyDeriskRedPreset}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-red-200 text-xs font-medium px-2.5 py-1 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#F6C8C4] dark:border-red-500/35 bg-[#FDF2F2] dark:bg-red-500/10 hover:bg-[#FCE8E6] dark:hover:bg-red-500/20 text-[#B42318] dark:text-red-200 text-xs font-medium px-2.5 py-1 transition-colors cursor-pointer"
         >
           <Sparkles className="h-3 w-3" />
           De-risk RED Lanes
@@ -375,7 +375,7 @@ export function WhatIfSimulatorDrawer({
         <button
           type="button"
           onClick={applyLowCarbonModePreset}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 text-xs font-medium px-2.5 py-1 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/20 text-[#046C4E] dark:text-emerald-200 text-xs font-medium px-2.5 py-1 transition-colors cursor-pointer"
         >
           <Sparkles className="h-3 w-3" />
           Shift Road/Air → Rail/Sea
@@ -384,7 +384,7 @@ export function WhatIfSimulatorDrawer({
           type="button"
           data-testid="preset-add-14d-stock"
           onClick={applyAdd14DaysStockPreset}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 text-xs font-medium px-2.5 py-1 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-500/10 hover:bg-[#FDF0D5] dark:hover:bg-amber-500/20 text-[#9A5B00] dark:text-amber-200 text-xs font-medium px-2.5 py-1 transition-colors cursor-pointer"
         >
           <Sparkles className="h-3 w-3" />
           +14d Safety Stock
@@ -397,7 +397,7 @@ export function WhatIfSimulatorDrawer({
             setError(null);
           }}
           disabled={laneChanges.length === 0}
-          className="ml-auto inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-slate-300 text-xs px-2.5 py-1 transition-colors cursor-pointer"
+          className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-40 text-[#2C363C] dark:text-slate-300 text-xs px-2.5 py-1 transition-colors cursor-pointer"
         >
           <RotateCcw className="h-3 w-3" />
           Reset
@@ -408,22 +408,22 @@ export function WhatIfSimulatorDrawer({
       {activeAltSwitch && (
         <div
           data-testid="whatif-alt-switch-banner"
-          className="mx-4 mt-3 rounded-xl border border-indigo-500/40 bg-indigo-950/30 p-3 space-y-2 shrink-0"
+          className="mx-4 mt-3 rounded-xl border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50 dark:bg-indigo-950/30 p-3 space-y-2 shrink-0"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-indigo-200">
+            <span className="text-xs font-medium text-indigo-800 dark:text-indigo-200">
               Simulating {activeAltSwitch.switchPct}% switch to {activeAltSwitch.alternativeName} ({activeAltSwitch.countryCode})
             </span>
             <button
               type="button"
               onClick={() => setActiveAltSwitch(null)}
-              className="text-slate-400 hover:text-white"
+              className="text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-300">
+            <div className="flex items-center justify-between text-[11px] text-[#2C363C] dark:text-slate-300">
               <span>Switch %</span>
               <span className="font-mono">{activeAltSwitch.switchPct}%</span>
             </div>
@@ -445,32 +445,32 @@ export function WhatIfSimulatorDrawer({
       )}
 
       {/* Live Delta Preview Strip */}
-      <div className="px-4 py-3 border-b border-slate-800 bg-slate-900/30 shrink-0">
+      <div className="px-4 py-3 border-b border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/30 shrink-0">
         {error && (
-          <div className="mb-2 flex items-center gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+          <div className="mb-2 flex items-center gap-2 rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 px-3 py-2 text-xs text-[#B42318] dark:text-red-200">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {running ? (
-          <div className="flex items-center justify-center gap-2 py-4 text-xs text-slate-400">
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
+          <div className="flex items-center justify-center gap-2 py-4 text-xs text-[#59656C] dark:text-slate-400">
+            <Loader2 className="h-4 w-4 animate-spin text-indigo-800 dark:text-indigo-400" />
             <span>Simulating HHI, risk, EAL &amp; CO2e deltas...</span>
           </div>
         ) : result ? (
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg border border-slate-800 bg-slate-950/90 p-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/90 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#59656C] dark:text-slate-500">
                   Resilience Score
                 </div>
                 <div className="mt-1 flex items-center gap-1.5 text-xs font-mono">
-                  <span className="text-slate-400">
+                  <span className="text-[#59656C] dark:text-slate-400">
                     {result.baseline.resilienceScore}
                   </span>
-                  <ArrowRight className="h-3 w-3 text-slate-600" />
-                  <span className="text-white font-semibold">
+                  <ArrowRight className="h-3 w-3 text-[#59656C] dark:text-slate-600" />
+                  <span className="text-[#11181C] dark:text-white font-semibold">
                     {result.simulated.resilienceScore}
                   </span>
                   {resilienceDelta && (
@@ -481,8 +481,8 @@ export function WhatIfSimulatorDrawer({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-800 bg-slate-950/90 p-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 flex items-center gap-1">
+              <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/90 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#59656C] dark:text-slate-500 flex items-center gap-1">
                   <span>Avg Material HHI</span>
                   <InfoTooltip
                     label="Herfindahl-Hirschman Index (HHI)"
@@ -491,10 +491,10 @@ export function WhatIfSimulatorDrawer({
                   />
                 </div>
                 <div className="mt-1 flex items-center justify-between text-xs font-mono">
-                  <span className="text-white font-semibold">
+                  <span className="text-[#11181C] dark:text-white font-semibold">
                     {hhiDelta?.text}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-[10px] text-[#59656C] dark:text-slate-500">
                     SPOF Δ {result.deltas.spofCountDelta >= 0 ? `+${result.deltas.spofCountDelta}` : result.deltas.spofCountDelta}
                     <InfoTooltip
                       label="Single Point of Failure (SPOF)"
@@ -505,16 +505,16 @@ export function WhatIfSimulatorDrawer({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-800 bg-slate-950/90 p-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/90 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#59656C] dark:text-slate-500">
                   Active Alerts
                 </div>
                 <div className="mt-1 flex items-center gap-1.5 text-xs font-mono">
-                  <span className="text-slate-400">
+                  <span className="text-[#59656C] dark:text-slate-400">
                     {result.baseline.alerts.length}
                   </span>
-                  <ArrowRight className="h-3 w-3 text-slate-600" />
-                  <span className="text-white font-semibold">
+                  <ArrowRight className="h-3 w-3 text-[#59656C] dark:text-slate-600" />
+                  <span className="text-[#11181C] dark:text-white font-semibold">
                     {result.simulated.alerts.length}
                   </span>
                   {alertsDelta && (
@@ -525,12 +525,12 @@ export function WhatIfSimulatorDrawer({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-800 bg-slate-950/90 p-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/90 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#59656C] dark:text-slate-500">
                   Transport Scope 3
                 </div>
                 <div className="mt-1 flex items-center gap-1.5 text-xs font-mono">
-                  <span className="text-white font-semibold">
+                  <span className="text-[#11181C] dark:text-white font-semibold">
                     {result.simulated.esg.transportScope3Tco2e.toFixed(1)}t
                   </span>
                   {co2Delta && (
@@ -545,10 +545,10 @@ export function WhatIfSimulatorDrawer({
             {result.deltas.financialDeltas && (
               <div
                 data-testid="whatif-financial-deltas"
-                className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 space-y-1.5 text-[11px]"
+                className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-500/5 p-2.5 space-y-1.5 text-[11px]"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase tracking-wider text-amber-300 font-semibold inline-flex items-center gap-1">
+                  <span className="text-[10px] uppercase tracking-wider text-[#9A5B00] dark:text-amber-300 font-semibold inline-flex items-center gap-1">
                     <span>Financial EAL &amp; Buffer ROI</span>
                     <InfoTooltip
                       label="Expected Annual Loss (EAL)"
@@ -557,7 +557,7 @@ export function WhatIfSimulatorDrawer({
                     />
                   </span>
                   {result.deltas.financialDeltas.workingCapitalRoiPct !== null && (
-                    <span className="font-mono text-[10px] font-semibold text-emerald-300">
+                    <span className="font-mono text-[10px] font-semibold text-[#046C4E] dark:text-emerald-300">
                       WC ROI: {result.deltas.financialDeltas.workingCapitalRoiPct.toFixed(1)}%/yr
                       {result.deltas.financialDeltas.paybackYears !== null
                         ? ` · Payback ${result.deltas.financialDeltas.paybackYears.toFixed(1)}y`
@@ -567,7 +567,7 @@ export function WhatIfSimulatorDrawer({
                 </div>
                 <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
                   <div>
-                    <div className="text-[9px] text-slate-400">EAL Δ/yr</div>
+                    <div className="text-[9px] text-[#59656C] dark:text-slate-400">EAL Δ/yr</div>
                     <div
                       data-testid="whatif-eal-delta"
                       className={`font-semibold ${formatEurDelta(result.deltas.financialDeltas.baseEalDeltaEur).className}`}
@@ -576,7 +576,7 @@ export function WhatIfSimulatorDrawer({
                     </div>
                   </div>
                   <div>
-                    <div className="text-[9px] text-slate-400">Carry Δ/yr</div>
+                    <div className="text-[9px] text-[#59656C] dark:text-slate-400">Carry Δ/yr</div>
                     <div
                       className={`font-semibold ${formatEurDelta(result.deltas.financialDeltas.carryingCostDeltaEur).className}`}
                     >
@@ -584,8 +584,8 @@ export function WhatIfSimulatorDrawer({
                     </div>
                   </div>
                   <div>
-                    <div className="text-[9px] text-slate-400">Net Benefit</div>
-                    <div className="font-semibold text-white">
+                    <div className="text-[9px] text-[#59656C] dark:text-slate-400">Net Benefit</div>
+                    <div className="font-semibold text-[#11181C] dark:text-white">
                       {result.deltas.financialDeltas.netAnnualBenefitEur !== null
                         ? `${result.deltas.financialDeltas.netAnnualBenefitEur >= 0 ? "+" : "-"}€${Math.abs(Math.round(result.deltas.financialDeltas.netAnnualBenefitEur)).toLocaleString("en-US")}`
                         : "—"}
@@ -596,7 +596,7 @@ export function WhatIfSimulatorDrawer({
             )}
           </div>
         ) : (
-          <p className="text-xs text-slate-400 text-center py-2">
+          <p className="text-xs text-[#59656C] dark:text-slate-400 text-center py-2">
             Adjust any lane volume split, safety stock buffer, or transport mode
             below to preview live HHI, EAL/ROI, and CO2e deltas.
           </p>
@@ -606,7 +606,7 @@ export function WhatIfSimulatorDrawer({
       {/* Lane Controls */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {lanes.length === 0 ? (
-          <p className="text-xs text-slate-500 text-center py-8">
+          <p className="text-xs text-[#59656C] dark:text-slate-500 text-center py-8">
             No visible supply lanes to simulate.
           </p>
         ) : (
@@ -635,25 +635,25 @@ export function WhatIfSimulatorDrawer({
                 key={lane.laneId}
                 className={`rounded-xl border p-3 space-y-2.5 transition-colors ${
                   isModified
-                    ? "border-indigo-500/50 bg-indigo-950/20"
-                    : "border-slate-800 bg-slate-900/50"
+                    ? "border-indigo-200 dark:border-indigo-500/50 bg-indigo-50 dark:bg-indigo-950/20"
+                    : "border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 space-y-0.5">
-                    <p className="text-xs font-semibold text-white truncate">
+                    <p className="text-xs font-semibold text-[#11181C] dark:text-white truncate">
                       {input?.name ?? lane.materialCategory}
                     </p>
                     <p
                       data-testid="simulator-lane-corridor"
                       title={fullCorridorTitle}
-                      className="text-[11px] text-slate-400 leading-snug break-words"
+                      className="text-[11px] text-[#59656C] dark:text-slate-400 leading-snug break-words"
                     >
                       <span>{fromLabel}</span>
-                      <span className="mx-1 text-slate-500" aria-hidden="true">
+                      <span className="mx-1 text-[#59656C] dark:text-slate-500" aria-hidden="true">
                         →
                       </span>
-                      <span className="text-slate-200 font-medium">
+                      <span className="text-[#11181C] dark:text-slate-200 font-medium">
                         {toLabel}
                       </span>
                     </p>
@@ -661,10 +661,10 @@ export function WhatIfSimulatorDrawer({
                   <span
                     className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
                       lane.riskStatus === "RED"
-                        ? "bg-red-500/20 text-red-300"
+                        ? "bg-[#FDF2F2] dark:bg-red-500/20 text-[#B42318] dark:text-red-300"
                         : lane.riskStatus === "YELLOW"
-                          ? "bg-amber-500/20 text-amber-300"
-                          : "bg-emerald-500/20 text-emerald-300"
+                          ? "bg-[#FEF7E6] dark:bg-amber-500/20 text-[#9A5B00] dark:text-amber-300"
+                          : "bg-[#E6F4EF] dark:bg-emerald-500/20 text-[#046C4E] dark:text-emerald-300"
                     }`}
                   >
                     {lane.riskStatus}
@@ -674,11 +674,11 @@ export function WhatIfSimulatorDrawer({
                 {/* Volume Share Slider */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400">Volume Share</span>
-                    <span className="font-mono text-white">
+                    <span className="text-[#59656C] dark:text-slate-400">Volume Share</span>
+                    <span className="font-mono text-[#11181C] dark:text-white">
                       {draft.volumeSharePct}%
                       {draft.volumeSharePct !== lane.volumeSharePct && (
-                        <span className="text-slate-500 ml-1">
+                        <span className="text-[#59656C] dark:text-slate-500 ml-1">
                           (was {lane.volumeSharePct}%)
                         </span>
                       )}
@@ -702,7 +702,7 @@ export function WhatIfSimulatorDrawer({
                 {/* Safety Stock Buffer (TTS) Slider */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400 inline-flex items-center gap-1">
+                    <span className="text-[#59656C] dark:text-slate-400 inline-flex items-center gap-1">
                       <span>Safety Stock (TTS)</span>
                       <InfoTooltip
                         label="Time-to-Survive (TTS)"
@@ -711,10 +711,10 @@ export function WhatIfSimulatorDrawer({
                         align="left"
                       />
                     </span>
-                    <span className="font-mono text-white">
+                    <span className="font-mono text-[#11181C] dark:text-white">
                       {draft.safetyStockDays}d
                       {draft.safetyStockDays !== baseStock && (
-                        <span className="text-slate-500 ml-1">
+                        <span className="text-[#59656C] dark:text-slate-500 ml-1">
                           (was {baseStock}d)
                         </span>
                       )}
@@ -737,7 +737,7 @@ export function WhatIfSimulatorDrawer({
 
                 {/* Transport Mode Selector */}
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-[#59656C] dark:text-slate-400">
                     Transport Mode
                   </span>
                   <select
@@ -747,7 +747,7 @@ export function WhatIfSimulatorDrawer({
                         transportMode: e.target.value as TransportMode,
                       })
                     }
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-100"
+                    className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1 text-xs text-[#11181C] dark:text-slate-100"
                   >
                     {TRANSPORT_MODES.map((mode) => (
                       <option key={mode} value={mode}>

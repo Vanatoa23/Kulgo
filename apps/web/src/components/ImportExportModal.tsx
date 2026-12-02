@@ -351,23 +351,23 @@ export function ImportExportModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-export-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-slate-950/80 backdrop-blur-sm p-4"
     >
-      <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-900/60">
+        <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-sky-500/15 border border-sky-500/35 flex items-center justify-center text-sky-400">
+            <div className="h-8 w-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/35 flex items-center justify-center text-sky-800 dark:text-sky-400">
               <FileSpreadsheet className="h-4 w-4" />
             </div>
             <div>
               <h2
                 id="import-export-modal-title"
-                className="text-sm font-semibold text-white"
+                className="text-sm font-semibold text-[#11181C] dark:text-white"
               >
                 Import, Export &amp; CSRD Report
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                 Bulk CSV/XLSX/JSON ingestion, network export, and anonymized
                 CSRD executive report
               </p>
@@ -376,7 +376,7 @@ export function ImportExportModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="rounded-lg p-1.5 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 transition-colors cursor-pointer"
             aria-label="Close import and export modal"
           >
             <X className="h-4 w-4" />
@@ -384,14 +384,14 @@ export function ImportExportModal({
         </div>
 
         {/* Tabs */}
-        <div className="shrink-0 px-5 pt-3 border-b border-slate-800 flex items-center gap-2 bg-slate-900/30">
+        <div className="shrink-0 px-5 pt-3 border-b border-[#E2E5E1] dark:border-slate-800 flex items-center gap-2 bg-white dark:bg-slate-900/30">
           <button
             type="button"
             onClick={() => setTab("import")}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
               tab === "import"
-                ? "border-emerald-400 text-emerald-200"
-                : "border-transparent text-slate-400 hover:text-slate-200"
+                ? "border-emerald-400 text-[#046C4E] dark:text-emerald-200"
+                : "border-transparent text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
             }`}
           >
             <Upload className="h-3.5 w-3.5" />
@@ -402,8 +402,8 @@ export function ImportExportModal({
             onClick={() => setTab("export")}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
               tab === "export"
-                ? "border-emerald-400 text-emerald-200"
-                : "border-transparent text-slate-400 hover:text-slate-200"
+                ? "border-emerald-400 text-[#046C4E] dark:text-emerald-200"
+                : "border-transparent text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
             }`}
           >
             <Download className="h-3.5 w-3.5" />
@@ -416,8 +416,8 @@ export function ImportExportModal({
           {tab === "import" ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 cursor-pointer">
-                  <Upload className="h-3.5 w-3.5 text-sky-400" />
+                <label className="inline-flex items-center gap-2 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3 py-1.5 text-xs font-medium text-[#11181C] dark:text-slate-200 cursor-pointer">
+                  <Upload className="h-3.5 w-3.5 text-sky-800 dark:text-sky-400" />
                   <span>
                     {fileName
                       ? `File: ${fileName}`
@@ -440,27 +440,27 @@ export function ImportExportModal({
                     setImportResult(null);
                     setImportError(null);
                   }}
-                  className="text-xs font-medium text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                  className="text-xs font-medium text-[#046C4E] dark:text-emerald-400 hover:text-[#065F46] dark:hover:text-emerald-300 cursor-pointer"
                 >
                   Load Sample CSV
                 </button>
               </div>
 
               {/* Supplier Onboarding Templates */}
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2">
-                <span className="text-[11px] font-medium text-slate-400">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 px-3 py-2">
+                <span className="text-[11px] font-medium text-[#59656C] dark:text-slate-400">
                   Templates:
                 </span>
                 <button
                   type="button"
                   onClick={() => void handleDownloadSupplierTemplate("xlsx")}
                   disabled={downloadingTemplate !== null}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-slate-200 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-[#11181C] dark:text-slate-200 cursor-pointer"
                 >
                   {downloadingTemplate === "xlsx" ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
                   ) : (
-                    <Download className="h-3 w-3 text-emerald-400" />
+                    <Download className="h-3 w-3 text-[#046C4E] dark:text-emerald-400" />
                   )}
                   <span>Supplier Onboarding Template (.xlsx)</span>
                 </button>
@@ -468,12 +468,12 @@ export function ImportExportModal({
                   type="button"
                   onClick={() => void handleDownloadSupplierTemplate("csv")}
                   disabled={downloadingTemplate !== null}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-slate-200 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-[#11181C] dark:text-slate-200 cursor-pointer"
                 >
                   {downloadingTemplate === "csv" ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
                   ) : (
-                    <Download className="h-3 w-3 text-sky-400" />
+                    <Download className="h-3 w-3 text-sky-800 dark:text-sky-400" />
                   )}
                   <span>Supplier Onboarding Template (.csv)</span>
                 </button>
@@ -489,30 +489,30 @@ export function ImportExportModal({
                 }}
                 rows={7}
                 placeholder="Paste CSV (with recordType=FACILITY / LANE) or JSON ({ facilities: [...], lanes: [...] }), or upload an .xlsx spreadsheet above..."
-                className="w-full rounded-xl border border-slate-800 bg-slate-900 p-3 font-mono text-[11px] text-slate-200 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 p-3 font-mono text-[11px] text-[#11181C] dark:text-slate-200 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none"
               />
 
               {/* Live Client-Side Preview */}
               {preview && (
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-2">
+                <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-200">
+                    <span className="font-semibold text-[#11181C] dark:text-slate-200">
                       Preview
                     </span>
                     <span
                       className={`font-mono text-[11px] px-2 py-0.5 rounded ${
                         preview.format === "invalid"
-                          ? "bg-red-500/15 text-red-300"
-                          : "bg-sky-500/15 text-sky-300"
+                          ? "bg-[#FDF2F2] dark:bg-red-500/15 text-[#B42318] dark:text-red-300"
+                          : "bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300"
                       }`}
                     >
                       {preview.summary}
                     </span>
                   </div>
                   {preview.error ? (
-                    <p className="text-xs text-red-300">{preview.error}</p>
+                    <p className="text-xs text-[#B42318] dark:text-red-300">{preview.error}</p>
                   ) : (
-                    <pre className="overflow-x-auto text-[10px] font-mono text-slate-400 leading-relaxed">
+                    <pre className="overflow-x-auto text-[10px] font-mono text-[#59656C] dark:text-slate-400 leading-relaxed">
                       {preview.previewLines.join("\n")}
                     </pre>
                   )}
@@ -520,15 +520,15 @@ export function ImportExportModal({
               )}
 
               {importError && (
-                <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+                <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 p-3 text-xs text-[#B42318] dark:text-red-200">
                   {importError}
                 </div>
               )}
 
               {importResult && (
-                <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-200">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                <div className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 p-3.5 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#046C4E] dark:text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                     <span>
                       Imported {importResult.createdFacilities} facilit
                       {importResult.createdFacilities === 1 ? "y" : "ies"} and{" "}
@@ -537,15 +537,15 @@ export function ImportExportModal({
                     </span>
                   </div>
                   {importResult.errors.length > 0 && (
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-950/40 p-2.5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
+                    <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/40 p-2.5 space-y-1">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-300">
                         <AlertTriangle className="h-3.5 w-3.5" />
                         <span>
                           {importResult.errors.length} row issue
                           {importResult.errors.length === 1 ? "" : "s"} skipped:
                         </span>
                       </div>
-                      <ul className="space-y-0.5 text-[11px] text-amber-200/90 font-mono max-h-28 overflow-y-auto">
+                      <ul className="space-y-0.5 text-[11px] text-[#9A5B00] dark:text-amber-200/90 font-mono max-h-28 overflow-y-auto">
                         {importResult.errors.map((err, idx) => (
                           <li key={`${err.row}-${idx}`}>
                             Row {err.row} ({err.entity}
@@ -558,11 +558,11 @@ export function ImportExportModal({
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E5E1] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-300 cursor-pointer"
+                  className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3.5 py-2 text-xs font-medium text-[#2C363C] dark:text-slate-300 cursor-pointer"
                 >
                   Close
                 </button>
@@ -574,7 +574,7 @@ export function ImportExportModal({
                     (!xlsxBase64 && !rawInput.trim()) ||
                     preview?.format === "invalid"
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-slate-950 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer"
                 >
                   {importing ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -587,8 +587,8 @@ export function ImportExportModal({
             </>
           ) : (
             <>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/40 px-3.5 py-2.5 text-[11px] text-slate-400 flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+              <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/40 px-3.5 py-2.5 text-[11px] text-[#59656C] dark:text-slate-400 flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                 <span>
                   Exports include only your organization&apos;s own entered
                   network and strictly anonymized CSRD aggregates — never any
@@ -597,22 +597,22 @@ export function ImportExportModal({
               </div>
 
               {exportError && (
-                <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+                <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 p-3 text-xs text-[#B42318] dark:text-red-200">
                   {exportError}
                 </div>
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {/* Export JSON */}
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col justify-between gap-3">
+                <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 flex flex-col justify-between gap-3">
                   <div className="space-y-1.5">
-                    <div className="h-8 w-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                    <div className="h-8 w-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 flex items-center justify-center text-sky-800 dark:text-sky-400">
                       <FileJson className="h-4 w-4" />
                     </div>
-                    <h3 className="text-xs font-semibold text-white">
+                    <h3 className="text-xs font-semibold text-[#11181C] dark:text-white">
                       Network Export (JSON)
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                       Complete structured snapshot of your products, materials,
                       facilities, and supply lanes.
                     </p>
@@ -621,7 +621,7 @@ export function ImportExportModal({
                     type="button"
                     onClick={handleDownloadJson}
                     disabled={exportingKind !== null}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-60 px-3 py-2 text-xs font-medium text-sky-200 cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 disabled:opacity-60 px-3 py-2 text-xs font-medium text-sky-800 dark:text-sky-200 cursor-pointer"
                   >
                     {exportingKind === "json" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -633,15 +633,15 @@ export function ImportExportModal({
                 </div>
 
                 {/* Export CSV */}
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col justify-between gap-3">
+                <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 flex flex-col justify-between gap-3">
                   <div className="space-y-1.5">
-                    <div className="h-8 w-8 rounded-lg bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400">
+                    <div className="h-8 w-8 rounded-lg bg-teal-50 dark:bg-teal-500/15 border border-teal-200 dark:border-teal-500/30 flex items-center justify-center text-teal-800 dark:text-teal-400">
                       <FileSpreadsheet className="h-4 w-4" />
                     </div>
-                    <h3 className="text-xs font-semibold text-white">
+                    <h3 className="text-xs font-semibold text-[#11181C] dark:text-white">
                       Network Export (CSV)
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                       Spreadsheet-ready CSV of your facilities and lanes. Products, inputs, and their associations require JSON.
                       (round-trip compatible with Bulk Import).
                     </p>
@@ -650,7 +650,7 @@ export function ImportExportModal({
                     type="button"
                     onClick={handleDownloadCsv}
                     disabled={exportingKind !== null}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-teal-500/40 bg-teal-500/15 hover:bg-teal-500/25 disabled:opacity-60 px-3 py-2 text-xs font-medium text-teal-200 cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-teal-200 dark:border-teal-500/40 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 disabled:opacity-60 px-3 py-2 text-xs font-medium text-teal-800 dark:text-teal-200 cursor-pointer"
                   >
                     {exportingKind === "csv" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -662,15 +662,15 @@ export function ImportExportModal({
                 </div>
 
                 {/* CSRD Executive Report */}
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 flex flex-col justify-between gap-3">
+                <div className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/30 bg-[#E6F4EF] dark:bg-emerald-500/5 p-4 flex flex-col justify-between gap-3">
                   <div className="space-y-1.5">
-                    <div className="h-8 w-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <div className="h-8 w-8 rounded-lg bg-[#E6F4EF] dark:bg-emerald-500/15 border border-[#B3DFD0] dark:border-emerald-500/30 flex items-center justify-center text-[#046C4E] dark:text-emerald-400">
                       <FileText className="h-4 w-4" />
                     </div>
-                    <h3 className="text-xs font-semibold text-white">
+                    <h3 className="text-xs font-semibold text-[#11181C] dark:text-white">
                       CSRD Risk &amp; ESG Report
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                       Executive report combining Scope 1/2/3 disclosures,
                       verified coverage, and prioritized actions.
                     </p>
@@ -679,7 +679,7 @@ export function ImportExportModal({
                     type="button"
                     onClick={handleDownloadCsrdReport}
                     disabled={exportingKind !== null}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 px-3 py-2 text-xs font-semibold text-slate-950 cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-60 px-3 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer"
                   >
                     {exportingKind === "csrd" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -692,29 +692,29 @@ export function ImportExportModal({
               </div>
 
               {csrdPreview && (
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2.5">
+                <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-white">
+                    <span className="font-semibold text-[#11181C] dark:text-white">
                       CSRD Executive Summary Preview
                     </span>
-                    <span className="font-mono text-[11px] text-emerald-300">
+                    <span className="font-mono text-[11px] text-[#046C4E] dark:text-emerald-300">
                       Resilience {csrdPreview.analytics.resilienceScore}/100 ·{" "}
                       {csrdPreview.csrdDisclosures.totalReportedTco2e} tCO2e
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-2">
-                      <span className="block text-slate-500">Scope 1/2</span>
-                      <span className="font-mono text-slate-200">
+                    <div className="rounded-lg bg-[#F9FAF8] dark:bg-slate-950 border border-[#E2E5E1] dark:border-slate-800 p-2">
+                      <span className="block text-[#59656C] dark:text-slate-500">Scope 1/2</span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-200">
                         {csrdPreview.csrdDisclosures.scope1Status} /{" "}
                         {csrdPreview.csrdDisclosures.scope2Status}
                       </span>
                     </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-2">
-                      <span className="block text-slate-500">
+                    <div className="rounded-lg bg-[#F9FAF8] dark:bg-slate-950 border border-[#E2E5E1] dark:border-slate-800 p-2">
+                      <span className="block text-[#59656C] dark:text-slate-500">
                         Verified Partners
                       </span>
-                      <span className="font-mono text-slate-200">
+                      <span className="font-mono text-[#11181C] dark:text-slate-200">
                         {csrdPreview.verifiedPartnerCoverage.verifiedTier1Suppliers}
                         /
                         {csrdPreview.verifiedPartnerCoverage.totalTier1Suppliers}{" "}
@@ -722,11 +722,11 @@ export function ImportExportModal({
                         %)
                       </span>
                     </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-2">
-                      <span className="block text-slate-500">
+                    <div className="rounded-lg bg-[#F9FAF8] dark:bg-slate-950 border border-[#E2E5E1] dark:border-slate-800 p-2">
+                      <span className="block text-[#59656C] dark:text-slate-500">
                         Scope 3 Total
                       </span>
-                      <span className="font-mono text-slate-200">
+                      <span className="font-mono text-[#11181C] dark:text-slate-200">
                         {(
                           csrdPreview.analytics.esg.upstreamScope3Tco2e +
                           csrdPreview.analytics.esg.transportScope3Tco2e
@@ -734,19 +734,19 @@ export function ImportExportModal({
                         tCO2e
                       </span>
                     </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-2">
-                      <span className="block text-slate-500">Top Actions</span>
-                      <span className="font-mono text-slate-200">
+                    <div className="rounded-lg bg-[#F9FAF8] dark:bg-slate-950 border border-[#E2E5E1] dark:border-slate-800 p-2">
+                      <span className="block text-[#59656C] dark:text-slate-500">Top Actions</span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-200">
                         {csrdPreview.topRecommendedActions.length} prioritized
                       </span>
                     </div>
                   </div>
                   {csrdPreview.financialExposure && (
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-amber-200">
+                    <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-500/5 p-2.5 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[#9A5B00] dark:text-amber-200">
                         Financial Exposure ({csrdPreview.financialExposure.confidenceBadge})
                       </span>
-                      <span className="font-mono text-slate-200">
+                      <span className="font-mono text-[#11181C] dark:text-slate-200">
                         Base EAL:{" "}
                         {csrdPreview.financialExposure.baseEur !== null
                           ? `€${Math.round(csrdPreview.financialExposure.baseEur).toLocaleString("en-US")}/yr`

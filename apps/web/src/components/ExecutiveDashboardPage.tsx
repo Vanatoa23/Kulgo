@@ -169,8 +169,8 @@ export function ExecutiveDashboardPage({
 
   if (loading && !analytics) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center bg-slate-950 text-xs text-slate-400 gap-2">
-        <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
+      <div className="flex-1 flex flex-col items-center justify-center bg-[#F9FAF8] dark:bg-slate-950 text-xs text-[#59656C] dark:text-slate-400 gap-2">
+        <Loader2 className="h-5 w-5 animate-spin text-[#046C4E] dark:text-emerald-400" />
         <span>Computing Resilience, Financial Risk &amp; ESG Dashboard...</span>
       </div>
     );
@@ -193,10 +193,10 @@ export function ExecutiveDashboardPage({
 
   const statusBadgeClass =
     analytics?.overallStatus === "RED"
-      ? "bg-red-500/15 text-red-300 border-red-500/40"
+      ? "bg-[#FDF2F2] dark:bg-red-500/15 text-[#B42318] dark:text-red-300 border-[#F6C8C4] dark:border-red-500/40"
       : analytics?.overallStatus === "YELLOW"
-        ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
-        : "bg-emerald-500/15 text-emerald-300 border-emerald-500/40";
+        ? "bg-[#FEF7E6] dark:bg-amber-500/15 text-[#9A5B00] dark:text-amber-300 border-[#F2D59B] dark:border-amber-500/40"
+        : "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border-[#B3DFD0] dark:border-emerald-500/40";
 
   const tabs: ReadonlyArray<{ id: DashboardTab; label: string }> = [
     { id: "overview", label: "Overview" },
@@ -211,10 +211,10 @@ export function ExecutiveDashboardPage({
         {/* Header + Export Reports Dropdown */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold tracking-tight text-slate-100">
+            <h1 className="text-lg font-semibold tracking-tight text-[#11181C] dark:text-slate-100">
               Executive Dashboard
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#59656C] dark:text-slate-400">
               Board-ready financial exposure, PCAF-scored carbon footprint, and regional compliance readiness ({financialViewMode === "RUN_RATE" ? "Current Run-Rate · annualized" : `Period Window · ${periodWindowLabel}`}).
             </p>
           </div>
@@ -223,9 +223,9 @@ export function ExecutiveDashboardPage({
             <button
               type="button"
               onClick={onOpenSimulator}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-kulgo-surface hover:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3 py-2 text-xs font-medium text-[#11181C] dark:text-slate-200 cursor-pointer transition"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#59656C] dark:text-slate-400" />
               What-If Simulator
             </button>
 
@@ -235,7 +235,7 @@ export function ExecutiveDashboardPage({
                 type="button"
                 data-testid="export-reports-btn"
                 onClick={() => setExportMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-2 rounded-md bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-sm cursor-pointer transition"
+                className="inline-flex items-center gap-2 rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-3.5 py-2 text-xs font-semibold text-white dark:text-slate-950 shadow-sm cursor-pointer transition"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>{exportBusy ? "Exporting..." : "Export Reports"}</span>
@@ -246,19 +246,19 @@ export function ExecutiveDashboardPage({
                 <div
                   role="menu"
                   data-testid="export-reports-menu"
-                  className="absolute right-0 mt-2 w-72 rounded-lg border border-slate-800 bg-kulgo-surface/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
+                  className="absolute right-0 mt-2 w-72 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
                 >
                   <button
                     type="button"
                     role="menuitem"
                     disabled={!analytics}
                     onClick={handleDownloadPdf}
-                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-slate-200 hover:bg-slate-800/80 disabled:opacity-40 cursor-pointer"
+                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[#11181C] dark:text-slate-200 hover:bg-[#ECEEEB] dark:hover:bg-slate-800/80 disabled:opacity-40 cursor-pointer"
                   >
-                    <FileText className="h-4 w-4 text-emerald-400 shrink-0" />
+                    <FileText className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                     <div>
                       <div className="font-semibold">Board / Bank-Ready PDF</div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-[#59656C] dark:text-slate-400">
                         Executive ESG &amp; Resilience Summary
                       </div>
                     </div>
@@ -267,12 +267,12 @@ export function ExecutiveDashboardPage({
                     type="button"
                     role="menuitem"
                     onClick={() => void handleDownloadCsv()}
-                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-slate-200 hover:bg-slate-800/80 cursor-pointer"
+                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[#11181C] dark:text-slate-200 hover:bg-[#ECEEEB] dark:hover:bg-slate-800/80 cursor-pointer"
                   >
-                    <FileSpreadsheet className="h-4 w-4 text-sky-400 shrink-0" />
+                    <FileSpreadsheet className="h-4 w-4 text-sky-800 dark:text-sky-400 shrink-0" />
                     <div>
                       <div className="font-semibold">Auditor CSV Ledger</div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-[#59656C] dark:text-slate-400">
                         Factor citations, attribution &amp; PCAF scores
                       </div>
                     </div>
@@ -281,17 +281,17 @@ export function ExecutiveDashboardPage({
                     type="button"
                     role="menuitem"
                     onClick={() => void handleDownloadJsonReport()}
-                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-slate-200 hover:bg-slate-800/80 cursor-pointer"
+                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[#11181C] dark:text-slate-200 hover:bg-[#ECEEEB] dark:hover:bg-slate-800/80 cursor-pointer"
                   >
-                    <FileJson className="h-4 w-4 text-slate-300 shrink-0" />
+                    <FileJson className="h-4 w-4 text-[#2C363C] dark:text-slate-300 shrink-0" />
                     <div>
                       <div className="font-semibold">Structured JSON Report</div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-[#59656C] dark:text-slate-400">
                         CSRD Executive Report payload
                       </div>
                     </div>
                   </button>
-                  <div className="my-1 border-t border-slate-800" />
+                  <div className="my-1 border-t border-[#E2E5E1] dark:border-slate-800" />
                   <button
                     type="button"
                     role="menuitem"
@@ -299,12 +299,12 @@ export function ExecutiveDashboardPage({
                       setExportMenuOpen(false);
                       onOpenImportExport();
                     }}
-                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-slate-200 hover:bg-slate-800/80 cursor-pointer"
+                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[#11181C] dark:text-slate-200 hover:bg-[#ECEEEB] dark:hover:bg-slate-800/80 cursor-pointer"
                   >
-                    <Upload className="h-4 w-4 text-amber-400 shrink-0" />
+                    <Upload className="h-4 w-4 text-[#9A5B00] dark:text-amber-400 shrink-0" />
                     <div>
                       <div className="font-semibold">Bulk Import / Export Workspace</div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-[#59656C] dark:text-slate-400">
                         CSV/JSON backup &amp; CSRD preview
                       </div>
                     </div>
@@ -316,13 +316,13 @@ export function ExecutiveDashboardPage({
         </div>
 
         {exportNotice && (
-          <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200 flex items-center gap-2">
+          <div className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 px-3.5 py-2 text-xs text-[#046C4E] dark:text-emerald-200 flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{exportNotice}</span>
           </div>
         )}
         {exportError && (
-          <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-3.5 py-2 text-xs text-red-200">
+          <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/35 bg-[#FDF2F2] dark:bg-red-500/10 px-3.5 py-2 text-xs text-[#B42318] dark:text-red-200">
             {exportError}
           </div>
         )}
@@ -333,10 +333,10 @@ export function ExecutiveDashboardPage({
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
         >
           {/* 1. Resilience Score */}
-          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-[#59656C] dark:text-slate-400">
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                <ShieldCheck className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
                 Resilience Score
               </span>
               {analytics && (
@@ -349,18 +349,18 @@ export function ExecutiveDashboardPage({
                 </span>
               )}
             </div>
-            <div className="text-2xl font-bold font-mono tabular-nums text-slate-100">
+            <div className="text-2xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100">
               {analytics ? `${analytics.resilienceScore}` : "—"}
-              <span className="text-xs font-normal text-slate-500"> / 100</span>
+              <span className="text-xs font-normal text-[#59656C] dark:text-slate-500"> / 100</span>
             </div>
-            <div className="text-[11px] text-slate-400">{coverageText}</div>
+            <div className="text-[11px] text-[#59656C] dark:text-slate-400">{coverageText}</div>
           </div>
 
           {/* 2. Expected Annual Loss (EAL) */}
-          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-[#59656C] dark:text-slate-400">
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <Coins className="h-3.5 w-3.5 text-amber-400" />
+                <Coins className="h-3.5 w-3.5 text-[#9A5B00] dark:text-amber-400" />
                 Expected Annual Loss
                 <InfoTooltip
                   label="Expected Annual Loss (EAL)"
@@ -369,7 +369,7 @@ export function ExecutiveDashboardPage({
                 />
               </span>
               {fin?.confidenceBadge && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300">
                   {formatConfidenceBadge(fin.confidenceBadge)}
                   <InfoTooltip
                     label={
@@ -389,26 +389,26 @@ export function ExecutiveDashboardPage({
                 </span>
               )}
             </div>
-            <div className="text-xl font-bold font-mono tabular-nums text-slate-100">
+            <div className="text-xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100">
               {fin
                 ? `${formatEurCompact(fin.lowEur)} – ${formatEurCompact(fin.highEur)}`
                 : "—"}
             </div>
-            <div className="text-[11px] text-slate-400 font-mono tabular-nums">
+            <div className="text-[11px] text-[#59656C] dark:text-slate-400 font-mono tabular-nums">
               Base EAL: {fin ? formatEurCompact(fin.baseEur) : "—"} (
               {financialViewMode === "RUN_RATE" ? "Annualized Run-Rate" : periodWindowLabel})
             </div>
           </div>
 
           {/* 3. Total Carbon Footprint + PCAF */}
-          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-[#59656C] dark:text-slate-400">
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <Leaf className="h-3.5 w-3.5 text-emerald-400" />
+                <Leaf className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
                 Total Carbon Footprint
               </span>
               {esg?.weightedPcafScore != null && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-300 border border-emerald-500/30">
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[#E6F4EF] dark:bg-emerald-500/12 text-[#046C4E] dark:text-emerald-300 border border-[#B3DFD0] dark:border-emerald-500/30">
                   PCAF {esg.weightedPcafScore.toFixed(1)}
                   <InfoTooltip
                     label="PCAF Data Quality Score (1–5)"
@@ -419,32 +419,32 @@ export function ExecutiveDashboardPage({
                 </span>
               )}
             </div>
-            <div className="text-2xl font-bold font-mono tabular-nums text-slate-100">
+            <div className="text-2xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100">
               {esg ? formatTco2e(esg.totalTco2e) : "—"}
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-[#59656C] dark:text-slate-400">
               Scope 1+2+3 (GHG Protocol Cat 1 &amp; 4)
             </div>
           </div>
 
           {/* 4. Active Disruptions */}
-          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-[#59656C] dark:text-slate-400">
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldAlert className="h-3.5 w-3.5 text-red-400" />
+                <ShieldAlert className="h-3.5 w-3.5 text-[#B42318] dark:text-red-400" />
                 Active Disruptions
               </span>
-              <span className="text-[10px] font-mono uppercase text-slate-500">Live</span>
+              <span className="text-[10px] font-mono uppercase text-[#59656C] dark:text-slate-500">Live</span>
             </div>
-            <div className="text-2xl font-bold font-mono tabular-nums text-slate-100">
+            <div className="text-2xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100">
               {totalDisruptions}
             </div>
             <div className="text-[11px] flex items-center gap-2 font-mono tabular-nums">
-              <span className="text-red-300">
+              <span className="text-[#B42318] dark:text-red-300">
                 {activeRedDisruptions} RED
               </span>
-              <span className="text-slate-600">·</span>
-              <span className="text-amber-300">
+              <span className="text-[#59656C] dark:text-slate-600">·</span>
+              <span className="text-[#9A5B00] dark:text-amber-300">
                 {activeAmberDisruptions} AMBER
               </span>
             </div>
@@ -455,7 +455,7 @@ export function ExecutiveDashboardPage({
         <div
           role="tablist"
           aria-label="Dashboard sections"
-          className="flex flex-wrap gap-1.5 border-b border-slate-800 pb-3"
+          className="flex flex-wrap gap-1.5 border-b border-[#E2E5E1] dark:border-slate-800 pb-3"
         >
           {tabs.map((tab) => (
             <button
@@ -467,8 +467,8 @@ export function ExecutiveDashboardPage({
               onClick={() => setActiveTab(tab.id)}
               className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
                 activeTab === tab.id
-                  ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/35"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent"
+                  ? "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border border-[#B3DFD0] dark:border-emerald-500/35"
+                  : "text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200 hover:bg-[#F9FAF8] dark:hover:bg-slate-900 border border-transparent"
               }`}
             >
               {tab.label}
@@ -477,7 +477,7 @@ export function ExecutiveDashboardPage({
         </div>
 
         {!analytics ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 text-center text-xs text-slate-400">
+          <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-6 text-center text-xs text-[#59656C] dark:text-slate-400">
             Load the Estonia Product X demo or add supply routes in the Network
             Hub to populate Executive Dashboard insights.
           </div>
@@ -487,15 +487,15 @@ export function ExecutiveDashboardPage({
             {activeTab === "overview" && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 {/* Top Risk Alerts */}
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 space-y-3">
+                <section className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
-                      <AlertOctagon className="h-4 w-4 text-red-400" />
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+                      <AlertOctagon className="h-4 w-4 text-[#B42318] dark:text-red-400" />
                       Top Supply Chain Risks ({analytics.alerts.length})
                     </h2>
                   </div>
                   {analytics.alerts.length === 0 ? (
-                    <p className="text-xs text-emerald-300">
+                    <p className="text-xs text-[#046C4E] dark:text-emerald-300">
                       No active concentration, contract, or corridor risk alerts.
                     </p>
                   ) : (
@@ -503,23 +503,23 @@ export function ExecutiveDashboardPage({
                       {analytics.alerts.slice(0, 6).map((alert) => (
                         <div
                           key={alert.alertId}
-                          className="rounded-xl border border-slate-800 bg-slate-950/75 p-3 space-y-1 text-xs"
+                          className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/75 p-3 space-y-1 text-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-white">
+                            <span className="font-semibold text-[#11181C] dark:text-white">
                               {alert.title}
                             </span>
                             <span
                               className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                                 alert.severity === "RED"
-                                  ? "bg-red-500/20 text-red-300"
-                                  : "bg-amber-500/20 text-amber-300"
+                                  ? "bg-[#FDF2F2] dark:bg-red-500/20 text-[#B42318] dark:text-red-300"
+                                  : "bg-[#FEF7E6] dark:bg-amber-500/20 text-[#9A5B00] dark:text-amber-300"
                               }`}
                             >
                               {alert.severity === "YELLOW" ? "AMBER" : alert.severity}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                             {alert.summary}
                           </p>
                           <div className="flex items-center gap-2 pt-1">
@@ -531,7 +531,7 @@ export function ExecutiveDashboardPage({
                                     alert.affectedTier1FacilityIds[0]!,
                                   )
                                 }
-                                className="text-[11px] text-emerald-300 hover:underline cursor-pointer"
+                                className="text-[11px] text-[#046C4E] dark:text-emerald-300 hover:underline cursor-pointer"
                               >
                                 Inspect Supplier
                               </button>
@@ -539,7 +539,7 @@ export function ExecutiveDashboardPage({
                             <button
                               type="button"
                               onClick={() => onOpenDirectory()}
-                              className="text-[11px] text-sky-300 hover:underline cursor-pointer"
+                              className="text-[11px] text-sky-800 dark:text-sky-300 hover:underline cursor-pointer"
                             >
                               Find Alternatives
                             </button>
@@ -551,9 +551,9 @@ export function ExecutiveDashboardPage({
                 </section>
 
                 {/* HHI Concentration with Explicit Coverage % */}
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 space-y-3">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
-                    <BarChart3 className="h-4 w-4 text-sky-400" />
+                <section className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 space-y-3">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+                    <BarChart3 className="h-4 w-4 text-sky-800 dark:text-sky-400" />
                     Supplier Concentration (HHI)
                     <InfoTooltip
                       label="Herfindahl-Hirschman Index (HHI)"
@@ -565,33 +565,33 @@ export function ExecutiveDashboardPage({
                     {analytics.hhiMetrics.map((metric) => (
                       <div
                         key={metric.label}
-                        className="rounded-xl border border-slate-800 bg-slate-950/75 p-3 flex items-center justify-between gap-3 text-xs"
+                        className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/75 p-3 flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="font-semibold text-white truncate">
+                          <div className="font-semibold text-[#11181C] dark:text-white truncate">
                             {metric.label}
                           </div>
-                          <div className="text-[11px] text-slate-400 flex items-center gap-2">
+                          <div className="text-[11px] text-[#59656C] dark:text-slate-400 flex items-center gap-2">
                             <span>{metric.dimension}</span>
                             {metric.coveragePct != null && (
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300">
                                 Coverage {Math.round(metric.coveragePct)}%
                               </span>
                             )}
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <div className="font-mono font-bold text-white">
+                          <div className="font-mono font-bold text-[#11181C] dark:text-white">
                             HHI {metric.rawHhi.toLocaleString("en-US")}
                           </div>
                           <div
                             className={`text-[10px] font-semibold ${
                               metric.concentrationLevel === "HIGH" ||
                               metric.concentrationLevel === "SINGLE_SOURCE"
-                                ? "text-red-300"
+                                ? "text-[#B42318] dark:text-red-300"
                                 : metric.concentrationLevel === "MODERATE"
-                                  ? "text-amber-300"
-                                  : "text-emerald-300"
+                                  ? "text-[#9A5B00] dark:text-amber-300"
+                                  : "text-[#046C4E] dark:text-emerald-300"
                             }`}
                           >
                             {metric.concentrationLevel.replace(/_/g, " ")}
@@ -608,45 +608,45 @@ export function ExecutiveDashboardPage({
             {activeTab === "financial" && (
               <div className="space-y-4">
                 {!fin ? (
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 text-xs text-slate-400">
+                  <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-5 text-xs text-[#59656C] dark:text-slate-400">
                     Financial risk modeling requires active upstream lanes with spend or revenue context.
                   </div>
                 ) : (
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-1">
-                        <div className="text-slate-400 flex items-center gap-1.5">
+                      <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-1">
+                        <div className="text-[#59656C] dark:text-slate-400 flex items-center gap-1.5">
                           <span>Expected Annual Loss (Low / Base / High)</span>
                           <InfoTooltip
                             label="Expected Annual Loss (EAL)"
                             description="Probability-weighted disruption loss across your supply network under low, base, and high severity assumptions."
                           />
                         </div>
-                        <div className="text-lg font-mono font-bold text-white">
+                        <div className="text-lg font-mono font-bold text-[#11181C] dark:text-white">
                           {formatEurCompact(fin.lowEur)} /{" "}
-                          <span className="text-amber-300">
+                          <span className="text-[#9A5B00] dark:text-amber-300">
                             {formatEurCompact(fin.baseEur)}
                           </span>{" "}
                           / {formatEurCompact(fin.highEur)}
                         </div>
                       </div>
-                      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-1">
-                        <div className="text-slate-400 flex items-center gap-1.5">
+                      <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-1">
+                        <div className="text-[#59656C] dark:text-slate-400 flex items-center gap-1.5">
                           <span>Worst-Case Tail VaR (95%)</span>
                           <InfoTooltip
                             label="Value at Risk — VaR (95%)"
                             description="Severe tail-risk disruption loss exceeded in only 5% of modeled scenarios, capturing correlated corridor outages."
                           />
                         </div>
-                        <div className="text-lg font-mono font-bold text-red-300">
+                        <div className="text-lg font-mono font-bold text-[#B42318] dark:text-red-300">
                           {formatEurCompact(fin.varP95Eur)}
                         </div>
                       </div>
-                      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-1">
-                        <div className="text-slate-400">Active Spend &amp; Renewal Cliffs</div>
-                        <div className="text-lg font-mono font-bold text-emerald-300">
+                      <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-1">
+                        <div className="text-[#59656C] dark:text-slate-400">Active Spend &amp; Renewal Cliffs</div>
+                        <div className="text-lg font-mono font-bold text-[#046C4E] dark:text-emerald-300">
                           {formatEurCompact(fin.totalActiveSpendEur)}
-                          <span className="text-xs font-normal text-slate-400 ml-2">
+                          <span className="text-xs font-normal text-[#59656C] dark:text-slate-400 ml-2">
                             ({fin.renewalCliffCount} cliff{fin.renewalCliffCount === 1 ? "" : "s"})
                           </span>
                         </div>
@@ -654,8 +654,8 @@ export function ExecutiveDashboardPage({
                     </div>
 
                     {fin.materials.length > 0 && (
-                      <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 space-y-2.5">
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+                      <section className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 space-y-2.5">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
                           <span>Material Exposure, Outage Gaps &amp; Defect Buffers</span>
                           <InfoTooltip
                             label="Time-to-Survive (TTS) vs. Time-to-Recover (TTR)"
@@ -663,17 +663,17 @@ export function ExecutiveDashboardPage({
                             healthyRange="Healthy: Unprotected gap = 0d (TTS ≥ TTR)"
                           />
                         </h3>
-                        <div className="divide-y divide-slate-800">
+                        <div className="divide-y divide-[#E2E5E1] dark:divide-slate-800">
                           {fin.materials.map((mat) => (
                             <div
                               key={mat.inputId}
                               className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                             >
                               <div>
-                                <div className="font-semibold text-white">
+                                <div className="font-semibold text-[#11181C] dark:text-white">
                                   {mat.inputName}
                                 </div>
-                                <div className="text-[11px] text-slate-400">
+                                <div className="text-[11px] text-[#59656C] dark:text-slate-400">
                                   Unprotected gap: {mat.unprotectedGapDaysBase.toFixed(1)}d ·
                                   Effective TTR: {mat.effectiveTtrDaysBase.toFixed(1)}d
                                   {mat.defectBuffer && (
@@ -682,11 +682,11 @@ export function ExecutiveDashboardPage({
                                 </div>
                               </div>
                               <div className="text-right font-mono">
-                                <div className="text-amber-300 font-bold">
+                                <div className="text-[#9A5B00] dark:text-amber-300 font-bold">
                                   EAL {formatEurCompact(mat.baseEur)}
                                 </div>
                                 {mat.isRenewalCliff && (
-                                  <div className="text-[10px] text-red-300">
+                                  <div className="text-[10px] text-[#B42318] dark:text-red-300">
                                     Renewal cliff ({Math.round(mat.atRiskVolumePct)}% at risk)
                                   </div>
                                 )}
@@ -705,27 +705,27 @@ export function ExecutiveDashboardPage({
             {activeTab === "esg" && esg && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-                    <div className="text-slate-400">Scope 1 (Direct)</div>
-                    <div className="text-lg font-mono font-bold text-white mt-1">
+                  <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
+                    <div className="text-[#59656C] dark:text-slate-400">Scope 1 (Direct)</div>
+                    <div className="text-lg font-mono font-bold text-[#11181C] dark:text-white mt-1">
                       {formatTco2e(esg.scope1Tco2e)}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-                    <div className="text-slate-400">Scope 2 (Location)</div>
-                    <div className="text-lg font-mono font-bold text-white mt-1">
+                  <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
+                    <div className="text-[#59656C] dark:text-slate-400">Scope 2 (Location)</div>
+                    <div className="text-lg font-mono font-bold text-[#11181C] dark:text-white mt-1">
                       {formatTco2e(esg.scope2Tco2e)}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-                    <div className="text-slate-400">Scope 3 Cat 1 (Purchased)</div>
-                    <div className="text-lg font-mono font-bold text-emerald-300 mt-1">
+                  <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
+                    <div className="text-[#59656C] dark:text-slate-400">Scope 3 Cat 1 (Purchased)</div>
+                    <div className="text-lg font-mono font-bold text-[#046C4E] dark:text-emerald-300 mt-1">
                       {formatTco2e(esg.upstreamScope3Tco2e)}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-                    <div className="text-slate-400">Scope 3 Cat 4 (Freight)</div>
-                    <div className="text-lg font-mono font-bold text-sky-300 mt-1">
+                  <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
+                    <div className="text-[#59656C] dark:text-slate-400">Scope 3 Cat 4 (Freight)</div>
+                    <div className="text-lg font-mono font-bold text-sky-800 dark:text-sky-300 mt-1">
                       {formatTco2e(esg.transportScope3Tco2e)}
                     </div>
                   </div>
@@ -733,12 +733,12 @@ export function ExecutiveDashboardPage({
 
                 {/* Emission Hotspots */}
                 {esg.hotspots && esg.hotspots.length > 0 && (
-                  <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 space-y-2.5">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
-                      <Flame className="h-4 w-4 text-amber-400" />
+                  <section className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 space-y-2.5">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+                      <Flame className="h-4 w-4 text-[#9A5B00] dark:text-amber-400" />
                       Top Emitting Lanes &amp; Hotspots
                     </h3>
-                    <div className="divide-y divide-slate-800 text-xs">
+                    <div className="divide-y divide-[#E2E5E1] dark:divide-slate-800 text-xs">
                       {esg.hotspots.slice(0, 6).map((hs) => {
                         const sup = facilitiesById.get(hs.entityId);
                         return (
@@ -747,15 +747,15 @@ export function ExecutiveDashboardPage({
                             className="py-2.5 flex items-center justify-between gap-2"
                           >
                             <div className="min-w-0">
-                              <div className="font-semibold text-white truncate">
+                              <div className="font-semibold text-[#11181C] dark:text-white truncate">
                                 {hs.entityName} — {hs.materialCategory}
                               </div>
-                              <div className="text-[11px] text-slate-400">
+                              <div className="text-[11px] text-[#59656C] dark:text-slate-400">
                                 {sup ? `${sup.countryCode} · ` : `${hs.countryCode} · `}
                                 {formatAttributionMethod(hs.attributionMethod)} · PCAF {hs.pcafScore}
                               </div>
                             </div>
-                            <div className="font-mono font-bold text-emerald-300 shrink-0">
+                            <div className="font-mono font-bold text-[#046C4E] dark:text-emerald-300 shrink-0">
                               {formatTco2e(hs.tco2e)}
                             </div>
                           </div>
@@ -767,13 +767,13 @@ export function ExecutiveDashboardPage({
 
                 {/* CBAM Flagged Lanes */}
                 {esg.cbamSummary && esg.cbamSummary.flaggedLanes.length > 0 && (
-                  <section className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 space-y-2 text-xs">
-                    <div className="font-semibold text-amber-200 flex items-center gap-1.5">
+                  <section className="rounded-2xl border border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-500/10 p-4 space-y-2 text-xs">
+                    <div className="font-semibold text-[#9A5B00] dark:text-amber-200 flex items-center gap-1.5">
                       <AlertTriangle className="h-4 w-4" />
                       EU CBAM Flagged Import Corridors (
                       {esg.cbamSummary.flaggedLanes.length})
                     </div>
-                    <div className="space-y-1 text-[11px] text-amber-100/90">
+                    <div className="space-y-1 text-[11px] text-[#9A5B00] dark:text-amber-100/90">
                       {esg.cbamSummary.flaggedLanes.map((lane) => (
                         <div key={lane.laneId}>
                           • {lane.materialCategory} ({lane.originCountryCode}) —{" "}
@@ -788,13 +788,13 @@ export function ExecutiveDashboardPage({
 
             {/* SUB-TAB 4: Compliance */}
             {activeTab === "compliance" && (
-              <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-4">
+              <section className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold text-white">
+                    <h2 className="text-sm font-semibold text-[#11181C] dark:text-white">
                       Regional Compliance Readiness Checklist
                     </h2>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                       Driven by HQ ({organization.countryCode}) and active Target
                       Sales Markets (
                       {(organization.targetMarkets ?? []).join(", ") || "Default"}
@@ -804,7 +804,7 @@ export function ExecutiveDashboardPage({
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs text-slate-200 cursor-pointer"
+                    className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3 py-1.5 text-xs text-[#11181C] dark:text-slate-200 cursor-pointer"
                   >
                     Configure Markets &amp; Packs
                   </button>
@@ -812,7 +812,7 @@ export function ExecutiveDashboardPage({
 
                 {!esg?.complianceChecklist ||
                 esg.complianceChecklist.length === 0 ? (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[#59656C] dark:text-slate-400">
                     No regional compliance checks evaluated yet.
                   </p>
                 ) : (
@@ -820,28 +820,28 @@ export function ExecutiveDashboardPage({
                     {esg.complianceChecklist.map((item) => (
                       <div
                         key={item.ruleId}
-                        className="rounded-xl border border-slate-800 bg-slate-950/75 p-3.5 flex items-start justify-between gap-3 text-xs"
+                        className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/75 p-3.5 flex items-start justify-between gap-3 text-xs"
                       >
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300">
                               {item.packId}
                             </span>
-                            <span className="font-semibold text-white">
+                            <span className="font-semibold text-[#11181C] dark:text-white">
                               {item.framework}: {item.title}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                             {item.summary}
                           </p>
                         </div>
                         <span
                           className={`shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${
                             item.status === "PASSED"
-                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
+                              ? "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border-[#B3DFD0] dark:border-emerald-500/35"
                               : item.status === "ACTION_NEEDED"
-                                ? "bg-amber-500/15 text-amber-300 border-amber-500/35"
-                                : "bg-slate-800 text-slate-400 border-slate-700"
+                                ? "bg-[#FEF7E6] dark:bg-amber-500/15 text-[#9A5B00] dark:text-amber-300 border-[#F2D59B] dark:border-amber-500/35"
+                                : "bg-[#ECEEEB] dark:bg-slate-800 text-[#59656C] dark:text-slate-400 border-[#C7CDC5] dark:border-slate-700"
                           }`}
                         >
                           {item.status.replace(/_/g, " ")}

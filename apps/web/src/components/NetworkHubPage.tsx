@@ -386,8 +386,8 @@ export function NetworkHubPage({
       emptyLabel: "No upstream suppliers yet.",
       addLabel: "+ Add Supplier",
       icon: Factory,
-      accentText: "text-sky-300",
-      accentBorder: "border-sky-500/35",
+      accentText: "text-sky-800 dark:text-sky-300",
+      accentBorder: "border-sky-200 dark:border-sky-500/35",
       items: suppliers,
     },
     {
@@ -397,8 +397,8 @@ export function NetworkHubPage({
       emptyLabel: "No facilities or warehouses yet.",
       addLabel: "+ Add Warehouse / Factory",
       icon: Building2,
-      accentText: "text-emerald-300",
-      accentBorder: "border-emerald-500/35",
+      accentText: "text-[#046C4E] dark:text-emerald-300",
+      accentBorder: "border-[#B3DFD0] dark:border-emerald-500/35",
       items: ownFacilities,
     },
     {
@@ -408,8 +408,8 @@ export function NetworkHubPage({
       emptyLabel: "No downstream clients yet.",
       addLabel: "+ Add Client",
       icon: Users,
-      accentText: "text-slate-200",
-      accentBorder: "border-slate-700/90",
+      accentText: "text-[#11181C] dark:text-slate-200",
+      accentBorder: "border-[#C7CDC5] dark:border-slate-700/90",
       items: clients,
     },
   ];
@@ -432,10 +432,10 @@ export function NetworkHubPage({
         {/* Page Header + Products/Materials Quick Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-lg font-semibold tracking-tight text-slate-100">
+            <h1 className="text-lg font-semibold tracking-tight text-[#11181C] dark:text-slate-100">
               Network Hub
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#59656C] dark:text-slate-400">
               Map your end-to-end flow from suppliers to your facilities and clients. Click any node to manage routes, volume splits, and contracts.
             </p>
           </div>
@@ -445,7 +445,7 @@ export function NetworkHubPage({
                 type="button"
                 data-testid="hub-import-suppliers-btn"
                 onClick={onOpenImportExport}
-                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-950/40 hover:bg-sky-900/50 px-2.5 py-1.5 text-xs font-medium text-sky-200 cursor-pointer shadow-sm"
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/50 px-2.5 py-1.5 text-xs font-medium text-sky-800 dark:text-sky-200 cursor-pointer shadow-sm"
               >
                 Import .xlsx / .csv
               </button>
@@ -460,13 +460,13 @@ export function NetworkHubPage({
               }}
               className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs cursor-pointer transition ${
                 showAddProduct
-                  ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-200"
-                  : "border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200"
+                  ? "border-[#B3DFD0] dark:border-emerald-500/50 bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-200"
+                  : "border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 text-[#11181C] dark:text-slate-200"
               }`}
             >
-              <Package className="h-3.5 w-3.5 text-emerald-400" />
+              <Package className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
               Products ({products.length})
-              <Plus className="h-3 w-3 text-slate-400" />
+              <Plus className="h-3 w-3 text-[#59656C] dark:text-slate-400" />
             </button>
             <button
               type="button"
@@ -478,13 +478,13 @@ export function NetworkHubPage({
               }}
               className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs cursor-pointer transition ${
                 showAddInput
-                  ? "border-sky-500/50 bg-sky-500/15 text-sky-200"
-                  : "border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200"
+                  ? "border-sky-200 dark:border-sky-500/50 bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-200"
+                  : "border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 text-[#11181C] dark:text-slate-200"
               }`}
             >
-              <Box className="h-3.5 w-3.5 text-sky-400" />
+              <Box className="h-3.5 w-3.5 text-sky-800 dark:text-sky-400" />
               Materials ({inputs.length})
-              <Plus className="h-3 w-3 text-slate-400" />
+              <Plus className="h-3 w-3 text-[#59656C] dark:text-slate-400" />
             </button>
           </div>
         </div>
@@ -494,12 +494,12 @@ export function NetworkHubPage({
           <section
             data-testid="hub-products-panel"
             aria-label="Products"
-            className="rounded-xl border border-emerald-500/35 bg-slate-900/80 p-3.5 space-y-3"
+            className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/35 bg-white dark:bg-slate-900/80 p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Package className="h-4 w-4 text-emerald-400" />
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-100">
+                <Package className="h-4 w-4 text-[#046C4E] dark:text-emerald-400" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#11181C] dark:text-slate-100">
                   Products ({products.length})
                 </h2>
               </div>
@@ -507,7 +507,7 @@ export function NetworkHubPage({
                 type="button"
                 aria-label="Close products panel"
                 onClick={() => setShowAddProduct(false)}
-                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                className="p-1 rounded text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -525,13 +525,13 @@ export function NetworkHubPage({
                   return (
                     <li
                       key={prod.productId}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/80 px-2.5 py-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <div className="font-medium text-slate-100 truncate">
+                        <div className="font-medium text-[#11181C] dark:text-slate-100 truncate">
                           {prod.name}
                         </div>
-                        <div className="text-[10px] text-slate-400 flex items-center gap-2">
+                        <div className="text-[10px] text-[#59656C] dark:text-slate-400 flex items-center gap-2">
                           {prod.sku && (
                             <span className="font-mono">SKU: {prod.sku}</span>
                           )}
@@ -546,7 +546,7 @@ export function NetworkHubPage({
                           disabled={busy}
                           aria-label={`Delete product ${prod.name}`}
                           onClick={() => void onDeleteProduct(prod.productId)}
-                          className="p-1 rounded text-slate-500 hover:text-red-300 hover:bg-red-500/10 cursor-pointer disabled:opacity-40 shrink-0"
+                          className="p-1 rounded text-[#59656C] dark:text-slate-500 hover:text-[#912018] dark:hover:text-red-300 hover:bg-[#FCE8E6] dark:hover:bg-red-500/10 cursor-pointer disabled:opacity-40 shrink-0"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -556,14 +556,14 @@ export function NetworkHubPage({
                 })}
               </ul>
             ) : (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#59656C] dark:text-slate-400">
                 No products yet. Add a finished product below to group materials and BOM inputs.
               </p>
             )}
 
             <form
               onSubmit={(e) => void handleQuickCreateProduct(e)}
-              className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2"
+              className="pt-2 border-t border-[#E2E5E1] dark:border-slate-800/80 flex flex-wrap items-center gap-2"
             >
               <input
                 type="text"
@@ -572,7 +572,7 @@ export function NetworkHubPage({
                 value={prodName}
                 onChange={(e) => setProdName(e.target.value)}
                 placeholder="Product name * (e.g., Product X)"
-                className="flex-1 min-w-[180px] rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                className="flex-1 min-w-[180px] rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
               />
               <input
                 type="text"
@@ -580,12 +580,12 @@ export function NetworkHubPage({
                 value={prodSku}
                 onChange={(e) => setProdSku(e.target.value)}
                 placeholder="SKU (optional)"
-                className="w-36 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                className="w-36 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-slate-950 cursor-pointer disabled:opacity-50"
+                className="rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer disabled:opacity-50"
               >
                 Add Product
               </button>
@@ -598,12 +598,12 @@ export function NetworkHubPage({
           <section
             data-testid="hub-materials-panel"
             aria-label="Materials"
-            className="rounded-xl border border-sky-500/35 bg-slate-900/80 p-3.5 space-y-3"
+            className="rounded-xl border border-sky-200 dark:border-sky-500/35 bg-white dark:bg-slate-900/80 p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Box className="h-4 w-4 text-sky-400" />
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-100">
+                <Box className="h-4 w-4 text-sky-800 dark:text-sky-400" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#11181C] dark:text-slate-100">
                   Materials ({inputs.length})
                 </h2>
               </div>
@@ -611,7 +611,7 @@ export function NetworkHubPage({
                 type="button"
                 aria-label="Close materials panel"
                 onClick={() => setShowAddInput(false)}
-                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                className="p-1 rounded text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -632,14 +632,14 @@ export function NetworkHubPage({
                   return (
                     <li
                       key={inp.inputId}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/80 px-2.5 py-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <div className="font-medium text-slate-100 truncate">
+                        <div className="font-medium text-[#11181C] dark:text-slate-100 truncate">
                           {inp.name}
                         </div>
-                        <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-300">
+                        <div className="text-[10px] text-[#59656C] dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300">
                             {inp.category}
                           </span>
                           <span className="font-mono">{inp.unit}</span>
@@ -659,7 +659,7 @@ export function NetworkHubPage({
                           disabled={busy}
                           aria-label={`Delete material ${inp.name}`}
                           onClick={() => void onDeleteSupplyInput(inp.inputId)}
-                          className="p-1 rounded text-slate-500 hover:text-red-300 hover:bg-red-500/10 cursor-pointer disabled:opacity-40 shrink-0"
+                          className="p-1 rounded text-[#59656C] dark:text-slate-500 hover:text-[#912018] dark:hover:text-red-300 hover:bg-[#FCE8E6] dark:hover:bg-red-500/10 cursor-pointer disabled:opacity-40 shrink-0"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -669,21 +669,21 @@ export function NetworkHubPage({
                 })}
               </ul>
             ) : (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#59656C] dark:text-slate-400">
                 No materials yet. Add a material below — or create one inline while adding a route in the Node Inspector.
               </p>
             )}
 
             <form
               onSubmit={(e) => void handleQuickCreateInput(e)}
-              className="pt-2 border-t border-slate-800/80 flex flex-wrap items-end gap-2"
+              className="pt-2 border-t border-[#E2E5E1] dark:border-slate-800/80 flex flex-wrap items-end gap-2"
             >
               <div className="flex-1 min-w-[180px] space-y-1">
                 <label
                   htmlFor="hub-new-material-name"
-                  className="block text-[10px] font-medium text-slate-400"
+                  className="block text-[10px] font-medium text-[#59656C] dark:text-slate-400"
                 >
-                  Material name <span className="text-red-400">*</span>
+                  Material name <span className="text-[#B42318] dark:text-red-400">*</span>
                 </label>
                 <input
                   id="hub-new-material-name"
@@ -693,15 +693,15 @@ export function NetworkHubPage({
                   value={inpName}
                   onChange={(e) => setInpName(e.target.value)}
                   placeholder="e.g., Aluminum Housing"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                  className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
                 />
               </div>
               <div className="w-48 space-y-1">
                 <label
                   htmlFor="hub-new-material-category"
-                  className="block text-[10px] font-medium text-slate-400"
+                  className="block text-[10px] font-medium text-[#59656C] dark:text-slate-400"
                 >
-                  Category <span className="text-red-400">*</span>
+                  Category <span className="text-[#B42318] dark:text-red-400">*</span>
                 </label>
                 <input
                   id="hub-new-material-category"
@@ -712,14 +712,14 @@ export function NetworkHubPage({
                   value={inpCategory}
                   onChange={(e) => setInpCategory(e.target.value)}
                   placeholder="Category * (e.g., Metals)"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                  className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
                 />
               </div>
               {products.length > 0 && (
                 <div className="w-40 space-y-1">
                   <label
                     htmlFor="hub-new-material-product"
-                    className="block text-[10px] font-medium text-slate-400"
+                    className="block text-[10px] font-medium text-[#59656C] dark:text-slate-400"
                   >
                     Product (optional)
                   </label>
@@ -728,7 +728,7 @@ export function NetworkHubPage({
                     aria-label="Material parent product"
                     value={inpProductId}
                     onChange={(e) => setInpProductId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                    className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                   >
                     <option value="">Any Product</option>
                     {products.map((p) => (
@@ -742,7 +742,7 @@ export function NetworkHubPage({
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-lg bg-sky-500 hover:bg-sky-400 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                className="rounded-lg bg-sky-700 hover:bg-sky-800 dark:bg-sky-500 dark:hover:bg-sky-400 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
               >
                 Add Material
               </button>
@@ -752,12 +752,12 @@ export function NetworkHubPage({
 
         {/* Empty Workspace Onboarding Banner */}
         {facilities.length === 0 && (
-          <div className="rounded-lg border border-slate-800 bg-kulgo-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="text-sm font-semibold text-slate-100">
+              <div className="text-sm font-semibold text-[#11181C] dark:text-slate-100">
                 Start with basic supplier names — or explore the Estonia Product X demo
               </div>
-              <p className="text-xs text-slate-400 max-w-xl">
+              <p className="text-xs text-[#59656C] dark:text-slate-400 max-w-xl">
                 Add a supplier, warehouse, or client with just a name and country — no volumes or costs required upfront. Or load the full demo with multi-supplier allocation splits and live risk signals.
               </p>
             </div>
@@ -765,7 +765,7 @@ export function NetworkHubPage({
               type="button"
               disabled={seedingDemo}
               onClick={onSeedDemo}
-              className="shrink-0 inline-flex items-center gap-2 rounded-md bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-950 cursor-pointer disabled:opacity-50 transition"
+              className="shrink-0 inline-flex items-center gap-2 rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer disabled:opacity-50 transition"
             >
               <Database className="h-3.5 w-3.5" />
               {seedingDemo ? "Loading Demo..." : "Load Estonia Product X Demo"}
@@ -797,21 +797,21 @@ export function NetworkHubPage({
               <section
                 key={col.role}
                 data-testid={`hub-column-${col.role.toLowerCase()}`}
-                className="rounded-2xl border border-slate-800/90 bg-slate-900/45 flex flex-col overflow-hidden"
+                className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800/90 bg-white dark:bg-slate-900/45 flex flex-col overflow-hidden"
               >
                 {/* Column Header */}
-                <div className="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between gap-2 bg-slate-900/80">
+                <div className="px-4 py-3 border-b border-[#E2E5E1] dark:border-slate-800/80 flex items-center justify-between gap-2 bg-white dark:bg-slate-900/80">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <Icon className={`h-4 w-4 shrink-0 ${col.accentText}`} />
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-100 truncate">
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-[#11181C] dark:text-slate-100 truncate">
                         {col.title}
                       </h2>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300 shrink-0">
                         {col.items.length}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                    <p className="text-[11px] text-[#59656C] dark:text-slate-500 mt-0.5 truncate">
                       {col.subtitle}
                     </p>
                   </div>
@@ -821,7 +821,7 @@ export function NetworkHubPage({
                 </div>
 
                 {/* Add Node Trigger / Level-0 Quick Form */}
-                <div className="p-3 border-b border-slate-800/60">
+                <div className="p-3 border-b border-[#E2E5E1] dark:border-slate-800/60">
                   {!isAddingHere ? (
                     <button
                       type="button"
@@ -830,20 +830,20 @@ export function NetworkHubPage({
                         setCreateError(null);
                         setAddingRole(col.role);
                       }}
-                      className={`w-full rounded-xl border border-dashed ${col.accentBorder} bg-slate-950/60 hover:bg-slate-900 px-3 py-2 text-xs font-medium ${col.accentText} transition cursor-pointer`}
+                      className={`w-full rounded-xl border border-dashed ${col.accentBorder} bg-[#F9FAF8] dark:bg-slate-950/60 hover:bg-[#F9FAF8] dark:hover:bg-slate-900 px-3 py-2 text-xs font-medium ${col.accentText} transition cursor-pointer`}
                     >
                       {col.addLabel}
                     </button>
                   ) : (
                     <form
                       onSubmit={(e) => void handleQuickCreateFacility(e, col.role)}
-                      className="rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-2 text-xs"
+                      className="rounded-xl border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 p-3 space-y-2 text-xs"
                     >
-                      <div className="text-[11px] font-semibold text-slate-200">
+                      <div className="text-[11px] font-semibold text-[#11181C] dark:text-slate-200">
                         {col.addLabel.replace(/^\+\s*/, "")} (Level 0)
                       </div>
                       {createError && (
-                        <div className="text-[11px] text-red-300 bg-red-500/10 border border-red-500/30 rounded px-2 py-1">
+                        <div className="text-[11px] text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded px-2 py-1">
                           {createError}
                         </div>
                       )}
@@ -855,13 +855,13 @@ export function NetworkHubPage({
                           updateRoleDraft(col.role, { name: e.target.value })
                         }
                         placeholder="Company or site name *"
-                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                        className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
                       />
                       {col.role === "OWN" && (
                         <div className="space-y-1">
                           <label
                             htmlFor="own-facility-kind"
-                            className="block text-[10px] font-medium text-slate-400"
+                            className="block text-[10px] font-medium text-[#59656C] dark:text-slate-400"
                           >
                             Facility Type
                           </label>
@@ -875,7 +875,7 @@ export function NetworkHubPage({
                                 kind: e.target.value as FacilityKind,
                               })
                             }
-                            className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                            className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
                           >
                             <option value="FACTORY">Factory / Plant</option>
                             <option value="WAREHOUSE">Warehouse / Storage</option>
@@ -893,7 +893,7 @@ export function NetworkHubPage({
                             updateRoleDraft(col.role, { countryCode: code })
                           }
                           required
-                          className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white"
+                          className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                         />
                         <input
                           type="text"
@@ -903,7 +903,7 @@ export function NetworkHubPage({
                             updateRoleDraft(col.role, { sector: e.target.value })
                           }
                           placeholder="Sector (optional)"
-                          className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                          className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
                         />
                       </div>
                       <button
@@ -913,7 +913,7 @@ export function NetworkHubPage({
                             showCoords: !draft.showCoords,
                           })
                         }
-                        className="text-[10px] text-slate-400 hover:text-slate-200 cursor-pointer"
+                        className="text-[10px] text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200 cursor-pointer"
                       >
                         {draft.showCoords
                           ? "Hide coordinates"
@@ -930,7 +930,7 @@ export function NetworkHubPage({
                               updateRoleDraft(col.role, { lat: e.target.value })
                             }
                             placeholder="Lat"
-                            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                            className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                           />
                           <input
                             type="number"
@@ -941,7 +941,7 @@ export function NetworkHubPage({
                               updateRoleDraft(col.role, { lng: e.target.value })
                             }
                             placeholder="Lng"
-                            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                            className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                           />
                         </div>
                       )}
@@ -949,14 +949,14 @@ export function NetworkHubPage({
                         <button
                           type="button"
                           onClick={() => setAddingRole(null)}
-                          className="rounded-md border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 cursor-pointer"
+                          className="rounded-md border border-[#C7CDC5] dark:border-slate-700 px-2.5 py-1 text-[11px] text-[#2C363C] dark:text-slate-300 cursor-pointer"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={busy}
-                          className="rounded-md bg-emerald-500 hover:bg-emerald-400 px-3 py-1 text-[11px] font-semibold text-slate-950 cursor-pointer disabled:opacity-50"
+                          className="rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-3 py-1 text-[11px] font-semibold text-white dark:text-slate-950 cursor-pointer disabled:opacity-50"
                         >
                           {busy ? "Saving..." : "Save"}
                         </button>
@@ -968,7 +968,7 @@ export function NetworkHubPage({
                 {/* Node Cards */}
                 <div className="p-3 space-y-2">
                   {col.items.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-500">
+                    <div className="py-6 text-center text-xs text-[#59656C] dark:text-slate-500">
                       {col.emptyLabel}
                     </div>
                   ) : (
@@ -990,8 +990,8 @@ export function NetworkHubPage({
                           onClick={() => onSelectFacility(fac.facilityId)}
                           className={`w-full text-left rounded-xl border p-3 transition cursor-pointer ${
                             isSelected
-                              ? "border-emerald-500/60 bg-emerald-500/10 shadow-[0_0_16px_rgba(16,185,129,0.12)]"
-                              : "border-slate-800 bg-slate-950/75 hover:border-slate-700 hover:bg-slate-900/90"
+                              ? "border-[#B3DFD0] dark:border-emerald-500/60 bg-[#E6F4EF] dark:bg-emerald-500/10 shadow-[0_0_16px_rgba(16,185,129,0.12)]"
+                              : "border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/75 hover:border-[#C7CDC5] dark:hover:border-slate-700 hover:bg-[#F9FAF8] dark:hover:bg-slate-900/90"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -1000,35 +1000,35 @@ export function NetworkHubPage({
                                 title={`Risk status: ${stat?.risk ?? "GREEN"}`}
                                 className={`h-2.5 w-2.5 rounded-full shrink-0 ${riskDotClass}`}
                               />
-                              <span className="text-xs font-semibold text-white truncate">
+                              <span className="text-xs font-semibold text-[#11181C] dark:text-white truncate">
                                 {fac.name}
                               </span>
                             </div>
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300 shrink-0">
                               {fac.countryCode}
                             </span>
                           </div>
 
-                          <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                          <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[#59656C] dark:text-slate-400">
                             <div className="flex items-center gap-1.5 min-w-0 truncate">
                               <span>{fac.sector ?? fac.kind}</span>
                               {fac.isPartnerVerified && (
-                                <CheckCircle2 className="h-3 w-3 text-emerald-400 shrink-0" />
+                                <CheckCircle2 className="h-3 w-3 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                               )}
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
                               {stat?.hasSplit && (
-                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
+                                <span className="px-1.5 py-0.5 rounded bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300">
                                   Split
                                 </span>
                               )}
                               {stat && stat.totalVolume > 0 ? (
-                                <span className="text-slate-300">
+                                <span className="text-[#2C363C] dark:text-slate-300">
                                   {Math.round(stat.totalVolume).toLocaleString("en-US")}{" "}
                                   {stat.unit}
                                 </span>
                               ) : (
-                                <span className="text-slate-500">
+                                <span className="text-[#59656C] dark:text-slate-500">
                                   {stat?.count ?? 0} route{(stat?.count ?? 0) === 1 ? "" : "s"}
                                 </span>
                               )}
