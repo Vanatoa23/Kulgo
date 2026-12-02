@@ -32,6 +32,7 @@ import {
 import { useMemo, useState } from "react";
 import { InfoTooltip } from "./InfoTooltip.js";
 import { formatGraphNodeBadge } from "../lib/labels.js";
+import { useTheme } from "../lib/theme.js";
 import {
   buildLogicalGraphModel,
   type LogicalGraphNodeModel,
@@ -136,12 +137,12 @@ function KulgoGraphEdge({
       : evaluateHorizontalBezierPoint(sourceX, sourceY, targetX, targetY, labelT);
 
   const pillBorderClass = isHighlighted
-    ? "border-slate-300 bg-slate-900 text-white shadow-lg"
+    ? "border-[#11181C] bg-[#11181C] text-white shadow-lg dark:border-slate-300 dark:bg-slate-900 dark:text-white"
     : data?.riskStatus === "RED"
-      ? "border-red-500/50 bg-slate-950/95 text-red-200"
+      ? "border-[#F6C8C4] bg-[#FDF2F2] text-[#B42318] dark:border-red-500/50 dark:bg-slate-950/95 dark:text-red-200"
       : data?.riskStatus === "YELLOW"
-        ? "border-amber-500/50 bg-slate-950/95 text-amber-200"
-        : "border-slate-700/80 bg-slate-950/95 text-slate-300";
+        ? "border-[#F2D59B] bg-[#FEF7E6] text-[#9A5B00] dark:border-amber-500/50 dark:bg-slate-950/95 dark:text-amber-200"
+        : "border-[#C7CDC5] bg-white/95 text-[#11181C] dark:border-slate-700/80 dark:bg-slate-950/95 dark:text-slate-300";
 
   return (
     <>
@@ -173,59 +174,59 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
   const isVerifiedPartner = Boolean(data.isPartnerVerified);
 
   const borderClass = data.isSelected
-    ? "border-slate-200 ring-1 ring-slate-200/70"
+    ? "border-[#11181C] ring-1 ring-[#11181C]/40 dark:border-slate-200 dark:ring-slate-200/70"
     : data.riskStatus === "RED"
-      ? "border-red-500/60"
+      ? "border-[#F6C8C4] dark:border-red-500/60"
       : data.riskStatus === "YELLOW"
-        ? "border-amber-500/50"
+        ? "border-[#F2D59B] dark:border-amber-500/50"
         : isVerifiedPartner
-          ? "border-teal-500/50"
+          ? "border-teal-300 dark:border-teal-500/50"
           : isOwn
-            ? "border-emerald-500/50"
+            ? "border-[#B3DFD0] dark:border-emerald-500/50"
             : isClient
-              ? "border-indigo-500/50"
-              : "border-slate-700/90";
+              ? "border-indigo-300 dark:border-indigo-500/50"
+              : "border-[#E2E5E1] dark:border-slate-700/90";
 
   const iconBgClass = isProduct
-    ? "bg-slate-800 text-slate-200"
+    ? "bg-[#ECEEEB] text-[#11181C] dark:bg-slate-800 dark:text-slate-200"
     : isInput
-      ? "bg-sky-500/12 text-sky-300"
+      ? "bg-sky-50 text-sky-700 dark:bg-sky-500/12 dark:text-sky-300"
       : isOwn
-        ? "bg-emerald-500/12 text-emerald-300"
+        ? "bg-[#E6F4EF] text-[#047857] dark:bg-emerald-500/12 dark:text-emerald-300"
         : isClient
-          ? "bg-indigo-500/15 text-indigo-300"
+          ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
           : isVerifiedPartner
-            ? "bg-teal-500/15 text-teal-300"
-            : "bg-slate-800 text-slate-300";
+            ? "bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300"
+            : "bg-[#ECEEEB] text-[#59656C] dark:bg-slate-800 dark:text-slate-300";
 
   const badgeClass = data.isSpof
-    ? "bg-amber-500/15 text-amber-300 border-amber-500/35"
+    ? "bg-[#FEF7E6] text-[#9A5B00] border-[#F2D59B] dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/35"
     : isVerifiedPartner
-      ? "bg-teal-500/12 text-teal-200 border-teal-500/35"
+      ? "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-500/12 dark:text-teal-200 dark:border-teal-500/35"
       : isOwn
-        ? "bg-emerald-500/12 text-emerald-300 border-emerald-500/35"
+        ? "bg-[#E6F4EF] text-[#046C4E] border-[#B3DFD0] dark:bg-emerald-500/12 dark:text-emerald-300 dark:border-emerald-500/35"
         : isClient
-          ? "bg-indigo-500/12 text-indigo-200 border-indigo-500/35"
+          ? "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-500/12 dark:text-indigo-200 dark:border-indigo-500/35"
           : data.badge === "HQ_ESTIMATED"
-            ? "bg-amber-500/12 text-amber-300 border-amber-500/30"
-            : "bg-slate-800 text-slate-300 border-slate-700";
+            ? "bg-[#FEF7E6] text-[#9A5B00] border-[#F2D59B] dark:bg-amber-500/12 dark:text-amber-300 dark:border-amber-500/30"
+            : "bg-[#F4F5F3] text-[#59656C] border-[#E2E5E1] dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
 
   const riskDotClass =
     data.riskStatus === "RED"
-      ? "bg-red-500"
+      ? "bg-[#B42318] dark:bg-red-500"
       : data.riskStatus === "YELLOW"
-        ? "bg-amber-400"
-        : "bg-emerald-400";
+        ? "bg-[#D97706] dark:bg-amber-400"
+        : "bg-[#047857] dark:bg-emerald-400";
 
   return (
     <div
-      className={`w-[245px] rounded-lg border bg-kulgo-surface/95 px-3 py-2.5 shadow-lg transition-all cursor-pointer hover:border-slate-500 ${borderClass}`}
+      className={`w-[245px] rounded-lg border bg-white/95 dark:bg-kulgo-surface/95 px-3 py-2.5 shadow-md dark:shadow-lg transition-all cursor-pointer hover:border-[#C7CDC5] dark:hover:border-slate-500 ${borderClass}`}
     >
       {!isProduct && (
         <Handle
           type="target"
           position={Position.Left}
-          className="!h-2 !w-2 !bg-slate-400 !border-kulgo-surface"
+          className="!h-2 !w-2 !bg-[#59656C] dark:!bg-slate-400 !border-white dark:!border-kulgo-surface"
         />
       )}
 
@@ -245,10 +246,10 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
             )}
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-100 truncate">
+            <p className="text-xs font-semibold text-[#11181C] dark:text-slate-100 truncate">
               {data.label}
             </p>
-            <p className="text-[10px] text-slate-400 truncate">
+            <p className="text-[10px] text-[#59656C] dark:text-slate-400 truncate">
               {data.subtitle}
             </p>
           </div>
@@ -259,8 +260,8 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
         />
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800/80">
-        <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
+      <div className="mt-2 flex items-center justify-between gap-2 pt-1.5 border-t border-[#E2E5E1] dark:border-slate-800/80">
+        <span className="text-[10px] uppercase tracking-wider text-[#59656C] dark:text-slate-500 font-medium">
           {isClient ? "client" : data.kind}
         </span>
         <span
@@ -290,7 +291,7 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
         <Handle
           type="source"
           position={Position.Right}
-          className="!h-2 !w-2 !bg-slate-400 !border-kulgo-surface"
+          className="!h-2 !w-2 !bg-[#59656C] dark:!bg-slate-400 !border-white dark:!border-kulgo-surface"
         />
       )}
     </div>
@@ -321,6 +322,8 @@ export function LogicalGraphView({
   onBackToMap,
   onOpenSimulator,
 }: LogicalGraphViewProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === "light";
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
 
   const model = useMemo(
@@ -365,10 +368,18 @@ export function LogicalGraphView({
         const isHovered = hoveredEdgeId === e.id;
         const strokeColor =
           e.isSelected || isHovered
-            ? "#f1f5f9"
+            ? isLight
+              ? "#11181C"
+              : "#f1f5f9"
             : isElevated
-              ? e.color
-              : "#64748b";
+              ? e.riskStatus === "RED" && isLight
+                ? "#B42318"
+                : e.riskStatus === "YELLOW" && isLight
+                  ? "#B46A00"
+                  : e.color
+              : isLight
+                ? "#94a3b8"
+                : "#64748b";
         return {
           id: e.id,
           type: "kulgoEdge",
@@ -398,19 +409,19 @@ export function LogicalGraphView({
           },
         };
       }),
-    [model.edges, hoveredEdgeId],
+    [model.edges, hoveredEdgeId, isLight],
   );
 
   if (flowNodes.length === 0) {
     return (
-      <div className="relative flex-1 min-h-0 bg-slate-950 flex flex-col items-center justify-center text-center p-8">
-        <div className="h-12 w-12 rounded-2xl border border-slate-800 bg-slate-900 flex items-center justify-center text-slate-400 mb-3">
+      <div className="relative flex-1 min-h-0 bg-kulgo-canvas dark:bg-slate-950 flex flex-col items-center justify-center text-center p-8">
+        <div className="h-12 w-12 rounded-2xl border border-[#E2E5E1] bg-white text-[#59656C] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 flex items-center justify-center mb-3">
           <Network className="h-6 w-6" />
         </div>
-        <h3 className="text-sm font-semibold text-white">
+        <h3 className="text-sm font-semibold text-[#11181C] dark:text-white">
           No supply graph nodes visible
         </h3>
-        <p className="text-xs text-slate-400 mt-1 max-w-sm">
+        <p className="text-xs text-[#59656C] dark:text-slate-400 mt-1 max-w-sm">
           Load the Estonia Product X demo or add Products, Materials, and
           Facilities to inspect the logical supply topology.
         </p>
@@ -420,7 +431,7 @@ export function LogicalGraphView({
               <button
                 type="button"
                 onClick={onBackToMap}
-                className="rounded-lg border border-emerald-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-emerald-300 shadow-lg cursor-pointer"
+                className="rounded-lg border border-[#B3DFD0] bg-[#E6F4EF] hover:bg-[#D5ECE3] text-[#046C4E] dark:border-emerald-500/40 dark:bg-slate-950/90 dark:hover:bg-slate-900 dark:text-emerald-300 px-3 py-1.5 text-xs font-medium shadow-sm dark:shadow-lg cursor-pointer"
               >
                 Map View
               </button>
@@ -429,7 +440,7 @@ export function LogicalGraphView({
               <button
                 type="button"
                 onClick={onOpenSimulator}
-                className="rounded-lg border border-sky-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-300 shadow-lg cursor-pointer"
+                className="rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 dark:border-sky-500/40 dark:bg-slate-950/90 dark:hover:bg-slate-900 dark:text-sky-300 px-3 py-1.5 text-xs font-medium shadow-sm dark:shadow-lg cursor-pointer"
               >
                 What-If Simulator
               </button>
@@ -441,7 +452,7 @@ export function LogicalGraphView({
   }
 
   return (
-    <div className="relative flex-1 min-h-0 bg-slate-950 overflow-hidden">
+    <div className="relative flex-1 min-h-0 bg-[#F4F5F3] dark:bg-slate-950 overflow-hidden">
       <ReactFlow
         nodes={flowNodes}
         edges={flowEdges}
@@ -474,41 +485,41 @@ export function LogicalGraphView({
           }
         }}
       >
-        <Background color="#1e293b" gap={20} size={1} />
+        <Background color={isLight ? "#D1D6CF" : "#1e293b"} gap={20} size={1} />
         <Controls
           position="top-right"
-          className="!bg-slate-900 !border-slate-800 !text-slate-200"
+          className="!bg-white !border !border-[#E2E5E1] !text-[#11181C] dark:!bg-slate-900 dark:!border-slate-800 dark:!text-slate-200"
         />
         <MiniMap
           position="bottom-right"
           nodeColor={(node) => {
             const d = node.data as KulgoFlowNodeData | undefined;
-            if (d?.riskStatus === "RED") return "#ef4444";
-            if (d?.riskStatus === "YELLOW") return "#f59e0b";
+            if (d?.riskStatus === "RED") return isLight ? "#B42318" : "#ef4444";
+            if (d?.riskStatus === "YELLOW") return isLight ? "#D97706" : "#f59e0b";
             if (d?.kind === "product") return "#6366f1";
-            if (d?.kind === "input") return "#38bdf8";
+            if (d?.kind === "input") return isLight ? "#0284c7" : "#38bdf8";
             if (d?.facilityRole === "CLIENT") return "#818cf8";
-            return "#10b981";
+            return isLight ? "#047857" : "#10b981";
           }}
-          maskColor="rgba(2, 6, 23, 0.72)"
-          className="!bg-slate-950 !border !border-slate-800"
+          maskColor={isLight ? "rgba(244, 245, 243, 0.72)" : "rgba(2, 6, 23, 0.72)"}
+          className="!bg-white !border !border-[#E2E5E1] dark:!bg-slate-950 dark:!border-slate-800"
         />
       </ReactFlow>
 
       {/* Column Flow Header Legend */}
       <div
         data-testid="logical-graph-breadcrumb"
-        className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100%-56px)] rounded-xl border border-slate-800/90 bg-slate-950/90 backdrop-blur-md px-3 py-1.5 text-[11px] text-slate-300 shadow-lg"
+        className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100%-56px)] rounded-xl border border-[#E2E5E1] bg-white/95 text-[#11181C] dark:border-slate-800/90 dark:bg-slate-950/90 dark:text-slate-300 backdrop-blur-md px-3 py-1.5 text-[11px] shadow-md dark:shadow-lg"
       >
-        <span className="text-indigo-300 font-medium">Products</span>
-        <span className="text-slate-600">→</span>
-        <span className="text-sky-300 font-medium">Materials (A–F)</span>
-        <span className="text-slate-600">→</span>
-        <span className="text-cyan-300 font-medium">Tier-1 Suppliers</span>
-        <span className="text-slate-600">→</span>
-        <span className="text-emerald-300 font-medium">Own HQ</span>
-        <span className="text-slate-600">→</span>
-        <span className="text-violet-300 font-medium">Downstream Clients</span>
+        <span className="text-indigo-700 dark:text-indigo-300 font-medium">Products</span>
+        <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
+        <span className="text-sky-700 dark:text-sky-300 font-medium">Materials (A–F)</span>
+        <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
+        <span className="text-cyan-700 dark:text-cyan-300 font-medium">Tier-1 Suppliers</span>
+        <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
+        <span className="text-[#046C4E] dark:text-emerald-300 font-medium">Own HQ</span>
+        <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
+        <span className="text-violet-700 dark:text-violet-300 font-medium">Downstream Clients</span>
       </div>
 
       {/* Unified Bottom-Left Action Bar & Edge Risk Legend (non-overlapping stack) */}
@@ -518,21 +529,21 @@ export function LogicalGraphView({
       >
         <div
           data-testid="logical-graph-risk-legend"
-          className="rounded-xl border border-slate-800/90 bg-slate-950/90 backdrop-blur-md px-3.5 py-2 text-[11px] text-slate-300 flex flex-wrap items-center gap-3 shadow-lg"
+          className="rounded-xl border border-[#E2E5E1] bg-white/95 text-[#11181C] dark:border-slate-800/90 dark:bg-slate-950/90 dark:text-slate-300 backdrop-blur-md px-3.5 py-2 text-[11px] flex flex-wrap items-center gap-3 shadow-md dark:shadow-lg"
         >
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-full bg-emerald-500" />
+            <span className="h-2 w-4 rounded-full bg-[#047857] dark:bg-emerald-500" />
             Green Lane
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-full bg-amber-500" />
+            <span className="h-2 w-4 rounded-full bg-[#D97706] dark:bg-amber-500" />
             Yellow Risk
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-full bg-red-500" />
+            <span className="h-2 w-4 rounded-full bg-[#B42318] dark:bg-red-500" />
             Red Risk
           </span>
-          <span className="text-slate-500 hidden sm:inline">
+          <span className="text-[#59656C] dark:text-slate-500 hidden sm:inline">
             · Click nodes or edges to filter &amp; inspect
           </span>
         </div>
@@ -543,7 +554,7 @@ export function LogicalGraphView({
               <button
                 type="button"
                 onClick={onBackToMap}
-                className="rounded-lg border border-emerald-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-emerald-300 shadow-lg cursor-pointer"
+                className="rounded-lg border border-[#B3DFD0] bg-[#E6F4EF] hover:bg-[#D5ECE3] text-[#046C4E] dark:border-emerald-500/40 dark:bg-slate-950/90 dark:hover:bg-slate-900 dark:text-emerald-300 px-3 py-1.5 text-xs font-medium shadow-md dark:shadow-lg cursor-pointer"
               >
                 Map View
               </button>
@@ -552,7 +563,7 @@ export function LogicalGraphView({
               <button
                 type="button"
                 onClick={onOpenSimulator}
-                className="rounded-lg border border-sky-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-300 shadow-lg cursor-pointer"
+                className="rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 dark:border-sky-500/40 dark:bg-slate-950/90 dark:hover:bg-slate-900 dark:text-sky-300 px-3 py-1.5 text-xs font-medium shadow-md dark:shadow-lg cursor-pointer"
               >
                 What-If Simulator
               </button>

@@ -1,13 +1,53 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-kulgo-canvas: #090d16;
-  --color-kulgo-rail: #0c111d;
-  --color-kulgo-surface: #0e1420;
-  --color-kulgo-elevated: #141c2c;
+  --color-kulgo-canvas: var(--kulgo-bg-canvas);
+  --color-kulgo-rail: var(--kulgo-bg-rail);
+  --color-kulgo-surface: var(--kulgo-bg-surface);
+  --color-kulgo-elevated: var(--kulgo-bg-elevated);
+  --color-kulgo-border: var(--kulgo-border-subtle);
+  --color-kulgo-border-strong: var(--kulgo-border-strong);
+  --color-kulgo-text-primary: var(--kulgo-text-primary);
+  --color-kulgo-text-muted: var(--kulgo-text-muted);
+  --color-kulgo-accent: var(--kulgo-accent);
+  --color-kulgo-accent-hover: var(--kulgo-accent-hover);
+  --color-kulgo-accent-soft: var(--kulgo-accent-soft);
 }
 
-:root {
+/* Marble & Emerald (Light Mode — WCAG AA) */
+:root,
+.light,
+[data-theme="light"] {
+  --kulgo-bg-canvas: #F4F5F3;
+  --kulgo-bg-rail: #ECEEEB;
+  --kulgo-bg-surface: #FFFFFF;
+  --kulgo-bg-elevated: #F9FAF8;
+  --kulgo-border-subtle: #E2E5E1;
+  --kulgo-border-strong: #C7CDC5;
+  --kulgo-text-primary: #11181C;
+  --kulgo-text-muted: #59656C;
+  --kulgo-accent: #047857;
+  --kulgo-accent-hover: #065F46;
+  --kulgo-accent-soft: #E6F4EF;
+  --kulgo-risk-red-bg: #FDF2F2;
+  --kulgo-risk-red-text: #B42318;
+  --kulgo-risk-red-border: #F6C8C4;
+  --kulgo-risk-amber-bg: #FEF7E6;
+  --kulgo-risk-amber-text: #9A5B00;
+  --kulgo-risk-amber-border: #F2D59B;
+  --kulgo-risk-green-bg: #E6F4EF;
+  --kulgo-risk-green-text: #046C4E;
+  --kulgo-risk-green-border: #B3DFD0;
+  --kulgo-scrollbar-thumb: #C7CDC5;
+  --kulgo-scrollbar-thumb-hover: #9AA398;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Dark Obsidian (Default Dark Experience — 100% preserved) */
+.dark,
+[data-theme="dark"] {
   --kulgo-bg-canvas: #090d16;
   --kulgo-bg-rail: #0c111d;
   --kulgo-bg-surface: #0e1420;
@@ -16,8 +56,20 @@
   --kulgo-border-strong: #334155;
   --kulgo-text-primary: #f1f5f9;
   --kulgo-text-muted: #94a3b8;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --kulgo-accent: #10b981;
+  --kulgo-accent-hover: #34d399;
+  --kulgo-accent-soft: rgba(16, 185, 129, 0.15);
+  --kulgo-risk-red-bg: rgba(239, 68, 68, 0.1);
+  --kulgo-risk-red-text: #fca5a5;
+  --kulgo-risk-red-border: rgba(239, 68, 68, 0.35);
+  --kulgo-risk-amber-bg: rgba(245, 158, 11, 0.1);
+  --kulgo-risk-amber-text: #fcd34d;
+  --kulgo-risk-amber-border: rgba(245, 158, 11, 0.35);
+  --kulgo-risk-green-bg: rgba(16, 185, 129, 0.12);
+  --kulgo-risk-green-text: #6ee7b7;
+  --kulgo-risk-green-border: rgba(16, 185, 129, 0.35);
+  --kulgo-scrollbar-thumb: #273449;
+  --kulgo-scrollbar-thumb-hover: #3b4c68;
 }
 
 html,
@@ -52,45 +104,113 @@ body,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #273449;
+  background: var(--kulgo-scrollbar-thumb);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3b4c68;
+  background: var(--kulgo-scrollbar-thumb-hover);
 }
 
-/* Institutional dark overrides for MapLibre navigation controls */
+/* MapLibre navigation controls — Marble & Emerald Light Mode */
 .maplibregl-ctrl-group {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid #E2E5E1 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 4px 12px rgba(17, 24, 28, 0.08) !important;
+}
+
+.maplibregl-ctrl-group button {
+  background: transparent !important;
+  color: #11181C !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid #E2E5E1 !important;
+}
+
+.maplibregl-ctrl-group button:hover {
+  background: #ECEEEB !important;
+}
+
+.maplibregl-ctrl-icon {
+  filter: none;
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(244, 245, 243, 0.85) !important;
+  color: #59656C !important;
+  font-size: 10px !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #11181C !important;
+}
+
+/* MapLibre navigation controls — Institutional Dark Obsidian Mode */
+.dark .maplibregl-ctrl-group {
   background: rgba(14, 20, 32, 0.94) !important;
   border: 1px solid rgba(30, 41, 59, 0.95) !important;
   border-radius: 6px !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
 }
 
-.maplibregl-ctrl-group button {
+.dark .maplibregl-ctrl-group button {
   background: transparent !important;
   color: #cbd5e1 !important;
 }
 
-.maplibregl-ctrl-group button + button {
+.dark .maplibregl-ctrl-group button + button {
   border-top: 1px solid rgba(30, 41, 59, 0.9) !important;
 }
 
-.maplibregl-ctrl-group button:hover {
+.dark .maplibregl-ctrl-group button:hover {
   background: rgba(30, 41, 59, 0.85) !important;
 }
 
-.maplibregl-ctrl-icon {
+.dark .maplibregl-ctrl-icon {
   filter: invert(0.85);
 }
 
-.maplibregl-ctrl-attrib {
+.dark .maplibregl-ctrl-attrib {
   background: rgba(9, 13, 22, 0.72) !important;
   color: #64748b !important;
   font-size: 10px !important;
 }
 
-.maplibregl-ctrl-attrib a {
+.dark .maplibregl-ctrl-attrib a {
   color: #94a3b8 !important;
+}
+
+/* React Flow Controls — Light & Dark theming */
+.react-flow__controls {
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(17, 24, 28, 0.08);
+}
+
+.react-flow__controls-button {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid #E2E5E1 !important;
+  fill: #11181C !important;
+  color: #11181C !important;
+}
+
+.react-flow__controls-button:hover {
+  background: #ECEEEB !important;
+}
+
+.dark .react-flow__controls {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.dark .react-flow__controls-button {
+  background: #0f172a !important;
+  border-bottom: 1px solid #1e293b !important;
+  fill: #e2e8f0 !important;
+  color: #e2e8f0 !important;
+}
+
+.dark .react-flow__controls-button:hover {
+  background: #1e293b !important;
 }

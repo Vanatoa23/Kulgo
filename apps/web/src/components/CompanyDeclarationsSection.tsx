@@ -61,9 +61,9 @@ const STATUS_LABELS: Record<RelationshipDeclarationStatus, string> = {
 };
 
 const inputClass =
-  "w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20";
-const labelClass = "block text-[11px] font-medium text-slate-300 mb-1";
-const hintClass = "mt-1 text-[10px] text-slate-500";
+  "w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white focus:border-[#047857] dark:focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20";
+const labelClass = "block text-[11px] font-medium text-[#2C363C] dark:text-slate-300 mb-1";
+const hintClass = "mt-1 text-[10px] text-[#59656C] dark:text-slate-500";
 
 /**
  * Private supplier/client declarations (issue #29, UI slice). Company name is
@@ -214,17 +214,17 @@ export function CompanyDeclarationsSection({
     <section
       data-testid="company-declarations-section"
       aria-labelledby="company-declarations-heading"
-      className="rounded-2xl border border-slate-800/90 bg-slate-900/45 overflow-hidden"
+      className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800/90 bg-white dark:bg-slate-900/45 overflow-hidden"
     >
-      <div className="px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 bg-slate-900/80">
+      <div className="px-4 py-3 border-b border-[#E2E5E1] dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900/80">
         <div className="min-w-0">
           <h2
             id="company-declarations-heading"
-            className="text-xs font-bold uppercase tracking-wider text-slate-100"
+            className="text-xs font-bold uppercase tracking-wider text-[#11181C] dark:text-slate-100"
           >
             Declared Companies
           </h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-[#59656C] dark:text-slate-500 mt-0.5">
             Your private supplier and client declarations. A name is enough to
             start — map any company into your network below to link routes and
             materials.
@@ -236,7 +236,7 @@ export function CompanyDeclarationsSection({
             type="button"
             data-testid="add-company-btn"
             onClick={handleOpenForm}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-sky-500/35 bg-slate-950/60 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-300 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-sky-200 dark:border-sky-500/35 bg-[#F9FAF8] dark:bg-slate-950/60 hover:bg-[#F9FAF8] dark:hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-800 dark:text-sky-300 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Add company
@@ -246,14 +246,14 @@ export function CompanyDeclarationsSection({
 
       <div className="p-3 space-y-3">
         {/* AJAX submission results announced via role="status" / aria-live */}
-        <div role="status" aria-live="polite" className="min-h-[1rem] text-[11px] text-emerald-300">
+        <div role="status" aria-live="polite" className="min-h-[1rem] text-[11px] text-[#046C4E] dark:text-emerald-300">
           {statusMessage}
         </div>
 
         {showForm && (
           <form
             onSubmit={(e) => void handleSubmit(e)}
-            className="rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3 text-xs"
+            className="rounded-xl border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 p-3 space-y-3 text-xs"
             aria-label="Add a supplier or client company"
           >
             {saveError && (
@@ -261,7 +261,7 @@ export function CompanyDeclarationsSection({
                 ref={errorRef}
                 role="alert"
                 tabIndex={-1}
-                className="text-[11px] text-red-300 bg-red-500/10 border border-red-500/30 rounded px-2 py-1 focus:outline-none"
+                className="text-[11px] text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded px-2 py-1 focus:outline-none"
               >
                 {saveError} Your entries are still here — try saving again.
               </div>
@@ -269,14 +269,14 @@ export function CompanyDeclarationsSection({
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
-                <label htmlFor="decl-name" className="block text-[11px] font-medium text-slate-300">
+                <label htmlFor="decl-name" className="block text-[11px] font-medium text-[#2C363C] dark:text-slate-300">
                   Company name
                 </label>
                 <button
                   type="button"
                   disabled={registrySearching || draft.name.trim().length === 0}
                   onClick={() => void handleRegistryLookup()}
-                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 px-2 py-0.5 text-[10px] text-sky-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-40 px-2 py-0.5 text-[10px] text-sky-800 dark:text-sky-300 cursor-pointer"
                 >
                   {registrySearching ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -300,11 +300,11 @@ export function CompanyDeclarationsSection({
                 className={inputClass}
               />
               {registryError && (
-                <p className="mt-1 text-[10px] text-amber-300">{registryError}</p>
+                <p className="mt-1 text-[10px] text-[#9A5B00] dark:text-amber-300">{registryError}</p>
               )}
               {registryResult && (
-                <div className="mt-2 rounded-lg border border-slate-800 bg-slate-900/70 p-2 space-y-1.5 text-[11px]">
-                  <div className="flex items-center justify-between text-[10px] text-slate-400">
+                <div className="mt-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/70 p-2 space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between text-[10px] text-[#59656C] dark:text-slate-400">
                     <span>
                       {registryResult.outcome === "CONCLUSIVE_MATCH"
                         ? "Exact match found in Estonian e-Business Register:"
@@ -316,7 +316,7 @@ export function CompanyDeclarationsSection({
                               ? "Registry lookup currently supports Estonia (EE) — you can still save manually."
                               : "No matching company found in registry snapshot."}
                     </span>
-                    <span className="text-[9px] text-slate-500">
+                    <span className="text-[9px] text-[#59656C] dark:text-slate-500">
                       {registryResult.source.licence}
                     </span>
                   </div>
@@ -325,13 +325,13 @@ export function CompanyDeclarationsSection({
                       {registryResult.candidates.slice(0, 5).map((cand) => (
                         <li
                           key={`${cand.countryCode}-${cand.registryId}`}
-                          className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950 px-2 py-1"
+                          className="flex items-center justify-between gap-2 rounded border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1"
                         >
                           <div className="min-w-0 truncate">
-                            <span className="font-medium text-slate-100">
+                            <span className="font-medium text-[#11181C] dark:text-slate-100">
                               {cand.legalName}
                             </span>{" "}
-                            <span className="font-mono text-[10px] text-slate-400">
+                            <span className="font-mono text-[10px] text-[#59656C] dark:text-slate-400">
                               ({cand.countryCode} · {cand.registryId} · {cand.status})
                             </span>
                           </div>
@@ -345,7 +345,7 @@ export function CompanyDeclarationsSection({
                               });
                               setRegistryResult(null);
                             }}
-                            className="shrink-0 rounded bg-sky-600/20 border border-sky-500/40 hover:bg-sky-600/30 px-2 py-0.5 text-[10px] text-sky-200 cursor-pointer"
+                            className="shrink-0 rounded bg-sky-50 dark:bg-sky-600/20 border border-sky-200 dark:border-sky-500/40 hover:bg-sky-100 dark:hover:bg-sky-600/30 px-2 py-0.5 text-[10px] text-sky-800 dark:text-sky-200 cursor-pointer"
                           >
                             Use
                           </button>
@@ -360,7 +360,7 @@ export function CompanyDeclarationsSection({
             <fieldset>
               <legend className={`${labelClass} mb-1`}>Relationship</legend>
               <div className="flex items-center gap-4">
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#11181C] dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
                     name="decl-role"
@@ -371,7 +371,7 @@ export function CompanyDeclarationsSection({
                   />
                   Supplier
                 </label>
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#11181C] dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
                     name="decl-role"
@@ -443,7 +443,7 @@ export function CompanyDeclarationsSection({
               <button
                 type="button"
                 onClick={handleCancel}
-                className="rounded-md border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 cursor-pointer"
+                className="rounded-md border border-[#C7CDC5] dark:border-slate-700 px-2.5 py-1 text-[11px] text-[#2C363C] dark:text-slate-300 cursor-pointer"
               >
                 Cancel
               </button>
@@ -451,7 +451,7 @@ export function CompanyDeclarationsSection({
                 type="submit"
                 data-testid="save-company-btn"
                 disabled={saving || busy}
-                className="rounded-md bg-emerald-500 hover:bg-emerald-400 px-3 py-1 text-[11px] font-semibold text-slate-950 cursor-pointer disabled:opacity-50"
+                className="rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-3 py-1 text-[11px] font-semibold text-white dark:text-slate-950 cursor-pointer disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save company"}
               </button>
@@ -462,9 +462,9 @@ export function CompanyDeclarationsSection({
         {loadStatus === "loading" && (
           <div
             data-testid="declarations-loading"
-            className="flex items-center gap-2 py-2 text-xs text-slate-400"
+            className="flex items-center gap-2 py-2 text-xs text-[#59656C] dark:text-slate-400"
           >
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#046C4E] dark:text-emerald-400" />
             Loading your declared companies...
           </div>
         )}
@@ -472,13 +472,13 @@ export function CompanyDeclarationsSection({
         {loadStatus === "error" && (
           <div
             data-testid="declarations-error"
-            className="flex items-center justify-between gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
+            className="flex items-center justify-between gap-2 rounded-lg border border-[#F6C8C4] dark:border-red-500/30 bg-[#FDF2F2] dark:bg-red-500/10 px-3 py-2 text-xs text-[#B42318] dark:text-red-200"
           >
             <span>Could not load your declared companies.</span>
             <button
               type="button"
               onClick={onRetryLoad}
-              className="inline-flex items-center gap-1.5 rounded-md border border-red-500/40 px-2 py-1 text-[11px] font-medium text-red-200 hover:bg-red-500/20 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#F6C8C4] dark:border-red-500/40 px-2 py-1 text-[11px] font-medium text-[#B42318] dark:text-red-200 hover:bg-[#FCE8E6] dark:hover:bg-red-500/20 cursor-pointer"
             >
               <RefreshCw className="h-3 w-3" />
               Try again
@@ -489,7 +489,7 @@ export function CompanyDeclarationsSection({
         {loadStatus === "ready" && declarations.length === 0 && (
           <div
             data-testid="declarations-empty"
-            className="py-3 text-center text-xs text-slate-500"
+            className="py-3 text-center text-xs text-[#59656C] dark:text-slate-500"
           >
             No companies yet. Add your first supplier or client by name.
           </div>
@@ -513,18 +513,18 @@ export function CompanyDeclarationsSection({
                 <li
                   key={d.declarationId}
                   data-testid={`declaration-item-${d.declarationId}`}
-                  className="rounded-xl border border-slate-800 bg-slate-950/75 p-3"
+                  className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/75 p-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-xs font-semibold text-white truncate">
+                      <span className="text-xs font-semibold text-[#11181C] dark:text-white truncate">
                         {d.name}
                       </span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300 shrink-0">
                         {ROLE_LABELS[d.role]}
                       </span>
                       {mappedFacility && (
-                        <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border border-[#B3DFD0] dark:border-emerald-500/30 shrink-0">
                           <CheckCircle2 className="h-2.5 w-2.5" />
                           In network
                         </span>
@@ -539,7 +539,7 @@ export function CompanyDeclarationsSection({
                           onClick={() =>
                             onInspectFacility(mappedFacility.facilityId)
                           }
-                          className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-1 text-[11px] font-medium text-emerald-300 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/20 px-2 py-1 text-[11px] font-medium text-[#046C4E] dark:text-emerald-300 cursor-pointer"
                         >
                           Link material &amp; routes
                           <ArrowRight className="h-3 w-3" />
@@ -564,7 +564,7 @@ export function CompanyDeclarationsSection({
                                 setPromotingId(null);
                               }
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 disabled:opacity-50 px-2 py-1 text-[11px] font-medium text-sky-200 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md border border-sky-200 dark:border-sky-500/35 bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 disabled:opacity-50 px-2 py-1 text-[11px] font-medium text-sky-800 dark:text-sky-200 cursor-pointer"
                           >
                             {isPromoting
                               ? "Mapping..."
@@ -575,11 +575,11 @@ export function CompanyDeclarationsSection({
                       )}
                     </div>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#59656C] dark:text-slate-400">
                     <span data-testid={`declaration-status-${d.declarationId}`}>
                       {STATUS_LABELS[d.status]}
                     </span>
-                    <span className="text-slate-500">
+                    <span className="text-[#59656C] dark:text-slate-500">
                       {mappedFacility
                         ? "Mapped to network — open inspector to assign materials"
                         : "Product unknown — map to network to assign what it supplies"}

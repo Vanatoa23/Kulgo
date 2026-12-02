@@ -73,20 +73,20 @@ const PRESET_ESG_BADGES = [
 
 const AUDIT_ACTION_BADGE_STYLES: Record<AuditAction, string> = {
   ORG_PROFILE_UPDATED:
-    "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
-  MEMBER_ADDED: "bg-sky-500/15 border-sky-500/40 text-sky-300",
-  MEMBER_REMOVED: "bg-red-500/15 border-red-500/40 text-red-300",
+    "bg-[#E6F4EF] dark:bg-emerald-500/15 border-[#B3DFD0] dark:border-emerald-500/40 text-[#046C4E] dark:text-emerald-300",
+  MEMBER_ADDED: "bg-sky-50 dark:bg-sky-500/15 border-sky-200 dark:border-sky-500/40 text-sky-800 dark:text-sky-300",
+  MEMBER_REMOVED: "bg-[#FDF2F2] dark:bg-red-500/15 border-[#F6C8C4] dark:border-red-500/40 text-[#B42318] dark:text-red-300",
   BULK_IMPORT_EXECUTED:
-    "bg-indigo-500/15 border-indigo-500/40 text-indigo-300",
-  INVITE_CREATED: "bg-teal-500/15 border-teal-500/40 text-teal-300",
-  INVITE_ACCEPTED: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
-  INVITE_REVOKED: "bg-amber-500/15 border-amber-500/40 text-amber-300",
+    "bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/40 text-indigo-800 dark:text-indigo-300",
+  INVITE_CREATED: "bg-teal-50 dark:bg-teal-500/15 border-teal-200 dark:border-teal-500/40 text-teal-800 dark:text-teal-300",
+  INVITE_ACCEPTED: "bg-[#E6F4EF] dark:bg-emerald-500/15 border-[#B3DFD0] dark:border-emerald-500/40 text-[#046C4E] dark:text-emerald-300",
+  INVITE_REVOKED: "bg-[#FEF7E6] dark:bg-amber-500/15 border-[#F2D59B] dark:border-amber-500/40 text-[#9A5B00] dark:text-amber-300",
   CSRD_REPORT_EXPORTED:
-    "bg-violet-500/15 border-violet-500/40 text-violet-300",
+    "bg-violet-50 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/40 text-violet-800 dark:text-violet-300",
   ESG_LEDGER_EXPORTED:
-    "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
-  CATALOGUE_UPDATED: "bg-cyan-500/15 border-cyan-500/40 text-cyan-300",
-  INTRO_REQUESTED: "bg-sky-500/15 border-sky-500/40 text-sky-300",
+    "bg-[#E6F4EF] dark:bg-emerald-500/15 border-[#B3DFD0] dark:border-emerald-500/40 text-[#046C4E] dark:text-emerald-300",
+  CATALOGUE_UPDATED: "bg-cyan-50 dark:bg-cyan-500/15 border-cyan-200 dark:border-cyan-500/40 text-cyan-800 dark:text-cyan-300",
+  INTRO_REQUESTED: "bg-sky-50 dark:bg-sky-500/15 border-sky-200 dark:border-sky-500/40 text-sky-800 dark:text-sky-300",
 };
 
 function formatAuditTimestamp(iso: string): string {
@@ -486,34 +486,34 @@ export function OrgSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="org-settings-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-slate-950/80 backdrop-blur-sm p-4"
     >
-      <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-900/60">
+        <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-400">
+            <div className="h-8 w-8 rounded-lg bg-[#E6F4EF] dark:bg-emerald-500/15 border border-[#B3DFD0] dark:border-emerald-500/35 flex items-center justify-center text-[#046C4E] dark:text-emerald-400">
               <Settings2 className="h-4 w-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2
                   id="org-settings-modal-title"
-                  className="text-sm font-semibold text-white"
+                  className="text-sm font-semibold text-[#11181C] dark:text-white"
                 >
                   Org ESG, Directory &amp; Team Settings
                 </h2>
                 <span
                   className={`font-mono text-[10px] px-1.5 py-0.5 rounded border ${
                     isOwner
-                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                      : "bg-sky-500/15 border-sky-500/40 text-sky-300"
+                      ? "bg-[#E6F4EF] dark:bg-emerald-500/15 border-[#B3DFD0] dark:border-emerald-500/40 text-[#046C4E] dark:text-emerald-300"
+                      : "bg-sky-50 dark:bg-sky-500/15 border-sky-200 dark:border-sky-500/40 text-sky-800 dark:text-sky-300"
                   }`}
                 >
                   {currentUser.role}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                 {organization.name} ({organization.countryCode}) —{" "}
                 {organization.sector}
               </p>
@@ -522,7 +522,7 @@ export function OrgSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="rounded-lg p-1.5 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 transition-colors cursor-pointer"
             aria-label="Close organization settings"
           >
             <X className="h-4 w-4" />
@@ -532,8 +532,8 @@ export function OrgSettingsModal({
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-6">
           {!isOwner && (
-            <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200 flex items-center gap-2">
-              <Lock className="h-4 w-4 text-amber-400 shrink-0" />
+            <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-500/10 p-3 text-xs text-[#9A5B00] dark:text-amber-200 flex items-center gap-2">
+              <Lock className="h-4 w-4 text-[#9A5B00] dark:text-amber-400 shrink-0" />
               <span>
                 You are signed in as a <strong>MEMBER</strong>. Only
                 organization <strong>OWNER</strong> users can update Org ESG
@@ -545,14 +545,14 @@ export function OrgSettingsModal({
           {/* Org ESG & Directory Form */}
           <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
-              <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+              <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 p-3 text-xs text-[#B42318] dark:text-red-200">
                 {error}
               </div>
             )}
 
             {savedBanner && (
-              <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+              <div className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/40 bg-[#E6F4EF] dark:bg-emerald-500/10 p-3 text-xs text-[#046C4E] dark:text-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                 <span>
                   Organization ESG &amp; directory settings saved. Analytics and
                   CSRD report updated.
@@ -562,15 +562,15 @@ export function OrgSettingsModal({
 
             {/* Scope 1 & 2 CO2e */}
             <section className="space-y-3">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Leaf className="h-3.5 w-3.5 text-emerald-400" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#11181C] dark:text-slate-200">
+                <Leaf className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
                 <span>
                   Annual Direct &amp; Energy Emissions (CSRD Scope 1 &amp; 2)
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-medium text-slate-400">
+                  <span className="text-[11px] font-medium text-[#59656C] dark:text-slate-400">
                     Scope 1 Emissions (tCO2e / yr)
                   </span>
                   <input
@@ -581,12 +581,12 @@ export function OrgSettingsModal({
                     value={scope1Text}
                     onChange={(e) => setScope1Text(e.target.value)}
                     placeholder="e.g. 420"
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none disabled:opacity-60"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-medium text-slate-400">
+                  <span className="text-[11px] font-medium text-[#59656C] dark:text-slate-400">
                     Scope 2 Emissions (Location-Based, tCO2e / yr)
                   </span>
                   <input
@@ -597,12 +597,12 @@ export function OrgSettingsModal({
                     value={scope2Text}
                     onChange={(e) => setScope2Text(e.target.value)}
                     placeholder="e.g. 185"
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none disabled:opacity-60"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-medium text-slate-400">
+                  <span className="text-[11px] font-medium text-[#59656C] dark:text-slate-400">
                     Scope 2 Market-Based (tCO2e / yr, optional)
                   </span>
                   <input
@@ -613,12 +613,12 @@ export function OrgSettingsModal({
                     value={scope2MarketText}
                     onChange={(e) => setScope2MarketText(e.target.value)}
                     placeholder="e.g. 140 (with GOs/RECs)"
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none disabled:opacity-60"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-medium text-slate-400">
+                  <span className="text-[11px] font-medium text-[#59656C] dark:text-slate-400">
                     Annual Revenue (EUR — Private, Never Shared)
                   </span>
                   <input
@@ -629,26 +629,26 @@ export function OrgSettingsModal({
                     value={annualRevenueText}
                     onChange={(e) => setAnnualRevenueText(e.target.value)}
                     placeholder="e.g. 8000000 (for tCO2e/€M & partner intensity)"
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none disabled:opacity-60"
                   />
                 </label>
               </div>
             </section>
 
             {/* Target Sales / Export Markets & Multi-Region Compliance Packs */}
-            <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Globe2 className="h-3.5 w-3.5 text-sky-400" />
+            <section className="space-y-3 rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-3.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#11181C] dark:text-slate-200">
+                <Globe2 className="h-3.5 w-3.5 text-sky-800 dark:text-sky-400" />
                 <span>Target Sales / Export Markets &amp; Compliance Packs</span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                 Active compliance packs auto-detect from your HQ country (
-                <span className="font-mono text-slate-200">{organization.countryCode}</span>
+                <span className="font-mono text-[#11181C] dark:text-slate-200">{organization.countryCode}</span>
                 ) and selected export markets. Global GHG Protocol + ISSB (IFRS S1/S2) is always active.
               </p>
 
               <div className="space-y-1.5">
-                <span className="block text-[11px] font-medium text-slate-400">
+                <span className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400">
                   Target Sales / Export Markets
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -663,8 +663,8 @@ export function OrgSettingsModal({
                         data-testid={`target-market-${market.id}`}
                         className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                           active
-                            ? "bg-sky-500/20 border-sky-500/50 text-sky-200"
-                            : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
+                            ? "bg-sky-50 dark:bg-sky-500/20 border-sky-200 dark:border-sky-500/50 text-sky-800 dark:text-sky-200"
+                            : "bg-white dark:bg-slate-900 border-[#E2E5E1] dark:border-slate-800 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
                         }`}
                       >
                         {active ? "✓ " : "+ "}
@@ -676,7 +676,7 @@ export function OrgSettingsModal({
               </div>
 
               <div className="space-y-1.5 pt-1">
-                <span className="block text-[11px] font-medium text-slate-400">
+                <span className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400">
                   Manual Compliance Pack Overrides (leave empty for auto-detect)
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -691,8 +691,8 @@ export function OrgSettingsModal({
                         data-testid={`compliance-pack-${pack.id}`}
                         className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                           active
-                            ? "bg-violet-500/20 border-violet-500/50 text-violet-200"
-                            : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
+                            ? "bg-violet-50 dark:bg-violet-500/20 border-violet-200 dark:border-violet-500/50 text-violet-800 dark:text-violet-200"
+                            : "bg-white dark:bg-slate-900 border-[#E2E5E1] dark:border-slate-800 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
                         }`}
                       >
                         {active ? "✓ " : "+ "}
@@ -706,7 +706,7 @@ export function OrgSettingsModal({
 
             {/* ESG Badges */}
             <section className="space-y-2.5">
-              <span className="block text-xs font-semibold text-slate-200">
+              <span className="block text-xs font-semibold text-[#11181C] dark:text-slate-200">
                 ESG Certifications &amp; Badges
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -720,8 +720,8 @@ export function OrgSettingsModal({
                       onClick={() => toggleBadge(badge)}
                       className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                         active
-                          ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-200"
-                          : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
+                          ? "bg-[#E6F4EF] dark:bg-emerald-500/20 border-[#B3DFD0] dark:border-emerald-500/50 text-[#046C4E] dark:text-emerald-200"
+                          : "bg-white dark:bg-slate-900 border-[#E2E5E1] dark:border-slate-800 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
                       }`}
                     >
                       {active ? "✓ " : "+ "}
@@ -737,7 +737,7 @@ export function OrgSettingsModal({
                       type="button"
                       disabled={!isOwner}
                       onClick={() => toggleBadge(badge)}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-medium border bg-emerald-500/20 border-emerald-500/50 text-emerald-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="px-2.5 py-1 rounded-full text-[11px] font-medium border bg-[#E6F4EF] dark:bg-emerald-500/20 border-[#B3DFD0] dark:border-emerald-500/50 text-[#046C4E] dark:text-emerald-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       ✓ {badge} ×
                     </button>
@@ -756,12 +756,12 @@ export function OrgSettingsModal({
                       }
                     }}
                     placeholder="Add custom ESG badge (e.g. FSC Certified)..."
-                    className="flex-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                    className="flex-1 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-[#11181C] dark:text-slate-100 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleAddCustomBadge}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-[#11181C] dark:text-slate-200 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add</span>
@@ -771,20 +771,20 @@ export function OrgSettingsModal({
             </section>
 
             {/* Alternative Supplier Directory Opt-In */}
-            <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-3">
+            <section className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 space-y-3">
               <label className="flex items-start gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   disabled={!isOwner}
                   checked={openToNewBuyers}
                   onChange={(e) => setOpenToNewBuyers(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-700 bg-slate-950 text-emerald-500 disabled:opacity-60"
+                  className="mt-0.5 rounded border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 text-emerald-500 disabled:opacity-60"
                 />
                 <div className="space-y-0.5">
-                  <span className="block text-xs font-semibold text-white">
+                  <span className="block text-xs font-semibold text-[#11181C] dark:text-white">
                     Opt in to Kulgo Alternative Supplier Directory
                   </span>
-                  <span className="block text-[11px] text-slate-400">
+                  <span className="block text-[11px] text-[#59656C] dark:text-slate-400">
                     Allow verified buyers searching for resilient alternatives
                     to discover your organization by country, capabilities, and
                     ESG badges.
@@ -793,7 +793,7 @@ export function OrgSettingsModal({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-400">
+                <span className="text-[11px] font-medium text-[#59656C] dark:text-slate-400">
                   Public Capabilities (comma-separated)
                 </span>
                 <input
@@ -802,12 +802,12 @@ export function OrgSettingsModal({
                   value={capabilitiesText}
                   onChange={(e) => setCapabilitiesText(e.target.value)}
                   placeholder="e.g. Precision CNC, Specialty Alloys, Recycled Aluminum"
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none disabled:opacity-60"
+                  className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none disabled:opacity-60"
                 />
               </label>
 
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+              <div className="flex items-center gap-2 text-[11px] text-[#59656C] dark:text-slate-400">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                 <span>
                   Privacy Guarantee: Directory listings never expose your
                   private supply links, upstream suppliers, or existing buyers.
@@ -820,7 +820,7 @@ export function OrgSettingsModal({
               <button
                 type="submit"
                 disabled={saving || !isOwner}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-xs font-semibold text-slate-950 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer"
               >
                 {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>Save Org Settings</span>
@@ -831,38 +831,38 @@ export function OrgSettingsModal({
           {/* Team Members (RBAC) */}
           <section
             aria-labelledby="org-team-members-heading"
-            className="pt-5 border-t border-slate-800 space-y-3.5"
+            className="pt-5 border-t border-[#E2E5E1] dark:border-slate-800 space-y-3.5"
           >
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Users className="h-3.5 w-3.5 text-sky-400" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#11181C] dark:text-slate-200">
+                <Users className="h-3.5 w-3.5 text-sky-800 dark:text-sky-400" />
                 <h3 id="org-team-members-heading">Team Members</h3>
               </div>
-              <span className="text-[11px] text-slate-500 font-mono">
+              <span className="text-[11px] text-[#59656C] dark:text-slate-500 font-mono">
                 {members.length} member{members.length === 1 ? "" : "s"}
               </span>
             </div>
 
             {membersError && (
-              <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+              <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 p-3 text-xs text-[#B42318] dark:text-red-200">
                 {membersError}
               </div>
             )}
 
             {memberBanner && (
-              <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+              <div className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/40 bg-[#E6F4EF] dark:bg-emerald-500/10 p-3 text-xs text-[#046C4E] dark:text-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                 <span>{memberBanner}</span>
               </div>
             )}
 
             {loadingMembers ? (
-              <div className="flex items-center gap-2 text-xs text-slate-400 py-3">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
+              <div className="flex items-center gap-2 text-xs text-[#59656C] dark:text-slate-400 py-3">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-800 dark:text-sky-400" />
                 <span>Loading team members...</span>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <ul className="divide-y divide-[#E2E5E1] dark:divide-slate-800/80 rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/40 overflow-hidden">
                 {members.map((member) => {
                   const isSelf = member.userId === currentUser.userId;
                   const isLastOwner =
@@ -874,11 +874,11 @@ export function OrgSettingsModal({
                       className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
                     >
                       <div className="min-w-0 flex items-center gap-2">
-                        <span className="truncate font-medium text-slate-100">
+                        <span className="truncate font-medium text-[#11181C] dark:text-slate-100">
                           {member.email}
                         </span>
                         {isSelf && (
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                             (You)
                           </span>
                         )}
@@ -887,8 +887,8 @@ export function OrgSettingsModal({
                         <span
                           className={`font-mono text-[10px] px-2 py-0.5 rounded border ${
                             member.role === "OWNER"
-                              ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                              : "bg-sky-500/15 border-sky-500/40 text-sky-300"
+                              ? "bg-[#E6F4EF] dark:bg-emerald-500/15 border-[#B3DFD0] dark:border-emerald-500/40 text-[#046C4E] dark:text-emerald-300"
+                              : "bg-sky-50 dark:bg-sky-500/15 border-sky-200 dark:border-sky-500/40 text-sky-800 dark:text-sky-300"
                           }`}
                         >
                           {member.role}
@@ -904,7 +904,7 @@ export function OrgSettingsModal({
                                 : `Remove ${member.email}`
                             }
                             aria-label={`Remove ${member.email}`}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-800 bg-slate-950 hover:border-red-500/40 hover:bg-red-950/40 hover:text-red-200 disabled:opacity-40 disabled:cursor-not-allowed px-2 py-1 text-[11px] text-slate-400 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 hover:border-[#F6C8C4] dark:hover:border-red-500/40 hover:bg-[#FDF2F2] dark:hover:bg-red-950/40 hover:text-[#912018] dark:hover:text-red-200 disabled:opacity-40 disabled:cursor-not-allowed px-2 py-1 text-[11px] text-[#59656C] dark:text-slate-400 transition-colors cursor-pointer"
                           >
                             {removingUserId === member.userId ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
@@ -924,10 +924,10 @@ export function OrgSettingsModal({
             {isOwner && (
               <form
                 onSubmit={handleAddMember}
-                className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5 space-y-3"
+                className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-3.5 space-y-3"
               >
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                  <UserPlus className="h-3.5 w-3.5 text-emerald-400" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#11181C] dark:text-slate-200">
+                  <UserPlus className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
                   <span>Add Team Member</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -938,7 +938,7 @@ export function OrgSettingsModal({
                     onChange={(e) => setNewMemberEmail(e.target.value)}
                     placeholder="colleague@company.ee"
                     aria-label="New member email"
-                    className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                    className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none"
                   />
                   <input
                     type="password"
@@ -948,7 +948,7 @@ export function OrgSettingsModal({
                     onChange={(e) => setNewMemberPassword(e.target.value)}
                     placeholder="Initial password (min 10 chars)"
                     aria-label="New member password"
-                    className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                    className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none"
                   />
                   <select
                     value={newMemberRole}
@@ -956,7 +956,7 @@ export function OrgSettingsModal({
                       setNewMemberRole(e.target.value as UserRole)
                     }
                     aria-label="New member role"
-                    className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                    className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none"
                   >
                     <option value="MEMBER">MEMBER (Workspace &amp; Analytics)</option>
                     <option value="OWNER">OWNER (Full Admin &amp; Settings)</option>
@@ -966,7 +966,7 @@ export function OrgSettingsModal({
                   <button
                     type="submit"
                     disabled={addingMember}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-50 px-3.5 py-1.5 text-xs font-semibold text-sky-200 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 disabled:opacity-50 px-3.5 py-1.5 text-xs font-semibold text-sky-800 dark:text-sky-200 cursor-pointer"
                   >
                     {addingMember ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -984,15 +984,15 @@ export function OrgSettingsModal({
           {isOwner && (
             <section
               aria-labelledby="org-audit-log-heading"
-              className="pt-5 border-t border-slate-800 space-y-3"
+              className="pt-5 border-t border-[#E2E5E1] dark:border-slate-800 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                  <ScrollText className="h-3.5 w-3.5 text-violet-400" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#11181C] dark:text-slate-200">
+                  <ScrollText className="h-3.5 w-3.5 text-violet-800 dark:text-violet-400" />
                   <h3 id="org-audit-log-heading">Audit Log</h3>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-slate-500 font-mono">
+                  <span className="text-[11px] text-[#59656C] dark:text-slate-500 font-mono">
                     {auditEvents.length} event
                     {auditEvents.length === 1 ? "" : "s"}
                   </span>
@@ -1001,7 +1001,7 @@ export function OrgSettingsModal({
                     onClick={() => void refreshAuditLog()}
                     disabled={loadingAuditLog}
                     aria-label="Refresh audit log"
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-800 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 px-2 py-1 text-[11px] text-slate-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-50 px-2 py-1 text-[11px] text-[#2C363C] dark:text-slate-300 cursor-pointer"
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${loadingAuditLog ? "animate-spin" : ""}`}
@@ -1012,24 +1012,24 @@ export function OrgSettingsModal({
               </div>
 
               {auditLogError && (
-                <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+                <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 p-3 text-xs text-[#B42318] dark:text-red-200">
                   {auditLogError}
                 </div>
               )}
 
               {loadingAuditLog && auditEvents.length === 0 ? (
-                <div className="flex items-center gap-2 text-xs text-slate-400 py-3">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-400" />
+                <div className="flex items-center gap-2 text-xs text-[#59656C] dark:text-slate-400 py-3">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-800 dark:text-violet-400" />
                   <span>Loading compliance audit log...</span>
                 </div>
               ) : auditEvents.length === 0 ? (
-                <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-3.5 text-xs text-slate-400">
+                <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/40 p-3.5 text-xs text-[#59656C] dark:text-slate-400">
                   No security or CSRD compliance events recorded yet.
                 </div>
               ) : (
                 <ul
                   aria-label="Compliance audit events"
-                  className="divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-900/40 max-h-64 overflow-y-auto"
+                  className="divide-y divide-[#E2E5E1] dark:divide-slate-800/80 rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/40 max-h-64 overflow-y-auto"
                 >
                   {auditEvents.map((ev) => (
                     <li
@@ -1045,15 +1045,15 @@ export function OrgSettingsModal({
                           >
                             {ev.action}
                           </span>
-                          <span className="truncate font-medium text-slate-200">
+                          <span className="truncate font-medium text-[#11181C] dark:text-slate-200">
                             {ev.actorEmail}
                           </span>
                         </div>
-                        <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                        <span className="font-mono text-[10px] text-[#59656C] dark:text-slate-500 shrink-0">
                           {formatAuditTimestamp(ev.createdAt)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                      <p className="text-[11px] text-[#59656C] dark:text-slate-400 leading-relaxed">
                         {ev.summary}
                       </p>
                     </li>
@@ -1064,38 +1064,38 @@ export function OrgSettingsModal({
           )}
 
           {/* Alert Notification Channels (Sub-Project 1) */}
-          <section className="space-y-3 pt-4 border-t border-slate-800">
+          <section className="space-y-3 pt-4 border-t border-[#E2E5E1] dark:border-slate-800">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-cyan-400" />
-                <h3 className="text-sm font-semibold text-white">
+                <Bell className="h-4 w-4 text-cyan-800 dark:text-cyan-400" />
+                <h3 className="text-sm font-semibold text-[#11181C] dark:text-white">
                   Live Disruption Alert Channels
                 </h3>
               </div>
               {webhookSecretConfigured && (
-                <span className="rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2 py-0.5 text-[10px] text-emerald-300">
+                <span className="rounded-full bg-[#E6F4EF] dark:bg-emerald-500/15 border border-[#B3DFD0] dark:border-emerald-500/35 px-2 py-0.5 text-[10px] text-[#046C4E] dark:text-emerald-300">
                   HMAC Secret Configured
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#59656C] dark:text-slate-400">
               Anti-fatigue delivery: instant emails &amp; signed webhooks fire
               only for new confirmed/corroborated RED disruptions.
             </p>
 
             <form onSubmit={(e) => void handleSaveAlertPrefs(e)} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <label className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs text-slate-200 cursor-pointer">
+                <label className="flex items-center gap-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 px-3 py-2 text-xs text-[#11181C] dark:text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     disabled={!isOwner}
                     checked={instantRedEmailEnabled}
                     onChange={(e) => setInstantRedEmailEnabled(e.target.checked)}
-                    className="rounded border-slate-700 bg-slate-950 text-emerald-500"
+                    className="rounded border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 text-emerald-500"
                   />
                   Instant RED Email Alerts
                 </label>
-                <label className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs text-slate-200 cursor-pointer">
+                <label className="flex items-center gap-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 px-3 py-2 text-xs text-[#11181C] dark:text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     disabled={!isOwner}
@@ -1103,14 +1103,14 @@ export function OrgSettingsModal({
                     onChange={(e) =>
                       setDailyAmberDigestEnabled(e.target.checked)
                     }
-                    className="rounded border-slate-700 bg-slate-950 text-emerald-500"
+                    className="rounded border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 text-emerald-500"
                   />
                   Daily AMBER Morning Digest
                 </label>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-300 mb-1">
+                <label className="block text-[11px] font-medium text-[#2C363C] dark:text-slate-300 mb-1">
                   Alert Email Recipients (comma-separated)
                 </label>
                 <input
@@ -1119,13 +1119,13 @@ export function OrgSettingsModal({
                   value={alertRecipientsText}
                   onChange={(e) => setAlertRecipientsText(e.target.value)}
                   placeholder="ops@company.eu, risk@company.eu"
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none disabled:opacity-60"
+                  className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-3 py-2 text-xs text-[#11181C] dark:text-white placeholder-[#59656C]/70 dark:placeholder-slate-500 focus:border-cyan-500 focus:outline-none disabled:opacity-60"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-300 mb-1">
+                  <label className="block text-[11px] font-medium text-[#2C363C] dark:text-slate-300 mb-1">
                     Webhook URL (optional)
                   </label>
                   <input
@@ -1134,11 +1134,11 @@ export function OrgSettingsModal({
                     value={webhookUrlText}
                     onChange={(e) => setWebhookUrlText(e.target.value)}
                     placeholder="https://hooks.company.eu/kulgo"
-                    className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-3 py-2 text-xs text-[#11181C] dark:text-white placeholder-[#59656C]/70 dark:placeholder-slate-500 focus:border-cyan-500 focus:outline-none disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-300 mb-1">
+                  <label className="block text-[11px] font-medium text-[#2C363C] dark:text-slate-300 mb-1">
                     HMAC Signing Secret (min 16 chars)
                   </label>
                   <input
@@ -1151,16 +1151,16 @@ export function OrgSettingsModal({
                         ? "•••••••• (leave blank to keep)"
                         : "Enter signing secret"
                     }
-                    className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-3 py-2 text-xs text-[#11181C] dark:text-white placeholder-[#59656C]/70 dark:placeholder-slate-500 focus:border-cyan-500 focus:outline-none disabled:opacity-60"
                   />
                 </div>
               </div>
 
               {alertPrefsError && (
-                <p className="text-xs text-red-400">{alertPrefsError}</p>
+                <p className="text-xs text-[#B42318] dark:text-red-400">{alertPrefsError}</p>
               )}
               {alertPrefsSaved && (
-                <p className="text-xs text-emerald-400">
+                <p className="text-xs text-[#046C4E] dark:text-emerald-400">
                   Alert notification channels saved.
                 </p>
               )}
@@ -1170,7 +1170,7 @@ export function OrgSettingsModal({
                   <button
                     type="submit"
                     disabled={savingAlertPrefs}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 dark:bg-cyan-600 dark:hover:bg-cyan-500 disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
                   >
                     {savingAlertPrefs && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1183,11 +1183,11 @@ export function OrgSettingsModal({
           </section>
 
           {/* Footer Close */}
-          <div className="flex items-center justify-end pt-2 border-t border-slate-800">
+          <div className="flex items-center justify-end pt-2 border-t border-[#E2E5E1] dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-300 cursor-pointer"
+              className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3.5 py-2 text-xs font-medium text-[#2C363C] dark:text-slate-300 cursor-pointer"
             >
               Close
             </button>

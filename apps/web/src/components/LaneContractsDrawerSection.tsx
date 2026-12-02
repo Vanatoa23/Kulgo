@@ -247,10 +247,10 @@ export function LaneContractsDrawerSection({
   };
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 space-y-2.5">
+    <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/70 p-2.5 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-slate-200 flex items-center gap-1.5">
-          <FileText className="h-3.5 w-3.5 text-sky-400" />
+        <span className="text-[11px] font-semibold text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+          <FileText className="h-3.5 w-3.5 text-sky-800 dark:text-sky-400" />
           Contracts &amp; Commercials
         </span>
         {!adding && (
@@ -258,7 +258,7 @@ export function LaneContractsDrawerSection({
             type="button"
             data-testid="add-contract-topup-btn"
             onClick={() => setAdding(true)}
-            className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-200 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-md border border-sky-200 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-800 dark:text-sky-200 cursor-pointer"
           >
             <Plus className="h-3 w-3" />
             Add Contract / Spot Top-Up
@@ -272,33 +272,33 @@ export function LaneContractsDrawerSection({
           data-testid="live-aggregated-summary-banner"
           className={`rounded-lg border p-2 text-[11px] space-y-1 ${
             derivedSummary.laneCommercialState === "HOLDOVER"
-              ? "border-amber-500/50 border-dashed bg-amber-500/10"
+              ? "border-[#F2D59B] dark:border-amber-500/50 border-dashed bg-[#FEF7E6] dark:bg-amber-500/10"
               : derivedSummary.laneCommercialState === "LAPSED_UNCONTRACTED"
-                ? "border-red-500/40 bg-red-500/10"
-                : "border-emerald-500/35 bg-emerald-500/10"
+                ? "border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10"
+                : "border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-slate-300">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-[#2C363C] dark:text-slate-300">
               Live Aggregated Summary ({derivedSummary.viewMode === "RUN_RATE" ? "Run-Rate" : "12M Window"})
             </span>
-            <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-200">
+            <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white dark:bg-slate-900/80 text-[#11181C] dark:text-slate-200">
               {derivedSummary.laneCommercialState}
             </span>
           </div>
-          <div className="font-mono text-xs text-white font-semibold flex flex-wrap items-center gap-x-2">
+          <div className="font-mono text-xs text-[#11181C] dark:text-white font-semibold flex flex-wrap items-center gap-x-2">
             <span>
               {derivedSummary.activeVolume !== null
                 ? `${derivedSummary.activeVolume.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${derivedSummary.baseUnit ?? lane.volumeUnit}`
                 : "Vol —"}
             </span>
-            <span className="text-slate-500">|</span>
+            <span className="text-[#59656C] dark:text-slate-500">|</span>
             <span>
               {derivedSummary.activeSpendEur !== null
                 ? `€${derivedSummary.activeSpendEur.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
                 : "€—"}
             </span>
-            <span className="text-slate-500">|</span>
+            <span className="text-[#59656C] dark:text-slate-500">|</span>
             <span>
               {derivedSummary.weightedAvgUnitPrice !== null
                 ? `€${derivedSummary.weightedAvgUnitPrice.toFixed(3)}/u`
@@ -306,8 +306,8 @@ export function LaneContractsDrawerSection({
             </span>
             {derivedSummary.knownMappedSharePct !== null && (
               <>
-                <span className="text-slate-500">|</span>
-                <span className="text-emerald-300">
+                <span className="text-[#59656C] dark:text-slate-500">|</span>
+                <span className="text-[#046C4E] dark:text-emerald-300">
                   {derivedSummary.knownMappedSharePct}% share
                 </span>
               </>
@@ -317,7 +317,7 @@ export function LaneContractsDrawerSection({
       )}
 
       {(error || pending?.error) && (
-        <div role="alert" className="text-[10px] text-red-300 bg-red-500/10 border border-red-500/30 rounded px-2 py-1">
+        <div role="alert" className="text-[10px] text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded px-2 py-1">
           {error || pending?.error}
         </div>
       )}
@@ -330,19 +330,19 @@ export function LaneContractsDrawerSection({
               key={line.contractLineId}
               className={`rounded-md border p-2 text-[11px] space-y-1 ${
                 contract.isManuallyArchived
-                  ? "border-slate-800 bg-slate-900/40 opacity-60"
-                  : "border-slate-700 bg-slate-900/80"
+                  ? "border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/40 opacity-60"
+                  : "border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900/80"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-100 truncate">
+                <span className="font-semibold text-[#11181C] dark:text-slate-100 truncate">
                   {contract.title}
                 </span>
-                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300 shrink-0">
                   {contract.contractType} · {contract.confidence}
                 </span>
               </div>
-              <div className="text-[10px] text-slate-400 font-mono flex flex-wrap gap-x-2">
+              <div className="text-[10px] text-[#59656C] dark:text-slate-400 font-mono flex flex-wrap gap-x-2">
                 <span>
                   {line.committedVolume ?? "—"} {line.unit} ({line.cadence === "PER_YEAR" ? "/yr" : "total"})
                 </span>
@@ -357,7 +357,7 @@ export function LaneContractsDrawerSection({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleExtendOneYear(contract)}
-                    className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-[#046C4E] dark:text-emerald-200 cursor-pointer"
                   >
                     <CalendarPlus className="h-3 w-3" />
                     Extend 1 yr
@@ -366,7 +366,7 @@ export function LaneContractsDrawerSection({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleArchive(contract)}
-                    className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 text-[10px] text-slate-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#ECEEEB] dark:bg-slate-800 hover:bg-[#E2E5E1] dark:hover:bg-slate-700 px-1.5 py-0.5 text-[10px] text-[#2C363C] dark:text-slate-300 cursor-pointer"
                   >
                     <Archive className="h-3 w-3" />
                     Archive
@@ -382,10 +382,10 @@ export function LaneContractsDrawerSection({
       {adding && (
         <form
           onSubmit={(e) => void handleCreateContract(e)}
-          className="rounded-md border border-sky-500/35 bg-slate-900/90 p-2.5 space-y-2 text-xs"
+          className="rounded-md border border-sky-200 dark:border-sky-500/35 bg-white dark:bg-slate-900/90 p-2.5 space-y-2 text-xs"
         >
           {awaitingConfirmation && (
-            <p role="status" className="text-amber-200">
+            <p role="status" className="text-[#9A5B00] dark:text-amber-200">
               {pending?.conflict
                 ? "This request conflicts with an existing save. Review saved contracts before starting another draft."
                 : "The previous save is unconfirmed. Retry that save to check its outcome before editing."}
@@ -399,7 +399,7 @@ export function LaneContractsDrawerSection({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contract title"
-              className="col-span-2 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+              className="col-span-2 rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
             />
             <select
               aria-label="Contract type"
@@ -418,7 +418,7 @@ export function LaneContractsDrawerSection({
                   setExpiryBehavior("HOLDOVER");
                 }
               }}
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+              className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
             >
               <option value="SPOT_PO">Spot Top-Up (AUTO_ARCHIVE)</option>
               <option value="FRAMEWORK">Framework Agreement</option>
@@ -430,7 +430,7 @@ export function LaneContractsDrawerSection({
               onChange={(e) =>
                 setCadence(e.target.value as "PER_YEAR" | "TOTAL_OVER_TERM")
               }
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+              className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
             >
               <option value="TOTAL_OVER_TERM">Total Over Term</option>
               <option value="PER_YEAR">Per Year</option>
@@ -443,7 +443,7 @@ export function LaneContractsDrawerSection({
                   onChange={(e) =>
                     setPricingModel(e.target.value as "FIXED" | "INDEXED")
                   }
-                  className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                  className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                 >
                   <option value="FIXED">Fixed Price</option>
                   <option value="INDEXED">Indexed Price</option>
@@ -456,7 +456,7 @@ export function LaneContractsDrawerSection({
                       e.target.value as "HOLDOVER" | "AUTO_RENEW" | "AUTO_ARCHIVE",
                     )
                   }
-                  className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                  className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                 >
                   <option value="HOLDOVER">Holdover</option>
                   <option value="AUTO_RENEW">Auto-Renew</option>
@@ -469,7 +469,7 @@ export function LaneContractsDrawerSection({
                   value={noticePeriodDays}
                   onChange={(e) => setNoticePeriodDays(e.target.value)}
                   placeholder="Notice period (days)"
-                  className="col-span-2 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                  className="col-span-2 rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                 />
               </>
             )}
@@ -481,7 +481,7 @@ export function LaneContractsDrawerSection({
               value={volume}
               onChange={(e) => setVolume(e.target.value)}
               placeholder={`Volume (${lane.volumeUnit})`}
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+              className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
             />
             <input
               type="number"
@@ -491,7 +491,7 @@ export function LaneContractsDrawerSection({
               value={spend}
               onChange={(e) => setSpend(e.target.value)}
               placeholder="Spend (€ EUR)"
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+              className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
             />
             <input
               type="date"
@@ -499,14 +499,14 @@ export function LaneContractsDrawerSection({
               aria-label="Contract start date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+              className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
             />
             <input
               type="date"
               aria-label="Contract end date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+              className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
             />
           </fieldset>
           <div className="flex justify-end gap-1.5">
@@ -527,21 +527,21 @@ export function LaneContractsDrawerSection({
                 } catch (err) {
                   setError(err instanceof Error ? err.message : "Failed to refresh saved contracts");
                 } finally { setSaving(false); }
-              }} className="rounded border border-amber-500 px-2 py-1 text-amber-200">
+              }} className="rounded border border-[#F2D59B] dark:border-amber-500 px-2 py-1 text-[#9A5B00] dark:text-amber-200">
                 Review Saved Contracts
               </button>
             )}
             <button
               type="button"
               onClick={() => setAdding(false)}
-              className="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-300 cursor-pointer"
+              className="rounded border border-[#C7CDC5] dark:border-slate-700 px-2 py-1 text-[11px] text-[#2C363C] dark:text-slate-300 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy || pending?.conflict}
-              className="rounded bg-sky-500 hover:bg-sky-400 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+              className="rounded bg-sky-700 hover:bg-sky-800 dark:bg-sky-500 dark:hover:bg-sky-400 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
             >
               {busy ? "Saving..." : awaitingConfirmation ? "Retry Previous Save" : "Save Contract"}
             </button>

@@ -567,11 +567,11 @@ export function WorkspaceSidebar({
   };
 
   return (
-    <aside className="w-full lg:w-[390px] shrink-0 border-l border-slate-800/90 bg-slate-950 flex flex-col min-h-0">
+    <aside className="w-full lg:w-[390px] shrink-0 border-l border-[#E2E5E1] dark:border-slate-800/90 bg-[#F9FAF8] dark:bg-slate-950 flex flex-col min-h-0">
       {/* Sidebar Tabs */}
       <nav
         aria-label="Workspace editor tabs"
-        className="grid grid-cols-6 border-b border-slate-800 bg-slate-900/60 p-1 gap-1 shrink-0"
+        className="grid grid-cols-6 border-b border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-1 gap-1 shrink-0"
       >
         {(
           [
@@ -591,8 +591,8 @@ export function WorkspaceSidebar({
               onClick={() => onChangeTab(id)}
               className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium transition-colors cursor-pointer ${
                 active
-                  ? "bg-slate-800 text-white shadow-sm"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#ECEEEB] dark:bg-slate-800 text-[#11181C] dark:text-white shadow-sm"
+                  : "text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -640,46 +640,46 @@ export function WorkspaceSidebar({
         {activeTab === "overview" && (
           <>
             {/* Risk & Spend Summary Strip */}
-            <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-3">
+            <section className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#59656C] dark:text-slate-400">
                   Network Risk &amp; Spend
                 </h2>
-                <span className="text-sm font-semibold text-white">
+                <span className="text-sm font-semibold text-[#11181C] dark:text-white">
                   {formatEur(stats.totalSpendEur)}
                 </span>
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 py-2">
-                  <div className="text-lg font-semibold text-emerald-300">
+                <div className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/20 bg-[#E6F4EF] dark:bg-emerald-500/10 py-2">
+                  <div className="text-lg font-semibold text-[#046C4E] dark:text-emerald-300">
                     {stats.greenLaneCount}
                   </div>
-                  <div className="text-[10px] uppercase tracking-wider text-emerald-400/80">
+                  <div className="text-[10px] uppercase tracking-wider text-[#046C4E] dark:text-emerald-400/80">
                     Green
                   </div>
                 </div>
-                <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 py-2">
-                  <div className="text-lg font-semibold text-amber-300">
+                <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/20 bg-[#FEF7E6] dark:bg-amber-500/10 py-2">
+                  <div className="text-lg font-semibold text-[#9A5B00] dark:text-amber-300">
                     {stats.yellowLaneCount}
                   </div>
-                  <div className="text-[10px] uppercase tracking-wider text-amber-400/80">
+                  <div className="text-[10px] uppercase tracking-wider text-[#9A5B00] dark:text-amber-400/80">
                     Yellow
                   </div>
                 </div>
-                <div className="rounded-lg border border-red-500/20 bg-red-500/10 py-2">
-                  <div className="text-lg font-semibold text-red-300">
+                <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/20 bg-[#FDF2F2] dark:bg-red-500/10 py-2">
+                  <div className="text-lg font-semibold text-[#B42318] dark:text-red-300">
                     {stats.redLaneCount}
                   </div>
-                  <div className="text-[10px] uppercase tracking-wider text-red-400/80">
+                  <div className="text-[10px] uppercase tracking-wider text-[#B42318] dark:text-red-400/80">
                     Red Risk
                   </div>
                 </div>
               </div>
 
               {flaggedLanes.length > 0 && (
-                <div className="space-y-1.5 pt-1 border-t border-slate-800">
-                  <p className="text-[11px] font-medium text-slate-400">
+                <div className="space-y-1.5 pt-1 border-t border-[#E2E5E1] dark:border-slate-800">
+                  <p className="text-[11px] font-medium text-[#59656C] dark:text-slate-400">
                     Flagged Corridors
                   </p>
                   {flaggedLanes.map((lane) => {
@@ -691,25 +691,25 @@ export function WorkspaceSidebar({
                         onClick={() => onSelectLane(lane.laneId)}
                         className={`w-full text-left rounded-lg border p-2.5 text-xs transition-colors cursor-pointer ${
                           isRed
-                            ? "border-red-500/30 bg-red-500/10 hover:bg-red-500/15"
-                            : "border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15"
+                            ? "border-[#F6C8C4] dark:border-red-500/30 bg-[#FDF2F2] dark:bg-red-500/10 hover:bg-[#FCE8E6] dark:hover:bg-red-500/15"
+                            : "border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-500/10 hover:bg-[#FDF0D5] dark:hover:bg-amber-500/15"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-100 truncate">
+                          <span className="font-semibold text-[#11181C] dark:text-slate-100 truncate">
                             {lane.materialCategory}
                           </span>
                           <span
                             className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
                               isRed
-                                ? "bg-red-500/25 text-red-200"
-                                : "bg-amber-500/25 text-amber-200"
+                                ? "bg-[#FDF2F2] dark:bg-red-500/25 text-[#B42318] dark:text-red-200"
+                                : "bg-[#FEF7E6] dark:bg-amber-500/25 text-[#9A5B00] dark:text-amber-200"
                             }`}
                           >
                             {lane.riskStatus}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-300 mt-1 leading-snug">
+                        <p className="text-[11px] text-[#2C363C] dark:text-slate-300 mt-1 leading-snug">
                           {lane.riskReason ??
                             `${lane.volumeSharePct}% volume · ${formatEur(lane.annualSpendEur)}`}
                         </p>
@@ -721,25 +721,25 @@ export function WorkspaceSidebar({
             </section>
 
             {/* HQ-to-Site Refinement Panel */}
-            <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-3">
+            <section className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#9A5B00] dark:text-amber-300 flex items-center gap-1.5">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     HQ-to-Site Refinement
                   </h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#59656C] dark:text-slate-400 mt-0.5">
                     Relocate estimated HQs to exact manufacturing or port sites.
                   </p>
                 </div>
-                <span className="text-xs font-mono text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                <span className="text-xs font-mono text-[#9A5B00] dark:text-amber-300 bg-[#FEF7E6] dark:bg-amber-500/15 border border-[#F2D59B] dark:border-amber-500/30 px-2 py-0.5 rounded-full">
                   {hqEstimatedFacilities.length}
                 </span>
               </div>
 
               {hqEstimatedFacilities.length === 0 ? (
-                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-200 flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                <div className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/25 bg-[#E6F4EF] dark:bg-emerald-500/10 p-3 text-xs text-[#046C4E] dark:text-emerald-200 flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                   <span>
                     {facilities.length === 0
                       ? "Load the Estonia Product X demo or click + Add Facility to start mapping."
@@ -753,25 +753,25 @@ export function WorkspaceSidebar({
                     return (
                       <div
                         key={facility.facilityId}
-                        className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 space-y-2.5"
+                        className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/80 p-3 space-y-2.5"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-slate-100 truncate">
+                            <p className="text-xs font-semibold text-[#11181C] dark:text-slate-100 truncate">
                               {facility.name}
                             </p>
-                            <p className="text-[11px] text-slate-400 font-mono">
+                            <p className="text-[11px] text-[#59656C] dark:text-slate-400 font-mono">
                               {facility.countryCode} · {facility.lat.toFixed(4)},{" "}
                               {facility.lng.toFixed(4)}
                             </p>
                           </div>
-                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#FEF7E6] dark:bg-amber-500/15 text-[#9A5B00] dark:text-amber-300 border border-[#F2D59B] dark:border-amber-500/30 shrink-0">
                             Estimated city center
                           </span>
                         </div>
 
                         {isEditing ? (
-                          <div className="space-y-2 pt-1 border-t border-slate-800">
+                          <div className="space-y-2 pt-1 border-t border-[#E2E5E1] dark:border-slate-800">
                             <button
                               type="button"
                               onClick={() =>
@@ -780,17 +780,17 @@ export function WorkspaceSidebar({
                               className={`w-full inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                                 mapMode === "refine-site" &&
                                 refiningFacilityId === facility.facilityId
-                                  ? "border-amber-400 bg-amber-500/20 text-amber-100"
-                                  : "border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200"
+                                  ? "border-amber-400 bg-[#FEF7E6] dark:bg-amber-500/20 text-[#9A5B00] dark:text-amber-100"
+                                  : "border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 text-[#11181C] dark:text-slate-200"
                               }`}
                             >
-                              <Crosshair className="h-3.5 w-3.5 text-amber-400" />
+                              <Crosshair className="h-3.5 w-3.5 text-[#9A5B00] dark:text-amber-400" />
                               <span>Pick Exact Site on Map</span>
                             </button>
 
                             <div className="grid grid-cols-2 gap-2">
                               <div>
-                                <label className="block text-[10px] uppercase text-slate-500 mb-0.5">
+                                <label className="block text-[10px] uppercase text-[#59656C] dark:text-slate-500 mb-0.5">
                                   Lat
                                 </label>
                                 <input
@@ -798,11 +798,11 @@ export function WorkspaceSidebar({
                                   step="any"
                                   value={refineLat}
                                   onChange={(e) => setRefineLat(e.target.value)}
-                                  className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-xs font-mono text-slate-100"
+                                  className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-mono text-[#11181C] dark:text-slate-100"
                                 />
                               </div>
                               <div>
-                                <label className="block text-[10px] uppercase text-slate-500 mb-0.5">
+                                <label className="block text-[10px] uppercase text-[#59656C] dark:text-slate-500 mb-0.5">
                                   Lng
                                 </label>
                                 <input
@@ -810,13 +810,13 @@ export function WorkspaceSidebar({
                                   step="any"
                                   value={refineLng}
                                   onChange={(e) => setRefineLng(e.target.value)}
-                                  className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-xs font-mono text-slate-100"
+                                  className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-mono text-[#11181C] dark:text-slate-100"
                                 />
                               </div>
                             </div>
 
                             <div>
-                              <label className="block text-[10px] uppercase text-slate-500 mb-0.5">
+                              <label className="block text-[10px] uppercase text-[#59656C] dark:text-slate-500 mb-0.5">
                                 Verified Site Kind
                               </label>
                               <select
@@ -824,7 +824,7 @@ export function WorkspaceSidebar({
                                 onChange={(e) =>
                                   setRefineKind(e.target.value as FacilityKind)
                                 }
-                                className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2 py-1.5 text-xs text-slate-100"
+                                className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs text-[#11181C] dark:text-slate-100"
                               >
                                 {FACILITY_KINDS.map((kind) => (
                                   <option key={kind} value={kind}>
@@ -841,7 +841,7 @@ export function WorkspaceSidebar({
                                 onClick={() =>
                                   handleVerifySite(facility.facilityId)
                                 }
-                                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-semibold text-xs py-1.5 px-3 transition-colors cursor-pointer"
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-60 text-white dark:text-slate-950 font-semibold text-xs py-1.5 px-3 transition-colors cursor-pointer"
                               >
                                 {busy ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -853,7 +853,7 @@ export function WorkspaceSidebar({
                               <button
                                 type="button"
                                 onClick={() => setRefineTargetId(null)}
-                                className="rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs py-1.5 px-2.5 cursor-pointer"
+                                className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 text-[#2C363C] dark:text-slate-300 text-xs py-1.5 px-2.5 cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -874,7 +874,7 @@ export function WorkspaceSidebar({
                                 );
                                 onStartRefineFacilityOnMap(facility.facilityId);
                               }}
-                              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 text-xs font-medium py-1.5 px-2.5 transition-colors cursor-pointer"
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-[#FEF7E6] dark:bg-amber-500/10 hover:bg-[#FDF0D5] dark:hover:bg-amber-500/20 text-[#9A5B00] dark:text-amber-200 text-xs font-medium py-1.5 px-2.5 transition-colors cursor-pointer"
                             >
                               <Crosshair className="h-3.5 w-3.5" />
                               <span>Pick Exact Site on Map</span>
@@ -884,7 +884,7 @@ export function WorkspaceSidebar({
                               onClick={() =>
                                 onSelectFacility(facility.facilityId)
                               }
-                              className="rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs py-1.5 px-2.5 cursor-pointer"
+                              className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 text-[#2C363C] dark:text-slate-300 text-xs py-1.5 px-2.5 cursor-pointer"
                             >
                               Edit
                             </button>
@@ -902,14 +902,14 @@ export function WorkspaceSidebar({
         {activeTab === "facility" && (
           <section className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white">
+              <h2 className="text-sm font-semibold text-[#11181C] dark:text-white">
                 {selectedFacility ? "Edit Facility" : "New Facility"}
               </h2>
               {selectedFacility && (
                 <button
                   type="button"
                   onClick={() => onSelectFacility(null)}
-                  className="text-xs text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                  className="text-xs text-[#046C4E] dark:text-emerald-400 hover:text-[#065F46] dark:hover:text-emerald-300 cursor-pointer"
                 >
                   + Create New
                 </button>
@@ -921,11 +921,11 @@ export function WorkspaceSidebar({
               onClick={onStartPickNewFacility}
               className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
                 mapMode === "pick-new-facility"
-                  ? "border-emerald-400 bg-emerald-500/20 text-emerald-100"
-                  : "border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200"
+                  ? "border-emerald-400 bg-[#E6F4EF] dark:bg-emerald-500/20 text-[#046C4E] dark:text-emerald-100"
+                  : "border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 text-[#11181C] dark:text-slate-200"
               }`}
             >
-              <Crosshair className="h-3.5 w-3.5 text-emerald-400" />
+              <Crosshair className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
               <span>
                 {mapMode === "pick-new-facility"
                   ? "Click Map to Fill Coordinates..."
@@ -934,14 +934,14 @@ export function WorkspaceSidebar({
             </button>
 
             {facFormError && (
-              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+              <p className="rounded-lg border border-[#F6C8C4] dark:border-red-500/30 bg-[#FDF2F2] dark:bg-red-500/10 px-3 py-2 text-xs text-[#B42318] dark:text-red-200">
                 {facFormError}
               </p>
             )}
 
             <form onSubmit={handleFacilitySubmit} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                   Facility Name
                 </label>
                 <input
@@ -950,19 +950,19 @@ export function WorkspaceSidebar({
                   value={facName}
                   onChange={(e) => setFacName(e.target.value)}
                   placeholder="Tallinn Assembly Plant"
-                  className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500/60 focus:outline-none"
+                  className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100 focus:border-[#047857] dark:focus:border-emerald-500/60 focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                     Kind
                   </label>
                   <select
                     value={facKind}
                     onChange={(e) => setFacKind(e.target.value as FacilityKind)}
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-[#11181C] dark:text-slate-100"
                   >
                     {FACILITY_KINDS.map((kind) => (
                       <option key={kind} value={kind}>
@@ -973,7 +973,7 @@ export function WorkspaceSidebar({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                     Precision
                   </label>
                   <select
@@ -981,7 +981,7 @@ export function WorkspaceSidebar({
                     onChange={(e) =>
                       setFacPrecision(e.target.value as LocationPrecision)
                     }
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-[#11181C] dark:text-slate-100"
                   >
                     {LOCATION_PRECISIONS.map((precision) => (
                       <option key={precision} value={precision}>
@@ -994,7 +994,7 @@ export function WorkspaceSidebar({
 
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                     Country
                   </label>
                   <input
@@ -1003,11 +1003,11 @@ export function WorkspaceSidebar({
                     required
                     value={facCountry}
                     onChange={(e) => setFacCountry(e.target.value.toUpperCase())}
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs font-mono uppercase text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-mono uppercase text-[#11181C] dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                     Latitude
                   </label>
                   <input
@@ -1016,11 +1016,11 @@ export function WorkspaceSidebar({
                     required
                     value={facLat}
                     onChange={(e) => setFacLat(e.target.value)}
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs font-mono text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-mono text-[#11181C] dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                     Longitude
                   </label>
                   <input
@@ -1029,13 +1029,13 @@ export function WorkspaceSidebar({
                     required
                     value={facLng}
                     onChange={(e) => setFacLng(e.target.value)}
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs font-mono text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-mono text-[#11181C] dark:text-slate-100"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                   Sector (Optional)
                 </label>
                 <input
@@ -1043,16 +1043,16 @@ export function WorkspaceSidebar({
                   value={facSector}
                   onChange={(e) => setFacSector(e.target.value)}
                   placeholder="Precision Metallurgy"
-                  className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-100"
+                  className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100"
                 />
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[#2C363C] dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={facIsOwn}
                   onChange={(e) => setFacIsOwn(e.target.checked)}
-                  className="rounded border-slate-700 bg-slate-900 text-emerald-500"
+                  className="rounded border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 text-emerald-500"
                 />
                 <span>Own organization facility (e.g. Tallinn HQ)</span>
               </label>
@@ -1061,7 +1061,7 @@ export function WorkspaceSidebar({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-semibold text-xs py-2.5 px-4 transition-colors cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-60 text-white dark:text-slate-950 font-semibold text-xs py-2.5 px-4 transition-colors cursor-pointer"
                 >
                   {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>
@@ -1074,7 +1074,7 @@ export function WorkspaceSidebar({
                     disabled={busy}
                     onClick={() => onDeleteFacility(selectedFacility.facilityId)}
                     title="Delete facility and connected lanes"
-                    className="inline-flex items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 p-2.5 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center rounded-xl border border-[#F6C8C4] dark:border-red-500/30 bg-[#FDF2F2] dark:bg-red-500/10 hover:bg-[#FCE8E6] dark:hover:bg-red-500/20 text-[#B42318] dark:text-red-300 p-2.5 transition-colors cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1084,26 +1084,26 @@ export function WorkspaceSidebar({
 
             {/* Partner Invite & Verification Workflow (Tier-1 Supplier Nodes) */}
             {selectedFacility && !selectedFacility.isOwnFacility && (
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-3">
+              <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-teal-300 flex items-center gap-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-teal-800 dark:text-teal-300 flex items-center gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     Partner Verification
                   </h3>
                   {selectedFacility.isPartnerVerified ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/20 border border-teal-400/40 px-2 py-0.5 text-[10px] font-semibold text-teal-200">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 dark:bg-teal-500/20 border border-teal-400/40 px-2 py-0.5 text-[10px] font-semibold text-teal-800 dark:text-teal-200">
                       <CheckCircle2 className="h-3 w-3" />
                       Network-Verified
                     </span>
                   ) : (
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#ECEEEB] dark:bg-slate-800 text-[#59656C] dark:text-slate-400 border border-[#C7CDC5] dark:border-slate-700">
                       Unverified
                     </span>
                   )}
                 </div>
 
                 {selectedFacility.isPartnerVerified ? (
-                  <p className="text-[11px] text-teal-100/90 leading-snug rounded-lg border border-teal-500/25 bg-teal-500/10 p-2.5">
+                  <p className="text-[11px] text-teal-800 dark:text-teal-100/90 leading-snug rounded-lg border border-teal-200 dark:border-teal-500/25 bg-teal-50 dark:bg-teal-500/10 p-2.5">
                     This Tier-1 supplier is linked via{" "}
                     <code className="font-mono text-[10px]">
                       VERIFIED_PARTNER_LINK
@@ -1113,7 +1113,7 @@ export function WorkspaceSidebar({
                     upstream identities.
                   </p>
                 ) : (
-                  <p className="text-[11px] text-slate-400 leading-snug">
+                  <p className="text-[11px] text-[#59656C] dark:text-slate-400 leading-snug">
                     Invite this Tier-1 supplier to join Kulgo, verify exact site
                     coordinates, and unlock anonymized Tier-2+ risk &amp; Scope
                     3 roll-ups.
@@ -1144,14 +1144,14 @@ export function WorkspaceSidebar({
                   >
                     <div className="flex items-center gap-2">
                       <div className="relative flex-1">
-                        <Mail className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <Mail className="h-3.5 w-3.5 text-[#59656C] dark:text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="email"
                           required
                           value={inviteEmail}
                           onChange={(e) => setInviteEmail(e.target.value)}
                           placeholder="supplier@partner-company.eu"
-                          className="w-full rounded-lg border border-slate-800 bg-slate-950 pl-8 pr-2.5 py-1.5 text-xs text-slate-100 focus:border-teal-500 focus:outline-none"
+                          className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 pl-8 pr-2.5 py-1.5 text-xs text-[#11181C] dark:text-slate-100 focus:border-teal-500 focus:outline-none"
                         />
                       </div>
                       <button
@@ -1163,20 +1163,20 @@ export function WorkspaceSidebar({
                       </button>
                     </div>
                     {inviteFormError && (
-                      <p className="text-[11px] text-red-300">{inviteFormError}</p>
+                      <p className="text-[11px] text-[#B42318] dark:text-red-300">{inviteFormError}</p>
                     )}
                   </form>
                 ) : (
-                  <p className="text-[11px] text-slate-500 rounded-lg border border-slate-800/80 bg-slate-950/60 px-2.5 py-2">
+                  <p className="text-[11px] text-[#59656C] dark:text-slate-500 rounded-lg border border-[#E2E5E1] dark:border-slate-800/80 bg-[#F9FAF8] dark:bg-slate-950/60 px-2.5 py-2">
                     Only organization <strong>OWNER</strong> users can send or
                     revoke partner verification invitations.
                   </p>
                 )}
 
                 {generatedInvite && (
-                  <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2.5 space-y-2 text-xs">
+                  <div className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 p-2.5 space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-emerald-200">
+                      <span className="font-semibold text-[#046C4E] dark:text-emerald-200">
                         One-Time Invite Link Ready
                       </span>
                       <button
@@ -1191,7 +1191,7 @@ export function WorkspaceSidebar({
                             setCopiedLink(false);
                           }
                         }}
-                        className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/20 hover:bg-emerald-500/30 px-2 py-0.5 text-[10px] font-medium text-emerald-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#B3DFD0] dark:border-emerald-500/40 bg-[#E6F4EF] dark:bg-emerald-500/20 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/30 px-2 py-0.5 text-[10px] font-medium text-[#046C4E] dark:text-emerald-100 cursor-pointer"
                       >
                         {copiedLink ? (
                           <>
@@ -1210,7 +1210,7 @@ export function WorkspaceSidebar({
                       type="text"
                       readOnly
                       value={generatedInvite.inviteLink}
-                      className="w-full rounded border border-slate-800 bg-slate-950 px-2 py-1 text-[10px] font-mono text-slate-300"
+                      className="w-full rounded border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-[10px] font-mono text-[#2C363C] dark:text-slate-300"
                     />
                   </div>
                 )}
@@ -1219,8 +1219,8 @@ export function WorkspaceSidebar({
                 {invitations.filter(
                   (inv) => inv.targetFacilityId === selectedFacility.facilityId,
                 ).length > 0 && (
-                  <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
-                    <p className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
+                  <div className="space-y-1.5 pt-2 border-t border-[#E2E5E1] dark:border-slate-800/80">
+                    <p className="text-[10px] uppercase tracking-wider text-[#59656C] dark:text-slate-500 font-semibold">
                       Sent Invitations
                     </p>
                     {invitations
@@ -1231,18 +1231,18 @@ export function WorkspaceSidebar({
                       .map((inv) => {
                         const statusStyle =
                           inv.status === "ACCEPTED"
-                            ? "bg-teal-500/20 text-teal-200 border-teal-500/40"
+                            ? "bg-teal-50 dark:bg-teal-500/20 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-500/40"
                             : inv.status === "PENDING"
-                              ? "bg-amber-500/15 text-amber-200 border-amber-500/35"
-                              : "bg-slate-800 text-slate-400 border-slate-700";
+                              ? "bg-[#FEF7E6] dark:bg-amber-500/15 text-[#9A5B00] dark:text-amber-200 border-[#F2D59B] dark:border-amber-500/35"
+                              : "bg-[#ECEEEB] dark:bg-slate-800 text-[#59656C] dark:text-slate-400 border-[#C7CDC5] dark:border-slate-700";
 
                         return (
                           <div
                             key={inv.inviteId}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-2 text-[11px]"
+                            className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/70 px-2.5 py-2 text-[11px]"
                           >
                             <div className="min-w-0">
-                              <p className="text-slate-200 truncate font-medium">
+                              <p className="text-[#11181C] dark:text-slate-200 truncate font-medium">
                                 {inv.inviteeEmail}
                               </p>
                               <span
@@ -1257,7 +1257,7 @@ export function WorkspaceSidebar({
                                 disabled={busy}
                                 onClick={() => onRevokeInvite(inv.inviteId)}
                                 title="Revoke pending invitation"
-                                className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 px-2 py-1 text-[10px] font-medium transition-colors cursor-pointer shrink-0"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#F6C8C4] dark:border-red-500/30 bg-[#FDF2F2] dark:bg-red-500/10 hover:bg-[#FCE8E6] dark:hover:bg-red-500/20 text-[#B42318] dark:text-red-300 px-2 py-1 text-[10px] font-medium transition-colors cursor-pointer shrink-0"
                               >
                                 <XCircle className="h-3 w-3" />
                                 <span>Revoke</span>
@@ -1276,14 +1276,14 @@ export function WorkspaceSidebar({
         {activeTab === "lane" && (
           <section className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white">
+              <h2 className="text-sm font-semibold text-[#11181C] dark:text-white">
                 {selectedLane ? "Edit Supply Lane" : "New Supply Lane"}
               </h2>
               {selectedLane && (
                 <button
                   type="button"
                   onClick={() => onSelectLane(null)}
-                  className="text-xs text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                  className="text-xs text-[#046C4E] dark:text-emerald-400 hover:text-[#065F46] dark:hover:text-emerald-300 cursor-pointer"
                 >
                   + Create New
                 </button>
@@ -1291,27 +1291,27 @@ export function WorkspaceSidebar({
             </div>
 
             {facilities.length < 2 ? (
-              <p className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 text-xs text-slate-400">
+              <p className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 text-xs text-[#59656C] dark:text-slate-400">
                 Add at least two facilities (or load the Estonia Product X demo)
                 before creating a supply corridor.
               </p>
             ) : (
               <>
                 {laneFormError && (
-                  <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                  <p className="rounded-lg border border-[#F6C8C4] dark:border-red-500/30 bg-[#FDF2F2] dark:bg-red-500/10 px-3 py-2 text-xs text-[#B42318] dark:text-red-200">
                     {laneFormError}
                   </p>
                 )}
 
                 <form onSubmit={handleLaneSubmit} className="space-y-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                       From Facility (Supplier)
                     </label>
                     <select
                       value={laneFromId}
                       onChange={(e) => setLaneFromId(e.target.value)}
-                      className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
+                      className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-[#11181C] dark:text-slate-100"
                     >
                       {facilities.map((f) => (
                         <option key={f.facilityId} value={f.facilityId}>
@@ -1322,13 +1322,13 @@ export function WorkspaceSidebar({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                       To Facility (Destination)
                     </label>
                     <select
                       value={laneToId}
                       onChange={(e) => setLaneToId(e.target.value)}
-                      className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
+                      className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-[#11181C] dark:text-slate-100"
                     >
                       {facilities.map((f) => (
                         <option key={f.facilityId} value={f.facilityId}>
@@ -1339,7 +1339,7 @@ export function WorkspaceSidebar({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                       Linked Material / Supply Input
                     </label>
                     <select
@@ -1352,7 +1352,7 @@ export function WorkspaceSidebar({
                           setLaneMaterial(match.category);
                         }
                       }}
-                      className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
+                      className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-[#11181C] dark:text-slate-100"
                     >
                       <option value="">Unlinked</option>
                       {inputs.map((item) => (
@@ -1365,7 +1365,7 @@ export function WorkspaceSidebar({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                         Material Category
                       </label>
                       <input
@@ -1374,11 +1374,11 @@ export function WorkspaceSidebar({
                         value={laneMaterial}
                         onChange={(e) => setLaneMaterial(e.target.value)}
                         placeholder="Steel Alloy"
-                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-[#11181C] dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                         Transport Mode
                       </label>
                       <select
@@ -1386,7 +1386,7 @@ export function WorkspaceSidebar({
                         onChange={(e) =>
                           setLaneMode(e.target.value as TransportMode)
                         }
-                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-[#11181C] dark:text-slate-100"
                       >
                         {TRANSPORT_MODES.map((mode) => (
                           <option key={mode} value={mode}>
@@ -1399,7 +1399,7 @@ export function WorkspaceSidebar({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                         Volume Share (%)
                       </label>
                       <input
@@ -1410,11 +1410,11 @@ export function WorkspaceSidebar({
                         required
                         value={laneSharePct}
                         onChange={(e) => setLaneSharePct(e.target.value)}
-                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs font-mono text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-mono text-[#11181C] dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                         Annual Spend (EUR)
                       </label>
                       <input
@@ -1424,14 +1424,14 @@ export function WorkspaceSidebar({
                         value={laneSpendEur}
                         onChange={(e) => setLaneSpendEur(e.target.value)}
                         placeholder="250000"
-                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs font-mono text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-mono text-[#11181C] dark:text-slate-100"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                         Annual Volume
                       </label>
                       <input
@@ -1441,11 +1441,11 @@ export function WorkspaceSidebar({
                         value={laneAnnualVolume}
                         onChange={(e) => setLaneAnnualVolume(e.target.value)}
                         placeholder="e.g. 800"
-                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs font-mono text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-mono text-[#11181C] dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                         Volume Unit
                       </label>
                       <select
@@ -1453,7 +1453,7 @@ export function WorkspaceSidebar({
                         onChange={(e) =>
                           setLaneVolumeUnit(e.target.value as VolumeUnit)
                         }
-                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-[#11181C] dark:text-slate-100"
                       >
                         {VOLUME_UNITS.map((unit) => (
                           <option key={unit} value={unit}>
@@ -1466,18 +1466,18 @@ export function WorkspaceSidebar({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                         Contract End Date
                       </label>
                       <input
                         type="date"
                         value={laneContractEnd}
                         onChange={(e) => setLaneContractEnd(e.target.value)}
-                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs font-mono text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-mono text-[#11181C] dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                         Risk Status
                       </label>
                       <select
@@ -1485,7 +1485,7 @@ export function WorkspaceSidebar({
                         onChange={(e) =>
                           setLaneRisk(e.target.value as RiskStatus)
                         }
-                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-[#11181C] dark:text-slate-100"
                       >
                         {RISK_STATUSES.map((status) => (
                           <option key={status} value={status}>
@@ -1497,7 +1497,7 @@ export function WorkspaceSidebar({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-[#59656C] dark:text-slate-400 mb-1">
                       Risk Reason (Optional)
                     </label>
                     <input
@@ -1505,18 +1505,18 @@ export function WorkspaceSidebar({
                       value={laneRiskReason}
                       onChange={(e) => setLaneRiskReason(e.target.value)}
                       placeholder="e.g. Red Sea transit delay or sanctions exposure"
-                      className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-100"
+                      className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#11181C] dark:text-slate-100"
                     />
                   </div>
 
                   {/* Progressive Disclosure: Collapsed Financial & Operational Buffer Details */}
-                  <details className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5">
-                    <summary className="cursor-pointer text-[11px] font-semibold text-slate-300 select-none">
+                  <details className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-2.5">
+                    <summary className="cursor-pointer text-[11px] font-semibold text-[#2C363C] dark:text-slate-300 select-none">
                       Financial &amp; Buffer Details (Optional — narrows EAL)
                     </summary>
                     <div className="mt-2.5 grid grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-[10px] text-slate-400 mb-1">
+                        <label className="block text-[10px] text-[#59656C] dark:text-slate-400 mb-1">
                           Safety Stock (d)
                         </label>
                         <input
@@ -1526,11 +1526,11 @@ export function WorkspaceSidebar({
                           value={laneSafetyStockDays}
                           onChange={(e) => setLaneSafetyStockDays(e.target.value)}
                           placeholder="10"
-                          className="w-full rounded-md border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs text-slate-100"
+                          className="w-full rounded-md border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-slate-100"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-400 mb-1">
+                        <label className="block text-[10px] text-[#59656C] dark:text-slate-400 mb-1">
                           Defect Rate (%)
                         </label>
                         <input
@@ -1541,11 +1541,11 @@ export function WorkspaceSidebar({
                           value={laneDefectRatePct}
                           onChange={(e) => setLaneDefectRatePct(e.target.value)}
                           placeholder="2.0"
-                          className="w-full rounded-md border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs text-slate-100"
+                          className="w-full rounded-md border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-slate-100"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-400 mb-1">
+                        <label className="block text-[10px] text-[#59656C] dark:text-slate-400 mb-1">
                           Carry Cost (%)
                         </label>
                         <input
@@ -1556,7 +1556,7 @@ export function WorkspaceSidebar({
                           value={laneCarryingCostPct}
                           onChange={(e) => setLaneCarryingCostPct(e.target.value)}
                           placeholder="20"
-                          className="w-full rounded-md border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs text-slate-100"
+                          className="w-full rounded-md border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-slate-100"
                         />
                       </div>
                     </div>
@@ -1566,7 +1566,7 @@ export function WorkspaceSidebar({
                     <button
                       type="submit"
                       disabled={busy}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-semibold text-xs py-2.5 px-4 transition-colors cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-60 text-white dark:text-slate-950 font-semibold text-xs py-2.5 px-4 transition-colors cursor-pointer"
                     >
                       {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       <span>
@@ -1579,7 +1579,7 @@ export function WorkspaceSidebar({
                         disabled={busy}
                         onClick={() => onDeleteLane(selectedLane.laneId)}
                         title="Delete lane"
-                        className="inline-flex items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 p-2.5 transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center rounded-xl border border-[#F6C8C4] dark:border-red-500/30 bg-[#FDF2F2] dark:bg-red-500/10 hover:bg-[#FCE8E6] dark:hover:bg-red-500/20 text-[#B42318] dark:text-red-300 p-2.5 transition-colors cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1607,8 +1607,8 @@ export function WorkspaceSidebar({
           <div className="space-y-6">
             {/* Products */}
             <section className="space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Package className="h-3.5 w-3.5 text-emerald-400" />
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#59656C] dark:text-slate-400 flex items-center gap-1.5">
+                <Package className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
                 Products ({products.length})
               </h2>
 
@@ -1620,20 +1620,20 @@ export function WorkspaceSidebar({
                     value={prodName}
                     onChange={(e) => setProdName(e.target.value)}
                     placeholder="Product name"
-                    className="col-span-2 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+                    className="col-span-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-slate-100"
                   />
                   <input
                     type="text"
                     value={prodSku}
                     onChange={(e) => setProdSku(e.target.value)}
                     placeholder="SKU"
-                    className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs font-mono text-slate-100"
+                    className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono text-[#11181C] dark:text-slate-100"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium py-1.5 transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 text-[#11181C] dark:text-slate-200 text-xs font-medium py-1.5 transition-colors cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Product</span>
@@ -1644,14 +1644,14 @@ export function WorkspaceSidebar({
                 {products.map((product) => (
                   <div
                     key={product.productId}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/50 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800/80 bg-white dark:bg-slate-900/50 px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium text-slate-100 truncate">
+                      <p className="font-medium text-[#11181C] dark:text-slate-100 truncate">
                         {product.name}
                       </p>
                       {product.sku && (
-                        <p className="text-[10px] font-mono text-slate-500">
+                        <p className="text-[10px] font-mono text-[#59656C] dark:text-slate-500">
                           {product.sku}
                         </p>
                       )}
@@ -1660,7 +1660,7 @@ export function WorkspaceSidebar({
                       type="button"
                       disabled={busy}
                       onClick={() => onDeleteProduct(product.productId)}
-                      className="text-slate-500 hover:text-red-400 p-1 cursor-pointer"
+                      className="text-[#59656C] dark:text-slate-500 hover:text-[#B42318] dark:hover:text-red-400 p-1 cursor-pointer"
                       title="Delete product"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1671,9 +1671,9 @@ export function WorkspaceSidebar({
             </section>
 
             {/* Supply Inputs / Materials */}
-            <section className="space-y-3 pt-4 border-t border-slate-800">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-sky-400" />
+            <section className="space-y-3 pt-4 border-t border-[#E2E5E1] dark:border-slate-800">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#59656C] dark:text-slate-400 flex items-center gap-1.5">
+                <Layers className="h-3.5 w-3.5 text-sky-800 dark:text-sky-400" />
                 Materials / Inputs ({inputs.length})
               </h2>
 
@@ -1684,7 +1684,7 @@ export function WorkspaceSidebar({
                   value={inputName}
                   onChange={(e) => setInputName(e.target.value)}
                   placeholder="Material name (e.g. Material A — Cold-Rolled Steel)"
-                  className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+                  className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-slate-100"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -1693,14 +1693,14 @@ export function WorkspaceSidebar({
                     value={inputCategory}
                     onChange={(e) => setInputCategory(e.target.value)}
                     placeholder="Category"
-                    className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+                    className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-slate-100"
                   />
                   <select
                     value={inputUnit}
                     onChange={(e) =>
                       setInputUnit(e.target.value as VolumeUnit)
                     }
-                    className="rounded-lg border border-slate-800 bg-slate-900 px-2 py-1.5 text-xs text-slate-100"
+                    className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs text-[#11181C] dark:text-slate-100"
                   >
                     {VOLUME_UNITS.map((unit) => (
                       <option key={unit} value={unit}>
@@ -1712,7 +1712,7 @@ export function WorkspaceSidebar({
                 <select
                   value={inputProductId}
                   onChange={(e) => setInputProductId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+                  className="w-full rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-slate-100"
                 >
                   <option value="">All / Shared Product</option>
                   {products.map((p) => (
@@ -1724,7 +1724,7 @@ export function WorkspaceSidebar({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium py-1.5 transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 text-[#11181C] dark:text-slate-200 text-xs font-medium py-1.5 transition-colors cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Material</span>
@@ -1735,13 +1735,13 @@ export function WorkspaceSidebar({
                 {inputs.map((item) => (
                   <div
                     key={item.inputId}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/50 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800/80 bg-white dark:bg-slate-900/50 px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium text-slate-100 truncate">
+                      <p className="font-medium text-[#11181C] dark:text-slate-100 truncate">
                         {item.name}
                       </p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-[10px] text-[#59656C] dark:text-slate-500">
                         {item.category} · {item.unit}
                       </p>
                     </div>
@@ -1749,7 +1749,7 @@ export function WorkspaceSidebar({
                       type="button"
                       disabled={busy}
                       onClick={() => onDeleteSupplyInput(item.inputId)}
-                      className="text-slate-500 hover:text-red-400 p-1 cursor-pointer"
+                      className="text-[#59656C] dark:text-slate-500 hover:text-[#B42318] dark:hover:text-red-400 p-1 cursor-pointer"
                       title="Delete material"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

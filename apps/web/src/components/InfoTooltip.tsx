@@ -66,7 +66,7 @@ export function InfoTooltip({
             setOpen(false);
           }
         }}
-        className="inline-flex items-center justify-center rounded-full p-0.5 text-slate-400 hover:text-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-400 cursor-pointer transition-colors"
+        className="inline-flex items-center justify-center rounded-full p-0.5 text-[#59656C] hover:text-[#11181C] dark:text-slate-400 dark:hover:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#047857] dark:focus:ring-sky-400 cursor-pointer transition-colors"
       >
         <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -74,14 +74,14 @@ export function InfoTooltip({
         <span
           id={tooltipId}
           role="tooltip"
-          className={`absolute top-full mt-1.5 z-50 w-64 rounded-lg border border-slate-700 bg-slate-950/95 p-2.5 text-left text-[11px] leading-relaxed text-slate-200 shadow-xl pointer-events-none ${alignClass}`}
+          className={`absolute top-full mt-1.5 z-50 w-64 rounded-lg border border-[#C7CDC5] bg-white/98 text-[#11181C] dark:border-slate-700 dark:bg-slate-950/95 dark:text-slate-200 p-2.5 text-left text-[11px] leading-relaxed shadow-xl pointer-events-none ${alignClass}`}
         >
-          <span className="block font-semibold text-white mb-0.5">{label}</span>
-          <span className="block text-slate-300 font-normal normal-case tracking-normal">
+          <span className="block font-semibold text-[#11181C] dark:text-white mb-0.5">{label}</span>
+          <span className="block text-[#59656C] dark:text-slate-300 font-normal normal-case tracking-normal">
             {description}
           </span>
           {healthyRange && (
-            <span className="block mt-1.5 pt-1 border-t border-slate-800 text-[10px] text-emerald-300 font-normal normal-case tracking-normal">
+            <span className="block mt-1.5 pt-1 border-t border-[#E2E5E1] dark:border-slate-800 text-[10px] text-[#046C4E] dark:text-emerald-300 font-normal normal-case tracking-normal">
               {healthyRange}
             </span>
           )}

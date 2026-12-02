@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  Palette,
   Plus,
   RefreshCw,
   ScrollText,
@@ -35,6 +36,7 @@ import {
   updateOrganizationProfile,
 } from "../lib/api.js";
 import { ProductCatalogueSection } from "./ProductCatalogueSection.js";
+import { ThemeSwitcher } from "./ThemeSwitcher.js";
 
 export type SettingsTab = "profile" | "organization" | "team" | "audit";
 
@@ -75,20 +77,20 @@ const PRESET_ESG_BADGES = [
 
 const AUDIT_ACTION_BADGE_STYLES: Record<AuditAction, string> = {
   ORG_PROFILE_UPDATED:
-    "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
-  MEMBER_ADDED: "bg-sky-500/15 border-sky-500/40 text-sky-300",
-  MEMBER_REMOVED: "bg-red-500/15 border-red-500/40 text-red-300",
+    "bg-[#E6F4EF] dark:bg-emerald-500/15 border-[#B3DFD0] dark:border-emerald-500/40 text-[#046C4E] dark:text-emerald-300",
+  MEMBER_ADDED: "bg-sky-50 dark:bg-sky-500/15 border-sky-200 dark:border-sky-500/40 text-sky-800 dark:text-sky-300",
+  MEMBER_REMOVED: "bg-[#FDF2F2] dark:bg-red-500/15 border-[#F6C8C4] dark:border-red-500/40 text-[#B42318] dark:text-red-300",
   BULK_IMPORT_EXECUTED:
-    "bg-indigo-500/15 border-indigo-500/40 text-indigo-300",
-  INVITE_CREATED: "bg-teal-500/15 border-teal-500/40 text-teal-300",
-  INVITE_ACCEPTED: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
-  INVITE_REVOKED: "bg-amber-500/15 border-amber-500/40 text-amber-300",
+    "bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/40 text-indigo-800 dark:text-indigo-300",
+  INVITE_CREATED: "bg-teal-50 dark:bg-teal-500/15 border-teal-200 dark:border-teal-500/40 text-teal-800 dark:text-teal-300",
+  INVITE_ACCEPTED: "bg-[#E6F4EF] dark:bg-emerald-500/15 border-[#B3DFD0] dark:border-emerald-500/40 text-[#046C4E] dark:text-emerald-300",
+  INVITE_REVOKED: "bg-[#FEF7E6] dark:bg-amber-500/15 border-[#F2D59B] dark:border-amber-500/40 text-[#9A5B00] dark:text-amber-300",
   CSRD_REPORT_EXPORTED:
-    "bg-violet-500/15 border-violet-500/40 text-violet-300",
+    "bg-violet-50 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/40 text-violet-800 dark:text-violet-300",
   ESG_LEDGER_EXPORTED:
-    "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
-  CATALOGUE_UPDATED: "bg-cyan-500/15 border-cyan-500/40 text-cyan-300",
-  INTRO_REQUESTED: "bg-amber-500/15 border-amber-500/40 text-amber-300",
+    "bg-[#E6F4EF] dark:bg-emerald-500/15 border-[#B3DFD0] dark:border-emerald-500/40 text-[#046C4E] dark:text-emerald-300",
+  CATALOGUE_UPDATED: "bg-cyan-50 dark:bg-cyan-500/15 border-cyan-200 dark:border-cyan-500/40 text-cyan-800 dark:text-cyan-300",
+  INTRO_REQUESTED: "bg-[#FEF7E6] dark:bg-amber-500/15 border-[#F2D59B] dark:border-amber-500/40 text-[#9A5B00] dark:text-amber-300",
 };
 
 function formatAuditTimestamp(iso: string): string {
@@ -387,13 +389,13 @@ export function SettingsPage({
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto bg-slate-950 p-6">
+    <div className="flex-1 overflow-y-auto bg-[#F4F5F3] dark:bg-slate-950 p-6">
       <div className="max-w-5xl mx-auto space-y-5">
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-white">
+          <h1 className="text-lg font-bold tracking-tight text-[#11181C] dark:text-white">
             Settings &amp; Governance
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#59656C] dark:text-slate-400">
             Manage your profile, organization ESG/compliance markets, team RBAC, and immutable audit log.
           </p>
         </div>
@@ -402,7 +404,7 @@ export function SettingsPage({
         <div
           role="tablist"
           aria-label="Settings sections"
-          className="flex flex-wrap gap-1.5 border-b border-slate-800 pb-3"
+          className="flex flex-wrap gap-1.5 border-b border-[#E2E5E1] dark:border-slate-800 pb-3"
         >
           {tabs
             .filter((t) => !t.ownerOnly || isOwner)
@@ -419,8 +421,8 @@ export function SettingsPage({
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition cursor-pointer ${
                     active
-                      ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/35"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent"
+                      ? "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border border-[#B3DFD0] dark:border-emerald-500/35"
+                      : "text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200 hover:bg-[#F9FAF8] dark:hover:bg-slate-900 border border-transparent"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -432,32 +434,32 @@ export function SettingsPage({
 
         {/* TAB 1: My Profile */}
         {activeTab === "profile" && (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-white">My Profile</h2>
+          <section className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-[#11181C] dark:text-white">My Profile</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/70 p-3.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#59656C] dark:text-slate-500">
                   Account Email
                 </div>
-                <div className="text-sm font-semibold text-white mt-1">
+                <div className="text-sm font-semibold text-[#11181C] dark:text-white mt-1">
                   {currentUser.email}
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/70 p-3.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#59656C] dark:text-slate-500">
                   Organization Role
                 </div>
                 <div className="mt-1 flex items-center gap-2">
                   <span
                     className={`text-xs font-bold uppercase px-2 py-0.5 rounded border ${
                       isOwner
-                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
-                        : "bg-slate-800 text-slate-300 border-slate-700"
+                        ? "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border-[#B3DFD0] dark:border-emerald-500/35"
+                        : "bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300 border-[#C7CDC5] dark:border-slate-700"
                     }`}
                   >
                     {currentUser.role}
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-[#59656C] dark:text-slate-400">
                     {isOwner
                       ? "Full organization & RBAC administration"
                       : "Read-only org settings; workspace contributor"}
@@ -465,18 +467,35 @@ export function SettingsPage({
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-xs text-slate-300 space-y-1">
-              <div className="font-semibold text-slate-200 flex items-center gap-1.5">
-                <Bell className="h-3.5 w-3.5 text-emerald-400" />
+            {/* Appearance Section */}
+            <div
+              data-testid="settings-appearance-section"
+              className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/70 p-4 space-y-3"
+            >
+              <div>
+                <div className="font-semibold text-xs text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+                  <Palette className="h-3.5 w-3.5 text-[#047857] dark:text-emerald-400" />
+                  Appearance
+                </div>
+                <p className="text-[11px] text-[#59656C] dark:text-slate-400 mt-0.5">
+                  Choose between Marble &amp; Emerald light mode, Dark Obsidian dark mode, or automatically match your operating system.
+                </p>
+              </div>
+              <ThemeSwitcher variant="labeled" testIdPrefix="settings-theme" />
+            </div>
+
+            <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/70 p-4 text-xs text-[#2C363C] dark:text-slate-300 space-y-1">
+              <div className="font-semibold text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+                <Bell className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
                 Live Alert Notifications
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                 Instant RED disruption alerts:{" "}
-                <strong className="text-slate-200">
+                <strong className="text-[#11181C] dark:text-slate-200">
                   {instantRedEmailEnabled ? "Enabled" : "Disabled"}
                 </strong>{" "}
                 · Daily AMBER digest:{" "}
-                <strong className="text-slate-200">
+                <strong className="text-[#11181C] dark:text-slate-200">
                   {dailyAmberDigestEnabled ? "Enabled" : "Disabled"}
                 </strong>
                 . Adjust alert channels via the top-bar{" "}
@@ -492,7 +511,7 @@ export function SettingsPage({
             {!isOwner && (
               <div
                 data-testid="member-readonly-notice"
-                className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 flex items-center gap-2.5 text-xs text-amber-200"
+                className="rounded-xl border border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-500/10 p-3.5 flex items-center gap-2.5 text-xs text-[#9A5B00] dark:text-amber-200"
               >
                 <Lock className="h-4 w-4 shrink-0" />
                 <span>
@@ -505,20 +524,20 @@ export function SettingsPage({
 
             <form
               onSubmit={(e) => void handleSaveOrg(e)}
-              className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-5"
+              className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-5 space-y-5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-semibold text-white">
+                  <h2 className="text-sm font-semibold text-[#11181C] dark:text-white">
                     Organization ESG, Markets &amp; Directory
                   </h2>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                     {organization.name} ({organization.countryCode}) ·{" "}
                     {organization.sector}
                   </p>
                 </div>
                 {orgSaved && (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[#046C4E] dark:text-emerald-300 bg-[#E6F4EF] dark:bg-emerald-500/10 border border-[#B3DFD0] dark:border-emerald-500/30 px-2.5 py-1 rounded-lg">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Organization ESG &amp; directory settings saved.
                   </span>
@@ -526,7 +545,7 @@ export function SettingsPage({
               </div>
 
               {orgError && (
-                <div className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                <div className="text-xs text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded-lg px-3 py-2">
                   {orgError}
                 </div>
               )}
@@ -534,7 +553,7 @@ export function SettingsPage({
               {/* Scope 1 / 2 / Revenue */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <label className="space-y-1">
-                  <span className="text-slate-300 font-medium">
+                  <span className="text-[#2C363C] dark:text-slate-300 font-medium">
                     Scope 1 Emissions (tCO2e)
                   </span>
                   <input
@@ -544,11 +563,11 @@ export function SettingsPage({
                     disabled={!isOwner}
                     value={scope1Text}
                     onChange={(e) => setScope1Text(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-[#11181C] dark:text-white disabled:opacity-60"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-300 font-medium">
+                  <span className="text-[#2C363C] dark:text-slate-300 font-medium">
                     Scope 2 Emissions (tCO2e)
                   </span>
                   <input
@@ -558,11 +577,11 @@ export function SettingsPage({
                     disabled={!isOwner}
                     value={scope2Text}
                     onChange={(e) => setScope2Text(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-[#11181C] dark:text-white disabled:opacity-60"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-300 font-medium">
+                  <span className="text-[#2C363C] dark:text-slate-300 font-medium">
                     Scope 2 Market-Based (tCO2e)
                   </span>
                   <input
@@ -572,11 +591,11 @@ export function SettingsPage({
                     disabled={!isOwner}
                     value={scope2MarketText}
                     onChange={(e) => setScope2MarketText(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-[#11181C] dark:text-white disabled:opacity-60"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-300 font-medium">
+                  <span className="text-[#2C363C] dark:text-slate-300 font-medium">
                     Annual Revenue (€ EUR)
                   </span>
                   <input
@@ -586,7 +605,7 @@ export function SettingsPage({
                     disabled={!isOwner}
                     value={annualRevenueText}
                     onChange={(e) => setAnnualRevenueText(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white disabled:opacity-60"
+                    className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-[#11181C] dark:text-white disabled:opacity-60"
                   />
                 </label>
               </div>
@@ -594,7 +613,7 @@ export function SettingsPage({
               {/* Target Sales Markets & Regional Compliance Packs */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-200">
+                  <div className="text-xs font-semibold text-[#11181C] dark:text-slate-200">
                     Target Sales / Export Markets
                   </div>
                   <div className="space-y-1.5">
@@ -603,7 +622,7 @@ export function SettingsPage({
                       return (
                         <label
                           key={opt.id}
-                          className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer"
+                          className="flex items-center gap-2 text-xs text-[#2C363C] dark:text-slate-300 cursor-pointer"
                         >
                           <input
                             type="checkbox"
@@ -616,7 +635,7 @@ export function SettingsPage({
                                   : [...prev, opt.id],
                               )
                             }
-                            className="rounded border-slate-700 bg-slate-950 accent-emerald-500"
+                            className="rounded border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 accent-emerald-500"
                           />
                           <span>{opt.label}</span>
                         </label>
@@ -626,7 +645,7 @@ export function SettingsPage({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-200">
+                  <div className="text-xs font-semibold text-[#11181C] dark:text-slate-200">
                     Regional Compliance Packs
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -646,8 +665,8 @@ export function SettingsPage({
                           }
                           className={`rounded-lg border px-2.5 py-1 text-xs transition cursor-pointer disabled:opacity-60 ${
                             active
-                              ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
-                              : "border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700"
+                              ? "border-[#B3DFD0] dark:border-emerald-500/50 bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300"
+                              : "border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 text-[#59656C] dark:text-slate-400 hover:border-[#C7CDC5] dark:hover:border-slate-700"
                           }`}
                         >
                           {pack.label}
@@ -660,7 +679,7 @@ export function SettingsPage({
 
               {/* ESG Badges */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-slate-200">
+                <div className="text-xs font-semibold text-[#11181C] dark:text-slate-200">
                   ESG &amp; Sustainability Certifications
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -680,8 +699,8 @@ export function SettingsPage({
                         }
                         className={`rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer disabled:opacity-60 ${
                           active
-                            ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
-                            : "border-slate-800 bg-slate-950 text-slate-400"
+                            ? "border-[#B3DFD0] dark:border-emerald-500/50 bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300"
+                            : "border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950 text-[#59656C] dark:text-slate-400"
                         }`}
                       >
                         {badge}
@@ -696,7 +715,7 @@ export function SettingsPage({
                       value={customBadge}
                       onChange={(e) => setCustomBadge(e.target.value)}
                       placeholder="Add custom certification..."
-                      className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-white"
+                      className="flex-1 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1 text-xs text-[#11181C] dark:text-white"
                     />
                     <button
                       type="button"
@@ -707,7 +726,7 @@ export function SettingsPage({
                         }
                         setCustomBadge("");
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#ECEEEB] dark:bg-slate-800 px-2.5 py-1 text-xs text-[#11181C] dark:text-slate-200 cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Add
@@ -717,14 +736,14 @@ export function SettingsPage({
               </div>
 
               {/* Alternative Directory Opt-In */}
-              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2.5">
-                <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+              <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/70 p-3.5 space-y-2.5">
+                <label className="flex items-center gap-2 text-xs text-[#11181C] dark:text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     disabled={!isOwner}
                     checked={openToNewBuyers}
                     onChange={(e) => setOpenToNewBuyers(e.target.checked)}
-                    className="rounded border-slate-700 bg-slate-950 accent-emerald-500"
+                    className="rounded border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 accent-emerald-500"
                   />
                   <span className="font-medium">
                     Opt in to Kulgo Alternative Supplier Directory
@@ -736,7 +755,7 @@ export function SettingsPage({
                   value={capabilitiesText}
                   onChange={(e) => setCapabilitiesText(e.target.value)}
                   placeholder="Comma-separated capabilities (e.g., CNC Machining, PCB Assembly)"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white disabled:opacity-60"
+                  className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white disabled:opacity-60"
                 />
               </div>
 
@@ -744,7 +763,7 @@ export function SettingsPage({
                 <button
                   type="submit"
                   disabled={!isOwner || savingOrg}
-                  className="rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 px-4 py-2 text-xs font-semibold text-slate-950 cursor-pointer"
+                  className="rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-40 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer"
                 >
                   {savingOrg ? "Saving..." : "Save Org Settings"}
                 </button>
@@ -780,26 +799,26 @@ export function SettingsPage({
             {/* Alert Channels Card */}
             <form
               onSubmit={(e) => void handleSaveAlerts(e)}
-              className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-3 text-xs"
+              className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-5 space-y-3 text-xs"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Bell className="h-4 w-4 text-amber-400" />
+                <h3 className="text-sm font-semibold text-[#11181C] dark:text-white flex items-center gap-2">
+                  <Bell className="h-4 w-4 text-[#9A5B00] dark:text-amber-400" />
                   Live Disruption Alert Channels
                 </h3>
                 {alertsSaved && (
-                  <span className="text-emerald-300 text-xs">
+                  <span className="text-[#046C4E] dark:text-emerald-300 text-xs">
                     Alert preferences saved.
                   </span>
                 )}
               </div>
               {alertsError && (
-                <div className="text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                <div className="text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded-lg px-3 py-2">
                   {alertsError}
                 </div>
               )}
               <div className="flex flex-wrap gap-4">
-                <label className="flex items-center gap-2 text-slate-300">
+                <label className="flex items-center gap-2 text-[#2C363C] dark:text-slate-300">
                   <input
                     type="checkbox"
                     disabled={!isOwner}
@@ -809,7 +828,7 @@ export function SettingsPage({
                   />
                   Instant RED Email Alerts
                 </label>
-                <label className="flex items-center gap-2 text-slate-300">
+                <label className="flex items-center gap-2 text-[#2C363C] dark:text-slate-300">
                   <input
                     type="checkbox"
                     disabled={!isOwner}
@@ -827,7 +846,7 @@ export function SettingsPage({
                   value={alertRecipientsText}
                   onChange={(e) => setAlertRecipientsText(e.target.value)}
                   placeholder="Alert recipient emails (comma-separated)"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white disabled:opacity-60"
+                  className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-[#11181C] dark:text-white disabled:opacity-60"
                 />
                 <input
                   type="url"
@@ -835,7 +854,7 @@ export function SettingsPage({
                   value={webhookUrlText}
                   onChange={(e) => setWebhookUrlText(e.target.value)}
                   placeholder="Webhook URL (https://...)"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white disabled:opacity-60"
+                  className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-[#11181C] dark:text-white disabled:opacity-60"
                 />
                 <input
                   type="password"
@@ -847,14 +866,14 @@ export function SettingsPage({
                       ? "Webhook secret configured (leave blank to keep)"
                       : "Optional HMAC webhook secret"
                   }
-                  className="md:col-span-2 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white disabled:opacity-60"
+                  className="md:col-span-2 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-[#11181C] dark:text-white disabled:opacity-60"
                 />
               </div>
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={!isOwner || savingAlerts}
-                  className="rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 px-3.5 py-1.5 text-xs font-semibold text-amber-200 cursor-pointer"
+                  className="rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-[#FEF7E6] dark:bg-amber-500/15 hover:bg-[#FDF0D5] dark:hover:bg-amber-500/25 disabled:opacity-40 px-3.5 py-1.5 text-xs font-semibold text-[#9A5B00] dark:text-amber-200 cursor-pointer"
                 >
                   {savingAlerts ? "Saving..." : "Save Alert Channels"}
                 </button>
@@ -865,16 +884,16 @@ export function SettingsPage({
 
         {/* TAB 3: Team Members & RBAC */}
         {activeTab === "team" && (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-4">
+          <section className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+              <h2 className="text-sm font-semibold text-[#11181C] dark:text-white flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#046C4E] dark:text-emerald-400" />
                 Team Members
               </h2>
               <button
                 type="button"
                 onClick={() => void loadMembers()}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-300 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs text-[#2C363C] dark:text-slate-300 cursor-pointer"
               >
                 <RefreshCw className="h-3 w-3" />
                 Refresh
@@ -882,23 +901,23 @@ export function SettingsPage({
             </div>
 
             {memberBanner && (
-              <div className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">
+              <div className="text-xs text-[#046C4E] dark:text-emerald-300 bg-[#E6F4EF] dark:bg-emerald-500/10 border border-[#B3DFD0] dark:border-emerald-500/30 rounded-lg px-3 py-2">
                 {memberBanner}
               </div>
             )}
             {membersError && (
-              <div className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+              <div className="text-xs text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded-lg px-3 py-2">
                 {membersError}
               </div>
             )}
 
             {loadingMembers ? (
-              <div className="flex items-center gap-2 text-xs text-slate-400 py-4">
+              <div className="flex items-center gap-2 text-xs text-[#59656C] dark:text-slate-400 py-4">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Loading team members...
               </div>
             ) : (
-              <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/70">
+              <div className="divide-y divide-[#E2E5E1] dark:divide-slate-800 rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/70">
                 {members.map((member) => {
                   const isLastOwner = member.role === "OWNER" && ownerCount <= 1;
                   const isSelf = member.userId === currentUser.userId;
@@ -908,15 +927,15 @@ export function SettingsPage({
                       className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="min-w-0">
-                        <div className="font-medium text-white truncate">
+                        <div className="font-medium text-[#11181C] dark:text-white truncate">
                           {member.email}
                           {isSelf && (
-                            <span className="ml-2 text-[10px] text-slate-400">
+                            <span className="ml-2 text-[10px] text-[#59656C] dark:text-slate-400">
                               (you)
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[10px] text-[#59656C] dark:text-slate-500">
                           Joined {member.createdAt.slice(0, 10)}
                         </div>
                       </div>
@@ -924,8 +943,8 @@ export function SettingsPage({
                         <span
                           className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${
                             member.role === "OWNER"
-                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
-                              : "bg-slate-800 text-slate-300 border-slate-700"
+                              ? "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border-[#B3DFD0] dark:border-emerald-500/35"
+                              : "bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300 border-[#C7CDC5] dark:border-slate-700"
                           }`}
                         >
                           {member.role}
@@ -940,7 +959,7 @@ export function SettingsPage({
                                 : `Remove ${member.email}`
                             }
                             onClick={() => void handleRemoveMember(member)}
-                            className="inline-flex items-center gap-1 rounded border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 disabled:opacity-40 px-2 py-1 text-[11px] text-red-300 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded border border-[#F6C8C4] dark:border-red-500/30 bg-[#FDF2F2] dark:bg-red-500/10 hover:bg-[#FCE8E6] dark:hover:bg-red-500/20 disabled:opacity-40 px-2 py-1 text-[11px] text-[#B42318] dark:text-red-300 cursor-pointer"
                           >
                             <Trash2 className="h-3 w-3" />
                             Remove
@@ -956,10 +975,10 @@ export function SettingsPage({
             {isOwner && (
               <form
                 onSubmit={(e) => void handleAddMember(e)}
-                className="rounded-xl border border-slate-800 bg-slate-950/80 p-4 space-y-3 text-xs"
+                className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/80 p-4 space-y-3 text-xs"
               >
-                <div className="font-semibold text-slate-200 flex items-center gap-1.5">
-                  <UserPlus className="h-3.5 w-3.5 text-sky-400" />
+                <div className="font-semibold text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+                  <UserPlus className="h-3.5 w-3.5 text-sky-800 dark:text-sky-400" />
                   Add Team Member
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -970,7 +989,7 @@ export function SettingsPage({
                     value={newMemberEmail}
                     onChange={(e) => setNewMemberEmail(e.target.value)}
                     placeholder="colleague@company.com"
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[#11181C] dark:text-white"
                   />
                   <input
                     type="password"
@@ -980,13 +999,13 @@ export function SettingsPage({
                     value={newMemberPassword}
                     onChange={(e) => setNewMemberPassword(e.target.value)}
                     placeholder="Temporary password (10+ chars)"
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[#11181C] dark:text-white"
                   />
                   <select
                     aria-label="New member role"
                     value={newMemberRole}
                     onChange={(e) => setNewMemberRole(e.target.value as UserRole)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[#11181C] dark:text-white"
                   >
                     <option value="MEMBER">MEMBER</option>
                     <option value="OWNER">OWNER</option>
@@ -996,7 +1015,7 @@ export function SettingsPage({
                   <button
                     type="submit"
                     disabled={addingMember}
-                    className="rounded-lg bg-sky-500 hover:bg-sky-400 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                    className="rounded-lg bg-sky-700 hover:bg-sky-800 dark:bg-sky-500 dark:hover:bg-sky-400 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                   >
                     {addingMember ? "Adding..." : "Add Member"}
                   </button>
@@ -1008,10 +1027,10 @@ export function SettingsPage({
 
         {/* TAB 4: Compliance Audit Log (OWNER-only) */}
         {activeTab === "audit" && isOwner && (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-4">
+          <section className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                <ScrollText className="h-4 w-4 text-violet-400" />
+              <h2 className="text-sm font-semibold text-[#11181C] dark:text-white flex items-center gap-2">
+                <ScrollText className="h-4 w-4 text-violet-800 dark:text-violet-400" />
                 Audit Log
               </h2>
               <div className="flex items-center gap-2">
@@ -1019,7 +1038,7 @@ export function SettingsPage({
                   aria-label="Filter audit actions"
                   value={auditActionFilter}
                   onChange={(e) => setAuditActionFilter(e.target.value)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200"
+                  className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1 text-xs text-[#11181C] dark:text-slate-200"
                 >
                   <option value="ALL">All Actions</option>
                   {Object.keys(AUDIT_ACTION_BADGE_STYLES).map((action) => (
@@ -1031,7 +1050,7 @@ export function SettingsPage({
                 <button
                   type="button"
                   onClick={() => void loadAuditLog()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs text-[#2C363C] dark:text-slate-300 cursor-pointer"
                 >
                   <RefreshCw className="h-3 w-3" />
                   Refresh
@@ -1040,24 +1059,24 @@ export function SettingsPage({
             </div>
 
             {auditError && (
-              <div className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+              <div className="text-xs text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded-lg px-3 py-2">
                 {auditError}
               </div>
             )}
 
             {loadingAudit ? (
-              <div className="flex items-center gap-2 text-xs text-slate-400 py-4">
+              <div className="flex items-center gap-2 text-xs text-[#59656C] dark:text-slate-400 py-4">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Loading compliance audit log...
               </div>
             ) : filteredAuditEvents.length === 0 ? (
-              <div className="text-xs text-slate-500 py-6 text-center">
+              <div className="text-xs text-[#59656C] dark:text-slate-500 py-6 text-center">
                 No audit events recorded yet.
               </div>
             ) : (
               <ul
                 aria-label="Compliance audit events"
-                className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/70"
+                className="divide-y divide-[#E2E5E1] dark:divide-slate-800 rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/70"
               >
                 {filteredAuditEvents.map((ev) => (
                   <li
@@ -1069,18 +1088,18 @@ export function SettingsPage({
                         <span
                           className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
                             AUDIT_ACTION_BADGE_STYLES[ev.action] ??
-                            "bg-slate-800 border-slate-700 text-slate-300"
+                            "bg-[#ECEEEB] dark:bg-slate-800 border-[#C7CDC5] dark:border-slate-700 text-[#2C363C] dark:text-slate-300"
                           }`}
                         >
                           {ev.action}
                         </span>
-                        <span className="text-slate-200">{ev.summary}</span>
+                        <span className="text-[#11181C] dark:text-slate-200">{ev.summary}</span>
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[10px] text-[#59656C] dark:text-slate-500">
                         Actor: {ev.actorEmail}
                       </div>
                     </div>
-                    <div className="text-[10px] font-mono text-slate-500 shrink-0">
+                    <div className="text-[10px] font-mono text-[#59656C] dark:text-slate-500 shrink-0">
                       {formatAuditTimestamp(ev.createdAt)}
                     </div>
                   </li>

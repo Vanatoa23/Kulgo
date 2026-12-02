@@ -632,23 +632,23 @@ export function NodeInspectorDrawer({
 
   const roleBadgeClass =
     role === "OWN"
-      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
+      ? "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border-[#B3DFD0] dark:border-emerald-500/35"
       : role === "CLIENT"
-        ? "bg-indigo-500/15 text-indigo-300 border-indigo-500/35"
-        : "bg-sky-500/15 text-sky-300 border-sky-500/35";
+        ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/35"
+        : "bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-500/35";
 
   return (
     <aside
       aria-label={`Inspector for ${facility.name}`}
       data-testid="node-inspector-drawer"
-      className={`w-full max-w-[440px] shrink-0 border-l border-slate-800 bg-slate-950/98 flex flex-col h-full overflow-hidden shadow-2xl ${
+      className={`w-full max-w-[440px] shrink-0 border-l border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950/98 flex flex-col h-full overflow-hidden shadow-2xl ${
         overlayBelowWide
           ? "max-[1599px]:absolute max-[1599px]:inset-y-0 max-[1599px]:right-0 max-[1599px]:z-30 max-[1599px]:shadow-[-12px_0_32px_rgba(0,0,0,0.55)]"
           : ""
       }`}
     >
       {/* Header */}
-      <div className="px-4 py-3.5 border-b border-slate-800 flex items-start justify-between gap-3">
+      <div className="px-4 py-3.5 border-b border-[#E2E5E1] dark:border-slate-800 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span
@@ -656,21 +656,21 @@ export function NodeInspectorDrawer({
             >
               {role === "OWN" ? "Own Facility" : role}
             </span>
-            <span className="text-[10px] font-mono text-slate-400">
+            <span className="text-[10px] font-mono text-[#59656C] dark:text-slate-400">
               {facility.countryCode} · {facility.kind}
             </span>
             {facility.isPartnerVerified && (
-              <span className="inline-flex items-center gap-1 text-[10px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 rounded">
+              <span className="inline-flex items-center gap-1 text-[10px] text-[#046C4E] dark:text-emerald-300 bg-[#E6F4EF] dark:bg-emerald-500/10 border border-[#B3DFD0] dark:border-emerald-500/30 px-1.5 py-0.5 rounded">
                 <CheckCircle2 className="h-3 w-3" />
                 Verified
               </span>
             )}
           </div>
-          <h2 className="text-sm font-bold text-white truncate mt-1">
+          <h2 className="text-sm font-bold text-[#11181C] dark:text-white truncate mt-1">
             {facility.name}
           </h2>
           {facility.sector && (
-            <p className="text-[11px] text-slate-400 truncate">
+            <p className="text-[11px] text-[#59656C] dark:text-slate-400 truncate">
               {facility.sector}
             </p>
           )}
@@ -679,28 +679,28 @@ export function NodeInspectorDrawer({
           type="button"
           aria-label="Close inspector"
           onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+          className="p-1.5 rounded-lg text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       {/* Quick Action Bar */}
-      <div className="px-4 py-2 border-b border-slate-800/80 flex items-center gap-2 flex-wrap bg-slate-900/40">
+      <div className="px-4 py-2 border-b border-[#E2E5E1] dark:border-slate-800/80 flex items-center gap-2 flex-wrap bg-white dark:bg-slate-900/40">
         <button
           type="button"
           onClick={() => onViewOnMap(facility.facilityId)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-2.5 py-1 text-[11px] text-[#11181C] dark:text-slate-200 cursor-pointer"
         >
-          <Compass className="h-3.5 w-3.5 text-emerald-400" />
+          <Compass className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
           Focus on Map
         </button>
         <button
           type="button"
           onClick={() => setEditingNode((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-2.5 py-1 text-[11px] text-[#11181C] dark:text-slate-200 cursor-pointer"
         >
-          <SlidersHorizontal className="h-3.5 w-3.5 text-sky-400" />
+          <SlidersHorizontal className="h-3.5 w-3.5 text-sky-800 dark:text-sky-400" />
           {editingNode ? "Cancel Edit" : "Edit Details"}
         </button>
         {role === "SUPPLIER" && (
@@ -712,7 +712,7 @@ export function NodeInspectorDrawer({
                 ? onOpenFacilityAlternatives(facility.facilityId, facility.name)
                 : onOpenDirectory(facility.sector ?? undefined)
             }
-            className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 px-2.5 py-1 text-[11px] font-medium text-sky-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 dark:border-sky-500/35 bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:text-sky-200 cursor-pointer"
           >
             <Search className="h-3.5 w-3.5" />
             {alternativesError
@@ -736,13 +736,13 @@ export function NodeInspectorDrawer({
         {editingNode && (
           <form
             onSubmit={(e) => void handleSaveNode(e)}
-            className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-2.5"
+            className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3 space-y-2.5"
           >
-            <div className="text-xs font-semibold text-slate-200">
+            <div className="text-xs font-semibold text-[#11181C] dark:text-slate-200">
               Edit Node Profile
             </div>
             {nodeError && (
-              <div className="text-[11px] text-red-300 bg-red-500/10 border border-red-500/30 rounded px-2 py-1">
+              <div className="text-[11px] text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded px-2 py-1">
                 {nodeError}
               </div>
             )}
@@ -752,14 +752,14 @@ export function NodeInspectorDrawer({
                 aria-label="Edit facility name"
                 value={nodeName}
                 onChange={(e) => setNodeName(e.target.value)}
-                className="col-span-2 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                className="col-span-2 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
               />
               <CountrySelect
                 ariaLabel="Edit country code"
                 value={nodeCountry}
                 onChange={setNodeCountry}
                 required
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
               />
               <select
                 aria-label="Edit facility role"
@@ -767,7 +767,7 @@ export function NodeInspectorDrawer({
                 onChange={(e) =>
                   setNodeRole(e.target.value as FacilityRelationshipRole)
                 }
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
               >
                 <option value="SUPPLIER">Supplier</option>
                 <option value="OWN">Own Facility</option>
@@ -777,7 +777,7 @@ export function NodeInspectorDrawer({
                 aria-label="Edit facility kind"
                 value={nodeKind}
                 onChange={(e) => setNodeKind(e.target.value as FacilityKind)}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
               >
                 {FACILITY_KINDS.map((k) => (
                   <option key={k} value={k}>
@@ -791,7 +791,7 @@ export function NodeInspectorDrawer({
                 value={nodeSector}
                 onChange={(e) => setNodeSector(e.target.value)}
                 placeholder="Sector (optional)"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
               />
             </div>
             <div className="flex items-center justify-between pt-1">
@@ -802,7 +802,7 @@ export function NodeInspectorDrawer({
                   const ok = await onDeleteFacility(facility.facilityId);
                   if (ok) onClose();
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 px-2.5 py-1 text-[11px] text-red-300 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md border border-[#F6C8C4] dark:border-red-500/35 bg-[#FDF2F2] dark:bg-red-500/10 hover:bg-[#FCE8E6] dark:hover:bg-red-500/20 px-2.5 py-1 text-[11px] text-[#B42318] dark:text-red-300 cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" />
                 Delete Node
@@ -810,7 +810,7 @@ export function NodeInspectorDrawer({
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-md bg-emerald-500 hover:bg-emerald-400 px-3 py-1 text-xs font-semibold text-slate-950 cursor-pointer disabled:opacity-50"
+                className="rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-3 py-1 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer disabled:opacity-50"
               >
                 Save Node
               </button>
@@ -822,18 +822,18 @@ export function NodeInspectorDrawer({
         {splitGroups.length > 0 && (
           <section
             data-testid="allocation-splits-section"
-            className="rounded-xl border border-emerald-500/30 bg-slate-900/70 p-3 space-y-3"
+            className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/30 bg-white dark:bg-slate-900/70 p-3 space-y-3"
           >
             <div>
-              <h3 className="text-xs font-semibold text-emerald-300">
+              <h3 className="text-xs font-semibold text-[#046C4E] dark:text-emerald-300">
                 Destination Allocation Splits
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                 Distribute shipments across destinations. Splits must total 100%.
               </p>
             </div>
             {splitNotice && (
-              <div className="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded px-2 py-1">
+              <div className="text-[11px] text-[#046C4E] dark:text-emerald-300 bg-[#E6F4EF] dark:bg-emerald-500/10 border border-[#B3DFD0] dark:border-emerald-500/30 rounded px-2 py-1">
                 {splitNotice}
               </div>
             )}
@@ -848,18 +848,18 @@ export function NodeInspectorDrawer({
               return (
                 <div
                   key={group.key}
-                  className="rounded-lg border border-slate-800 bg-slate-950/80 p-2.5 space-y-2.5"
+                  className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/80 p-2.5 space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-slate-200 truncate">
+                    <span className="text-[11px] font-semibold text-[#11181C] dark:text-slate-200 truncate">
                       {group.label}
                     </span>
                     <span
                       data-testid="split-total-badge"
                       className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
                         isValid
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : "bg-red-500/15 text-red-300"
+                          ? "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300"
+                          : "bg-[#FDF2F2] dark:bg-red-500/15 text-[#B42318] dark:text-red-300"
                       }`}
                     >
                       Total: {Math.round(totalPct)}%
@@ -867,7 +867,7 @@ export function NodeInspectorDrawer({
                   </div>
 
                   {/* Visual stacked bar */}
-                  <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden flex">
+                  <div className="h-2.5 w-full rounded-full bg-[#ECEEEB] dark:bg-slate-800 overflow-hidden flex">
                     {group.lanes.map((lane, idx) => {
                       const pct = Math.max(
                         0,
@@ -898,13 +898,13 @@ export function NodeInspectorDrawer({
                             <span
                               className={`h-2 w-2 rounded-full shrink-0 ${SPLIT_BAR_COLORS[idx % SPLIT_BAR_COLORS.length]}`}
                             />
-                            <span className="text-slate-200 truncate">
+                            <span className="text-[#11181C] dark:text-slate-200 truncate">
                               {dest?.name ?? "Destination"}
                             </span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             {derivedVol && (
-                              <span className="text-[10px] font-mono text-slate-400">
+                              <span className="text-[10px] font-mono text-[#59656C] dark:text-slate-400">
                                 {derivedVol} {lane.volumeUnit}
                               </span>
                             )}
@@ -921,9 +921,9 @@ export function NodeInspectorDrawer({
                                   [lane.laneId]: Number(e.target.value),
                                 }))
                               }
-                              className="w-14 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-right font-mono text-xs text-white"
+                              className="w-14 rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-right font-mono text-xs text-[#11181C] dark:text-white"
                             />
-                            <span className="text-slate-400">%</span>
+                            <span className="text-[#59656C] dark:text-slate-400">%</span>
                           </div>
                         </div>
                       );
@@ -932,11 +932,11 @@ export function NodeInspectorDrawer({
 
                   <div className="flex items-center justify-between pt-1">
                     {!isValid ? (
-                      <span className="text-[10px] text-red-300">
+                      <span className="text-[10px] text-[#B42318] dark:text-red-300">
                         Adjust values to sum to 100%.
                       </span>
                     ) : (
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                         Auto-updates per-lane derived volumes.
                       </span>
                     )}
@@ -944,7 +944,7 @@ export function NodeInspectorDrawer({
                       type="button"
                       disabled={!isValid || busy || splitSavingKey === group.key}
                       onClick={() => void handleSaveSplitGroup(group.key, group.lanes)}
-                      className="rounded-md bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 px-2.5 py-1 text-[11px] font-semibold text-slate-950 cursor-pointer"
+                      className="rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-40 px-2.5 py-1 text-[11px] font-semibold text-white dark:text-slate-950 cursor-pointer"
                     >
                       {splitSavingKey === group.key ? "Saving..." : "Save Split"}
                     </button>
@@ -958,14 +958,14 @@ export function NodeInspectorDrawer({
         {/* Connected Routes & Commercial Contracts */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold text-slate-200">
+            <h3 className="text-xs font-semibold text-[#11181C] dark:text-slate-200">
               Connected Routes ({connectedLanes.length})
             </h3>
             <button
               type="button"
               data-testid="add-route-btn"
               onClick={() => setAddingRoute((prev) => !prev)}
-              className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-1 text-[11px] font-medium text-emerald-300 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border border-[#B3DFD0] dark:border-emerald-500/40 bg-[#E6F4EF] dark:bg-emerald-500/10 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/20 px-2 py-1 text-[11px] font-medium text-[#046C4E] dark:text-emerald-300 cursor-pointer"
             >
               <Plus className="h-3 w-3" />
               Add Route
@@ -976,15 +976,15 @@ export function NodeInspectorDrawer({
           {addingRoute && (
             <form
               onSubmit={(e) => void handleCreateRoute(e)}
-              className="rounded-xl border border-emerald-500/35 bg-slate-900/90 p-3 space-y-2.5 text-xs"
+              className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/35 bg-white dark:bg-slate-900/90 p-3 space-y-2.5 text-xs"
             >
-              <div className="font-semibold text-emerald-300 text-[11px]">
+              <div className="font-semibold text-[#046C4E] dark:text-emerald-300 text-[11px]">
                 {role === "CLIENT"
                   ? "Link Supplying Own Facility"
                   : "Add Outgoing Route"}
               </div>
               {routeError && (
-                <div className="text-[11px] text-red-300 bg-red-500/10 border border-red-500/30 rounded px-2 py-1">
+                <div className="text-[11px] text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded px-2 py-1">
                   {routeError}
                 </div>
               )}
@@ -993,7 +993,7 @@ export function NodeInspectorDrawer({
                   aria-label="Route connected facility"
                   value={routeTargetId}
                   onChange={(e) => setRouteTargetId(e.target.value)}
-                  className="col-span-2 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                  className="col-span-2 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                 >
                   <option value="">
                     {role === "CLIENT"
@@ -1018,7 +1018,7 @@ export function NodeInspectorDrawer({
                           const inp = inputsById.get(e.target.value);
                           if (inp) setRouteCategory(inp.category);
                         }}
-                        className="flex-1 min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                        className="flex-1 min-w-0 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                       >
                         <option value="">Material / Input (optional)</option>
                         {inputs.map((inp) => (
@@ -1038,7 +1038,7 @@ export function NodeInspectorDrawer({
                               prev === "add-route" ? null : "add-route",
                             );
                           }}
-                          className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 px-2 py-1.5 text-[11px] font-medium text-sky-200 cursor-pointer"
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-sky-200 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 px-2 py-1.5 text-[11px] font-medium text-sky-800 dark:text-sky-200 cursor-pointer"
                         >
                           <Plus className="h-3 w-3" />
                           New
@@ -1049,15 +1049,15 @@ export function NodeInspectorDrawer({
                     {inlineMatTarget === "add-route" && onCreateSupplyInput && (
                       <div
                         data-testid="inline-material-creator"
-                        className="rounded-lg border border-sky-500/35 bg-slate-950/95 p-2.5 space-y-2"
+                        className="rounded-lg border border-sky-200 dark:border-sky-500/35 bg-[#F9FAF8] dark:bg-slate-950/95 p-2.5 space-y-2"
                       >
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-800 dark:text-sky-300">
                           Create &amp; Link New Material
                         </div>
                         {inlineMatError && (
                           <div
                             role="alert"
-                            className="text-[11px] text-red-300 bg-red-500/10 border border-red-500/30 rounded px-2 py-1"
+                            className="text-[11px] text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded px-2 py-1"
                           >
                             {inlineMatError}
                           </div>
@@ -1075,7 +1075,7 @@ export function NodeInspectorDrawer({
                               }
                             }}
                             placeholder="Material name *"
-                            className="col-span-2 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                            className="col-span-2 rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                           />
                           <input
                             type="text"
@@ -1092,7 +1092,7 @@ export function NodeInspectorDrawer({
                               }
                             }}
                             placeholder="Category * (e.g., Metals)"
-                            className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                            className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                           />
                           <select
                             aria-label="Inline new material unit"
@@ -1100,7 +1100,7 @@ export function NodeInspectorDrawer({
                             onChange={(e) =>
                               setInlineMatUnit(e.target.value as VolumeUnit)
                             }
-                            className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                            className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                           >
                             {VOLUME_UNITS.map((u) => (
                               <option key={u} value={u}>
@@ -1116,7 +1116,7 @@ export function NodeInspectorDrawer({
                               setInlineMatTarget(null);
                               setInlineMatError(null);
                             }}
-                            className="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300 cursor-pointer"
+                            className="rounded border border-[#C7CDC5] dark:border-slate-700 px-2 py-0.5 text-[10px] text-[#2C363C] dark:text-slate-300 cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -1127,7 +1127,7 @@ export function NodeInspectorDrawer({
                             onClick={() =>
                               void handleCreateInlineMaterial("add-route")
                             }
-                            className="rounded bg-sky-500 hover:bg-sky-400 px-2.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer disabled:opacity-50"
+                            className="rounded bg-sky-700 hover:bg-sky-800 dark:bg-sky-500 dark:hover:bg-sky-400 px-2.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer disabled:opacity-50"
                           >
                             {creatingInlineMat
                               ? "Creating..."
@@ -1145,13 +1145,13 @@ export function NodeInspectorDrawer({
                   value={routeCategory}
                   onChange={(e) => setRouteCategory(e.target.value)}
                   placeholder="Material / product category"
-                  className="col-span-2 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                  className="col-span-2 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                 />
                 <select
                   aria-label="Route transport mode"
                   value={routeMode}
                   onChange={(e) => setRouteMode(e.target.value as TransportMode)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                  className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                 >
                   {TRANSPORT_MODES.map((m) => (
                     <option key={m} value={m}>
@@ -1166,7 +1166,7 @@ export function NodeInspectorDrawer({
                   value={routeLeadTime}
                   onChange={(e) => setRouteLeadTime(e.target.value)}
                   placeholder="Lead time (days)"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                  className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                 />
                 <input
                   type="number"
@@ -1176,13 +1176,13 @@ export function NodeInspectorDrawer({
                   value={routeVolume}
                   onChange={(e) => setRouteVolume(e.target.value)}
                   placeholder="Annual volume (optional)"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                  className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                 />
                 <select
                   aria-label="Route volume unit"
                   value={routeUnit}
                   onChange={(e) => setRouteUnit(e.target.value as VolumeUnit)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                  className="rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                 >
                   {VOLUME_UNITS.map((u) => (
                     <option key={u} value={u}>
@@ -1198,21 +1198,21 @@ export function NodeInspectorDrawer({
                   value={routeSpend}
                   onChange={(e) => setRouteSpend(e.target.value)}
                   placeholder="Annual spend € (optional)"
-                  className="col-span-2 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                  className="col-span-2 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setAddingRoute(false)}
-                  className="rounded-md border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 cursor-pointer"
+                  className="rounded-md border border-[#C7CDC5] dark:border-slate-700 px-2.5 py-1 text-[11px] text-[#2C363C] dark:text-slate-300 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rounded-md bg-emerald-500 hover:bg-emerald-400 px-3 py-1 text-[11px] font-semibold text-slate-950 cursor-pointer disabled:opacity-50"
+                  className="rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-3 py-1 text-[11px] font-semibold text-white dark:text-slate-950 cursor-pointer disabled:opacity-50"
                 >
                   Save Route
                 </button>
@@ -1221,7 +1221,7 @@ export function NodeInspectorDrawer({
           )}
 
           {connectedLanes.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-800 p-4 text-center text-xs text-slate-400">
+            <div className="rounded-xl border border-dashed border-[#E2E5E1] dark:border-slate-800 p-4 text-center text-xs text-[#59656C] dark:text-slate-400">
               No routes connected yet. Click <strong>Add Route</strong> to link
               this facility to your network.
             </div>
@@ -1247,8 +1247,8 @@ export function NodeInspectorDrawer({
                     key={lane.laneId}
                     className={`rounded-xl border transition ${
                       isExpanded
-                        ? "border-slate-700 bg-slate-900/90"
-                        : "border-slate-800 bg-slate-900/40 hover:border-slate-700"
+                        ? "border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900/90"
+                        : "border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/40 hover:border-[#C7CDC5] dark:hover:border-slate-700"
                     }`}
                   >
                     <button
@@ -1261,21 +1261,21 @@ export function NodeInspectorDrawer({
                       className="w-full p-3 flex items-center justify-between gap-2 text-left cursor-pointer"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 text-xs font-medium text-white">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-[#11181C] dark:text-white">
                           <span className={`h-2 w-2 rounded-full shrink-0 ${riskDot}`} />
                           <span className="truncate">
                             {fromFac?.name ?? "Origin"}
                           </span>
-                          <ArrowRight className="h-3 w-3 text-slate-500 shrink-0" />
+                          <ArrowRight className="h-3 w-3 text-[#59656C] dark:text-slate-500 shrink-0" />
                           <span className="truncate">
                             {toFac?.name ?? "Destination"}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2">
+                        <div className="text-[11px] text-[#59656C] dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2">
                           <span>{linkedInput?.name ?? lane.materialCategory}</span>
                           <span>· {lane.transportMode}</span>
                           {lane.allocationSplitPct != null && (
-                            <span className="text-emerald-300 font-mono">
+                            <span className="text-[#046C4E] dark:text-emerald-300 font-mono">
                               {lane.allocationSplitPct}% split
                             </span>
                           )}
@@ -1287,14 +1287,14 @@ export function NodeInspectorDrawer({
                         </div>
                       </div>
                       {isExpanded ? (
-                        <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+                        <ChevronDown className="h-4 w-4 text-[#59656C] dark:text-slate-400 shrink-0" />
                       ) : (
-                        <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+                        <ChevronRight className="h-4 w-4 text-[#59656C] dark:text-slate-400 shrink-0" />
                       )}
                     </button>
 
                     {isExpanded && (
-                      <div className="px-3 pb-3 pt-1 border-t border-slate-800/80 space-y-3">
+                      <div className="px-3 pb-3 pt-1 border-t border-[#E2E5E1] dark:border-slate-800/80 space-y-3">
                         {/* Physical & Operational Attributes */}
                         <form
                           onSubmit={(e) => void handleSaveLaneDetails(e)}
@@ -1303,7 +1303,7 @@ export function NodeInspectorDrawer({
                           {/* Material / Input Assignment (Issue #87) */}
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between">
-                              <span className="text-[10px] text-slate-400">
+                              <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                                 Material / Input
                               </span>
                               {onCreateSupplyInput && (
@@ -1319,7 +1319,7 @@ export function NodeInspectorDrawer({
                                         : "edit-route",
                                     );
                                   }}
-                                  className="inline-flex items-center gap-0.5 text-[10px] text-sky-300 hover:text-sky-200 cursor-pointer"
+                                  className="inline-flex items-center gap-0.5 text-[10px] text-sky-800 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-200 cursor-pointer"
                                 >
                                   <Plus className="h-2.5 w-2.5" />
                                   New Material
@@ -1341,7 +1341,7 @@ export function NodeInspectorDrawer({
                                     setLaneMaterialCategory(inp.category);
                                   }
                                 }}
-                                className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-xs text-white"
+                                className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-1.5 py-1 text-xs text-[#11181C] dark:text-white"
                               >
                                 <option value="">
                                   Unlinked (category only)
@@ -1362,7 +1362,7 @@ export function NodeInspectorDrawer({
                                   setLaneMaterialCategory(e.target.value)
                                 }
                                 placeholder="Category *"
-                                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                                className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                               />
                             </div>
 
@@ -1370,15 +1370,15 @@ export function NodeInspectorDrawer({
                               onCreateSupplyInput && (
                                 <div
                                   data-testid="edit-route-inline-material-creator"
-                                  className="rounded-lg border border-sky-500/35 bg-slate-950/95 p-2 space-y-1.5"
+                                  className="rounded-lg border border-sky-200 dark:border-sky-500/35 bg-[#F9FAF8] dark:bg-slate-950/95 p-2 space-y-1.5"
                                 >
-                                  <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                                  <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-800 dark:text-sky-300">
                                     Create &amp; Assign Material
                                   </div>
                                   {inlineMatError && (
                                     <div
                                       role="alert"
-                                      className="text-[10px] text-red-300 bg-red-500/10 border border-red-500/30 rounded px-2 py-1"
+                                      className="text-[10px] text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded px-2 py-1"
                                     >
                                       {inlineMatError}
                                     </div>
@@ -1400,7 +1400,7 @@ export function NodeInspectorDrawer({
                                         }
                                       }}
                                       placeholder="Material name *"
-                                      className="col-span-2 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                                      className="col-span-2 rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                                     />
                                     <input
                                       type="text"
@@ -1419,7 +1419,7 @@ export function NodeInspectorDrawer({
                                         }
                                       }}
                                       placeholder="Category *"
-                                      className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                                      className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                                     />
                                     <select
                                       aria-label="Inline new material unit"
@@ -1429,7 +1429,7 @@ export function NodeInspectorDrawer({
                                           e.target.value as VolumeUnit,
                                         )
                                       }
-                                      className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                                      className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                                     >
                                       {VOLUME_UNITS.map((u) => (
                                         <option key={u} value={u}>
@@ -1445,7 +1445,7 @@ export function NodeInspectorDrawer({
                                         setInlineMatTarget(null);
                                         setInlineMatError(null);
                                       }}
-                                      className="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300 cursor-pointer"
+                                      className="rounded border border-[#C7CDC5] dark:border-slate-700 px-2 py-0.5 text-[10px] text-[#2C363C] dark:text-slate-300 cursor-pointer"
                                     >
                                       Cancel
                                     </button>
@@ -1458,7 +1458,7 @@ export function NodeInspectorDrawer({
                                           "edit-route",
                                         )
                                       }
-                                      className="rounded bg-sky-500 hover:bg-sky-400 px-2.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer disabled:opacity-50"
+                                      className="rounded bg-sky-700 hover:bg-sky-800 dark:bg-sky-500 dark:hover:bg-sky-400 px-2.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer disabled:opacity-50"
                                     >
                                       {creatingInlineMat
                                         ? "Creating..."
@@ -1471,7 +1471,7 @@ export function NodeInspectorDrawer({
 
                           <div className="grid grid-cols-3 gap-2">
                             <label className="space-y-1">
-                              <span className="text-[10px] text-slate-400">
+                              <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                                 Mode
                               </span>
                               <select
@@ -1481,7 +1481,7 @@ export function NodeInspectorDrawer({
                                     e.target.value as TransportMode,
                                   )
                                 }
-                                className="w-full rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-xs text-white"
+                                className="w-full rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-1.5 py-1 text-xs text-[#11181C] dark:text-white"
                               >
                                 {TRANSPORT_MODES.map((m) => (
                                   <option key={m} value={m}>
@@ -1491,7 +1491,7 @@ export function NodeInspectorDrawer({
                               </select>
                             </label>
                             <label className="space-y-1">
-                              <span className="text-[10px] text-slate-400">
+                              <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                                 Lead (d)
                               </span>
                               <input
@@ -1499,11 +1499,11 @@ export function NodeInspectorDrawer({
                                 min={0}
                                 value={laneLeadTime}
                                 onChange={(e) => setLaneLeadTime(e.target.value)}
-                                className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                                className="w-full rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                               />
                             </label>
                             <label className="space-y-1">
-                              <span className="text-[10px] text-slate-400">
+                              <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                                 Dist (km)
                               </span>
                               <input
@@ -1511,14 +1511,14 @@ export function NodeInspectorDrawer({
                                 min={0}
                                 value={laneDistance}
                                 onChange={(e) => setLaneDistance(e.target.value)}
-                                className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                                className="w-full rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                               />
                             </label>
                           </div>
 
                           <div className="grid grid-cols-3 gap-2">
                             <label className="space-y-1">
-                              <span className="text-[10px] text-slate-400">
+                              <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                                 Risk
                               </span>
                               <select
@@ -1526,7 +1526,7 @@ export function NodeInspectorDrawer({
                                 onChange={(e) =>
                                   setLaneRisk(e.target.value as RiskStatus)
                                 }
-                                className="w-full rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-xs text-white"
+                                className="w-full rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-1.5 py-1 text-xs text-[#11181C] dark:text-white"
                               >
                                 <option value="GREEN">GREEN</option>
                                 <option value="YELLOW">AMBER</option>
@@ -1534,7 +1534,7 @@ export function NodeInspectorDrawer({
                               </select>
                             </label>
                             <label className="col-span-2 space-y-1">
-                              <span className="text-[10px] text-slate-400">
+                              <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                                 Risk Reason
                               </span>
                               <input
@@ -1542,7 +1542,7 @@ export function NodeInspectorDrawer({
                                 value={laneRiskReason}
                                 onChange={(e) => setLaneRiskReason(e.target.value)}
                                 placeholder="Optional corridor note"
-                                className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                                className="w-full rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                               />
                             </label>
                           </div>
@@ -1551,7 +1551,7 @@ export function NodeInspectorDrawer({
                           <button
                             type="button"
                             onClick={() => setShowAdvancedLane((v) => !v)}
-                            className="text-[11px] text-slate-400 hover:text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                            className="text-[11px] text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200 inline-flex items-center gap-1 cursor-pointer"
                           >
                             {showAdvancedLane ? (
                               <ChevronDown className="h-3 w-3" />
@@ -1563,7 +1563,7 @@ export function NodeInspectorDrawer({
                           {showAdvancedLane && (
                             <div className="grid grid-cols-2 gap-2 pt-1">
                               <label className="space-y-1">
-                                <span className="text-[10px] text-slate-400">
+                                <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                                   Safety Stock (days)
                                 </span>
                                 <input
@@ -1573,11 +1573,11 @@ export function NodeInspectorDrawer({
                                   onChange={(e) =>
                                     setLaneSafetyStock(e.target.value)
                                   }
-                                  className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                                  className="w-full rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                                 />
                               </label>
                               <label className="space-y-1">
-                                <span className="text-[10px] text-slate-400">
+                                <span className="text-[10px] text-[#59656C] dark:text-slate-400">
                                   Defect Rate (%)
                                 </span>
                                 <input
@@ -1589,14 +1589,14 @@ export function NodeInspectorDrawer({
                                   onChange={(e) =>
                                     setLaneDefectRate(e.target.value)
                                   }
-                                  className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                                  className="w-full rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                                 />
                               </label>
                             </div>
                           )}
 
                           {laneSaveNotice && (
-                            <div className="text-[11px] text-emerald-300">
+                            <div className="text-[11px] text-[#046C4E] dark:text-emerald-300">
                               {laneSaveNotice}
                             </div>
                           )}
@@ -1606,7 +1606,7 @@ export function NodeInspectorDrawer({
                               type="button"
                               disabled={busy}
                               onClick={() => void onDeleteLane(lane.laneId)}
-                              className="inline-flex items-center gap-1 text-[11px] text-red-400 hover:text-red-300 cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] text-[#B42318] dark:text-red-400 hover:text-[#912018] dark:hover:text-red-300 cursor-pointer"
                             >
                               <Trash2 className="h-3 w-3" />
                               Remove Route
@@ -1614,7 +1614,7 @@ export function NodeInspectorDrawer({
                             <button
                               type="submit"
                               disabled={busy}
-                              className="rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer"
+                              className="rounded-md bg-[#ECEEEB] dark:bg-slate-800 hover:bg-[#E2E5E1] dark:hover:bg-slate-700 border border-[#C7CDC5] dark:border-slate-700 px-2.5 py-1 text-[11px] font-medium text-[#11181C] dark:text-white cursor-pointer"
                             >
                               Save Route
                             </button>
@@ -1642,13 +1642,13 @@ export function NodeInspectorDrawer({
         {role === "SUPPLIER" &&
           !facility.isPartnerVerified &&
           userRole === "OWNER" && (
-            <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-3 space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Mail className="h-3.5 w-3.5 text-emerald-400" />
+            <section className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-3 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#11181C] dark:text-slate-200">
+                <Mail className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
                 Verify Partner &amp; Unlock Tier-2 Risk
               </div>
               {pendingInvite ? (
-                <p className="text-[11px] text-amber-300">
+                <p className="text-[11px] text-[#9A5B00] dark:text-amber-300">
                   Invitation pending for {pendingInvite.inviteeEmail}.
                 </p>
               ) : (
@@ -1662,12 +1662,12 @@ export function NodeInspectorDrawer({
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
                     placeholder="supplier@company.com"
-                    className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                    className="flex-1 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
                   />
                   <button
                     type="submit"
                     disabled={busy}
-                    className="rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 px-2.5 py-1.5 text-xs font-medium text-emerald-200 cursor-pointer"
+                    className="rounded-lg bg-[#E6F4EF] dark:bg-emerald-500/20 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/30 border border-[#B3DFD0] dark:border-emerald-500/40 px-2.5 py-1.5 text-xs font-medium text-[#046C4E] dark:text-emerald-200 cursor-pointer"
                   >
                     Invite
                   </button>
@@ -1676,9 +1676,9 @@ export function NodeInspectorDrawer({
               {generatedInviteLink && (
                 <div
                   data-testid="partner-invite-link"
-                  className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2 space-y-1.5"
+                  className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 p-2 space-y-1.5"
                 >
-                  <div className="text-[11px] font-medium text-emerald-200">
+                  <div className="text-[11px] font-medium text-[#046C4E] dark:text-emerald-200">
                     Share this invite link with your partner (no email is sent automatically):
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -1687,7 +1687,7 @@ export function NodeInspectorDrawer({
                       readOnly
                       aria-label="Shareable partner invitation link"
                       value={generatedInviteLink}
-                      className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[10px] text-emerald-200"
+                      className="flex-1 rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 font-mono text-[10px] text-[#046C4E] dark:text-emerald-200"
                     />
                     <button
                       type="button"
@@ -1695,7 +1695,7 @@ export function NodeInspectorDrawer({
                         void navigator.clipboard?.writeText(generatedInviteLink);
                         setCopiedInviteLink(true);
                       }}
-                      className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/20 hover:bg-emerald-500/30 px-2 py-1 text-[10px] font-semibold text-emerald-200 cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 rounded border border-[#B3DFD0] dark:border-emerald-500/40 bg-[#E6F4EF] dark:bg-emerald-500/20 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/30 px-2 py-1 text-[10px] font-semibold text-[#046C4E] dark:text-emerald-200 cursor-pointer shrink-0"
                     >
                       <Copy className="h-3 w-3" />
                       {copiedInviteLink ? "Copied" : "Copy"}
@@ -1707,7 +1707,7 @@ export function NodeInspectorDrawer({
           )}
 
         {/* Coordinates Footer */}
-        <div className="text-[10px] font-mono text-slate-500 flex items-center gap-1.5 pt-2 border-t border-slate-800/80">
+        <div className="text-[10px] font-mono text-[#59656C] dark:text-slate-500 flex items-center gap-1.5 pt-2 border-t border-[#E2E5E1] dark:border-slate-800/80">
           <MapPin className="h-3 w-3" />
           <span>
             {facility.lat.toFixed(4)}, {facility.lng.toFixed(4)} (

@@ -70,25 +70,25 @@ export function TopContextBar({
     : inputs;
 
   return (
-    <header className="h-14 shrink-0 border-b border-slate-800/90 bg-kulgo-rail px-4 flex items-center justify-between gap-3 z-20">
+    <header className="h-14 shrink-0 border-b border-[#E2E5E1] dark:border-slate-800/90 bg-kulgo-rail px-4 flex items-center justify-between gap-3 z-20">
       {/* Left: Org Badge + Product/Material Filter Pills */}
       <div className="flex items-center gap-2.5 min-w-0">
-        <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-900/90 border border-slate-800 min-w-0">
-          <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-          <span className="text-xs font-semibold text-slate-100 truncate max-w-[180px]">
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-white border border-[#E2E5E1] dark:bg-slate-900/90 dark:border-slate-800 min-w-0">
+          <Building2 className="h-3.5 w-3.5 text-[#59656C] dark:text-slate-400 shrink-0" />
+          <span className="text-xs font-semibold text-[#11181C] dark:text-slate-100 truncate max-w-[180px]">
             {organization.name}
           </span>
           <span
             title={`Headquarters country: ${organization.countryCode}`}
-            className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded border border-slate-700/80 bg-slate-800/80 text-slate-300 shrink-0"
+            className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded border border-[#C7CDC5] bg-[#F4F5F3] text-[#11181C] dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 shrink-0"
           >
             {organization.countryCode}
           </span>
           <span
             className={`text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
               user.role === "OWNER"
-                ? "bg-emerald-500/12 text-emerald-300 border border-emerald-500/30"
-                : "bg-slate-800 text-slate-400 border border-slate-700"
+                ? "bg-[#E6F4EF] text-[#046C4E] border border-[#B3DFD0] dark:bg-emerald-500/12 dark:text-emerald-300 dark:border-emerald-500/30"
+                : "bg-[#F4F5F3] text-[#59656C] border border-[#E2E5E1] dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
             }`}
           >
             {user.role}
@@ -97,37 +97,37 @@ export function TopContextBar({
 
         {/* Product / Material Context Filter */}
         {(products.length > 0 || inputs.length > 0) && (
-          <div className="hidden md:flex items-center gap-1.5 bg-slate-900/80 border border-slate-800 rounded-md px-2 py-1">
-            <Filter className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+          <div className="hidden md:flex items-center gap-1.5 bg-white border border-[#E2E5E1] dark:bg-slate-900/80 dark:border-slate-800 rounded-md px-2 py-1">
+            <Filter className="h-3.5 w-3.5 text-[#59656C] dark:text-slate-500 shrink-0" />
             <select
               aria-label="Filter by product"
               value={activeProductId ?? ""}
               onChange={(e) => onSelectProduct(e.target.value || null)}
-              className="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer pr-1"
+              className="bg-transparent text-xs text-[#11181C] dark:text-slate-200 focus:outline-none cursor-pointer pr-1"
             >
-              <option value="" className="bg-kulgo-surface">
+              <option value="" className="bg-kulgo-surface text-kulgo-text-primary">
                 All Products
               </option>
               {products.map((p) => (
-                <option key={p.productId} value={p.productId} className="bg-kulgo-surface">
+                <option key={p.productId} value={p.productId} className="bg-kulgo-surface text-kulgo-text-primary">
                   {p.name}
                 </option>
               ))}
             </select>
             {visibleInputs.length > 0 && (
               <>
-                <span className="text-slate-700">/</span>
+                <span className="text-[#C7CDC5] dark:text-slate-700">/</span>
                 <select
                   aria-label="Filter by material"
                   value={activeInputId ?? ""}
                   onChange={(e) => onSelectInput(e.target.value || null)}
-                  className="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer pr-1"
+                  className="bg-transparent text-xs text-[#11181C] dark:text-slate-200 focus:outline-none cursor-pointer pr-1"
                 >
-                  <option value="" className="bg-kulgo-surface">
+                  <option value="" className="bg-kulgo-surface text-kulgo-text-primary">
                     All Materials
                   </option>
                   {visibleInputs.map((inp) => (
-                    <option key={inp.inputId} value={inp.inputId} className="bg-kulgo-surface">
+                    <option key={inp.inputId} value={inp.inputId} className="bg-kulgo-surface text-kulgo-text-primary">
                       {inp.name}
                     </option>
                   ))}
@@ -142,7 +142,7 @@ export function TopContextBar({
                   onSelectProduct(null);
                   onSelectInput(null);
                 }}
-                className="p-0.5 rounded text-slate-400 hover:text-white cursor-pointer"
+                className="p-0.5 rounded text-[#59656C] hover:text-[#11181C] dark:text-slate-400 dark:hover:text-white cursor-pointer"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -158,9 +158,9 @@ export function TopContextBar({
           <div
             role="group"
             aria-label="Commercial time view"
-            className="inline-flex items-center rounded-md border border-slate-800 bg-slate-900/90 p-0.5 text-[11px]"
+            className="inline-flex items-center rounded-md border border-[#E2E5E1] bg-white dark:border-slate-800 dark:bg-slate-900/90 p-0.5 text-[11px]"
           >
-            <span className="px-1.5 text-slate-500 flex items-center">
+            <span className="px-1.5 text-[#59656C] dark:text-slate-500 flex items-center">
               <Clock className="h-3 w-3" />
             </span>
             <button
@@ -169,8 +169,8 @@ export function TopContextBar({
               onClick={() => onChangeFinancialViewMode("RUN_RATE")}
               className={`px-2 py-1 rounded font-medium transition cursor-pointer ${
                 financialViewMode === "RUN_RATE"
-                  ? "bg-slate-800 text-slate-100 border border-slate-700"
-                  : "text-slate-400 hover:text-slate-200 border border-transparent"
+                  ? "bg-[#E6F4EF] text-[#046C4E] border border-[#B3DFD0] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700"
+                  : "text-[#59656C] hover:text-[#11181C] dark:text-slate-400 dark:hover:text-slate-200 border border-transparent"
               }`}
             >
               Current Run-Rate
@@ -181,8 +181,8 @@ export function TopContextBar({
               onClick={() => onChangeFinancialViewMode("PERIOD_WINDOW")}
               className={`px-2 py-1 rounded font-medium transition cursor-pointer ${
                 financialViewMode === "PERIOD_WINDOW"
-                  ? "bg-slate-800 text-slate-100 border border-slate-700"
-                  : "text-slate-400 hover:text-slate-200 border border-transparent"
+                  ? "bg-[#E6F4EF] text-[#046C4E] border border-[#B3DFD0] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700"
+                  : "text-[#59656C] hover:text-[#11181C] dark:text-slate-400 dark:hover:text-slate-200 border border-transparent"
               }`}
             >
               Period Window
@@ -195,13 +195,13 @@ export function TopContextBar({
                 onChange={(e) =>
                   onChangePeriodWindowPreset(e.target.value as PeriodWindowPreset)
                 }
-                className="ml-1 rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[11px] text-sky-200 focus:outline-none cursor-pointer"
+                className="ml-1 rounded bg-[#F4F5F3] border border-[#C7CDC5] text-[#046C4E] dark:bg-slate-800 dark:border-slate-700 dark:text-sky-200 px-1.5 py-0.5 text-[11px] focus:outline-none cursor-pointer"
               >
                 {PERIOD_WINDOW_PRESETS.map((preset) => (
                   <option
                     key={preset.id}
                     value={preset.id}
-                    className="bg-kulgo-surface text-slate-100"
+                    className="bg-kulgo-surface text-kulgo-text-primary"
                   >
                     {preset.shortLabel}
                   </option>
@@ -222,9 +222,9 @@ export function TopContextBar({
             type="button"
             onClick={onOpenAcceptInvite}
             title="Accept Partner Invite"
-            className="hidden lg:inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white transition cursor-pointer"
+            className="hidden lg:inline-flex items-center gap-1.5 rounded-md border border-[#E2E5E1] bg-white hover:bg-[#F9FAF8] hover:border-[#C7CDC5] text-[#11181C] dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 dark:hover:text-white px-2.5 py-1.5 text-xs transition cursor-pointer"
           >
-            <Link2 className="h-3.5 w-3.5 text-slate-400" />
+            <Link2 className="h-3.5 w-3.5 text-[#59656C] dark:text-slate-400" />
             <span>Accept Invite</span>
           </button>
         )}
@@ -237,12 +237,12 @@ export function TopContextBar({
           onClick={onToggleAlerts}
           className={`relative inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
             alertsOpen
-              ? "border-amber-500/45 bg-amber-500/12 text-amber-200"
+              ? "border-[#F2D59B] bg-[#FEF7E6] text-[#9A5B00] dark:border-amber-500/45 dark:bg-amber-500/12 dark:text-amber-200"
               : unreadRedCount > 0
-                ? "border-red-500/40 bg-red-500/10 text-red-200 hover:bg-red-500/15"
+                ? "border-[#F6C8C4] bg-[#FDF2F2] text-[#B42318] hover:bg-[#FCE8E6] dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200 dark:hover:bg-red-500/15"
                 : unreadAmberCount > 0
-                  ? "border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/15"
-                  : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                  ? "border-[#F2D59B] bg-[#FEF7E6] text-[#9A5B00] hover:bg-[#FDF0D5] dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-500/15"
+                  : "border-[#E2E5E1] bg-white text-[#11181C] hover:bg-[#F9FAF8] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           }`}
         >
           <Bell className="h-3.5 w-3.5" />
@@ -254,11 +254,11 @@ export function TopContextBar({
         </button>
 
         {/* User Email & Logout */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+        <div className="flex items-center gap-2 pl-2 border-l border-[#E2E5E1] dark:border-slate-800">
           <div
             title={user.email}
             aria-label={`Signed in as ${user.email}`}
-            className="hidden xl:flex h-7 w-7 rounded-full bg-emerald-500/15 border border-emerald-500/35 items-center justify-center text-[10px] font-semibold tracking-tight text-emerald-200 uppercase"
+            className="hidden xl:flex h-7 w-7 rounded-full bg-[#E6F4EF] border border-[#B3DFD0] text-[#046C4E] dark:bg-emerald-500/15 dark:border-emerald-500/35 dark:text-emerald-200 items-center justify-center text-[10px] font-semibold tracking-tight uppercase"
           >
             {user.email.slice(0, 2)}
           </div>
@@ -266,7 +266,7 @@ export function TopContextBar({
             type="button"
             disabled={loggingOut}
             onClick={onLogout}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-900 hover:bg-slate-800 hover:border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E5E1] bg-white hover:bg-[#F9FAF8] hover:border-[#C7CDC5] text-[#11181C] dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 dark:hover:border-slate-700 dark:text-slate-300 dark:hover:text-white px-2.5 py-1.5 text-xs transition cursor-pointer disabled:opacity-50"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Logout</span>

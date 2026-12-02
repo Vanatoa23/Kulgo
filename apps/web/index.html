@@ -1,8 +1,33 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        try {
+          var stored = window.localStorage.getItem("kulgo-theme");
+          var pref =
+            stored === "light" || stored === "dark" || stored === "system"
+              ? stored
+              : "dark";
+          var resolved =
+            pref === "system"
+              ? window.matchMedia &&
+                window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light"
+              : pref;
+          var root = document.documentElement;
+          root.classList.toggle("dark", resolved === "dark");
+          root.classList.toggle("light", resolved === "light");
+          root.dataset.theme = resolved;
+          root.style.colorScheme = resolved;
+        } catch (_err) {
+          // Default to dark fallback if storage/matchMedia unavailable
+        }
+      })();
+    </script>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -10,7 +35,7 @@
     />
     <title>Kulgo — Supply Chain Risk &amp; ESG Intelligence</title>
   </head>
-  <body class="bg-kulgo-canvas text-slate-100 antialiased selection:bg-emerald-500/25 selection:text-emerald-100">
+  <body class="bg-kulgo-canvas text-kulgo-text-primary antialiased selection:bg-emerald-500/25 selection:text-emerald-950 dark:selection:text-emerald-100">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
