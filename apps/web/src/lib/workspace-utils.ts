@@ -1,11 +1,13 @@
-import type {
-  Facility,
-  Product,
-  RiskSignal,
-  RiskStatus,
-  SupplyInput,
-  SupplyLane,
-  WorkspaceNetworkResponse,
+import {
+  resolveFacilityRole,
+  type Facility,
+  type FacilityRelationshipRole,
+  type Product,
+  type RiskSignal,
+  type RiskStatus,
+  type SupplyInput,
+  type SupplyLane,
+  type WorkspaceNetworkResponse,
 } from "@kulgo/shared";
 
 export type RgbColor = readonly [number, number, number];
@@ -534,6 +536,87 @@ export function buildRiskSignalPolygons(
   return polygons;
 }
 
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * Greedily selects non-overlapping facility labels in screen space, prioritizing
+ * the focused/hovered facility, own hubs, and facilities on elevated/critical lanes.
+ */
+export function selectNonOverlappingLabels(
+  markers: readonly FacilityMarkerDatum[],
+  project: (position: [number, number]) => ScreenPoint,
+  options: {
+    activeFocusId: string | null;
+    atRiskFacilityIds: ReadonlySet<string>;
+    paddingX?: number;
+    paddingY?: number;
+  },
+): FacilityMarkerDatum[] {
+  const {
+    activeFocusId,
+    atRiskFacilityIds,
+    paddingX = 8,
+    paddingY = 6,
+  } = options;
+
+  const getPriority = (m: FacilityMarkerDatum): number => {
+    if (m.facilityId === activeFocusId) return 4;
+    if (m.facility.isOwnFacility) return 3;
+    if (atRiskFacilityIds.has(m.facilityId)) return 2;
+    return 1;
+  };
+
+  const sorted = [...markers].sort((a, b) => {
+    const diff = getPriority(b) - getPriority(a);
+    if (diff !== 0) return diff;
+    return a.facilityId.localeCompare(b.facilityId);
+  });
+
+  interface Rect {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  }
+
+  const acceptedBoxes: Rect[] = [];
+  const selected: FacilityMarkerDatum[] = [];
+
+  for (const marker of sorted) {
+    const pt = project(marker.position);
+    if (!Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+
+    const charCount = Math.min(marker.label.length, 32);
+    const width = Math.max(56, charCount * 6.6 + 14);
+    const height = 20;
+    const box: Rect = {
+      left: pt.x - width / 2 - paddingX,
+      right: pt.x + width / 2 + paddingX,
+      top: pt.y - 14 - height - paddingY,
+      bottom: pt.y - 14 + paddingY,
+    };
+
+    const isFocused = marker.facilityId === activeFocusId;
+    const overlaps = acceptedBoxes.some(
+      (existing) =>
+        box.left < existing.right &&
+        box.right > existing.left &&
+        box.top < existing.bottom &&
+        box.bottom > existing.top,
+    );
+
+    if (isFocused || !overlaps) {
+      acceptedBoxes.push(box);
+      selected.push(marker);
+    }
+  }
+
+  return selected;
+}
+
 export interface LogicalGraphNodeModel {
   id: string;
   kind: "product" | "input" | "facility";
@@ -543,6 +626,7 @@ export interface LogicalGraphNodeModel {
   subtitle: string;
   badge: string;
   riskStatus: RiskStatus;
+  facilityRole?: FacilityRelationshipRole;
   isOwnFacility?: boolean;
   isPartnerVerified?: boolean;
   isSpof?: boolean;
@@ -558,6 +642,8 @@ export interface LogicalGraphEdgeModel {
   riskStatus: RiskStatus | null;
   color: string;
   label: string;
+  shortLabel?: string;
+  labelPositionT?: number;
   animated: boolean;
   isSelected: boolean;
 }
@@ -565,6 +651,11 @@ export interface LogicalGraphEdgeModel {
 export interface LogicalGraphModel {
   nodes: LogicalGraphNodeModel[];
   edges: LogicalGraphEdgeModel[];
+}
+
+function abbreviateMode(mode: string): string {
+  if (mode === "MULTIMODAL") return "MULTI";
+  return mode;
 }
 
 export function buildLogicalGraphModel(params: {
@@ -637,8 +728,46 @@ export function buildLogicalGraphModel(params: {
     );
   }
 
-  // Column 1: Products (x = 40)
-  const productGapY = 140;
+  // Partition facilities into 3 distinct columns: Tier-1 Suppliers -> Own HQ -> Downstream Clients
+  const supplierFacilities = facilities.filter(
+    (f) => resolveFacilityRole(f) === "SUPPLIER",
+  );
+  const ownFacilities = facilities.filter(
+    (f) => resolveFacilityRole(f) === "OWN",
+  );
+  const clientFacilities = facilities.filter(
+    (f) => resolveFacilityRole(f) === "CLIENT",
+  );
+
+  // Generous column spacing (node width = 245px) so curved edge labels have ample breathing room
+  const COL_PRODUCT_X = 40;
+  const COL_INPUT_X = 390;
+  const COL_SUPPLIER_X = 845;
+  const COL_OWN_X = 1300;
+  const COL_CLIENT_X = 1755;
+
+  const productGapY = 148;
+  const inputGapY = 124;
+  const supplierGapY = 136;
+  const ownGapY = 176;
+  const clientGapY = 160;
+
+  const maxSpan = Math.max(
+    Math.max(0, visibleProducts.length - 1) * productGapY,
+    Math.max(0, visibleInputs.length - 1) * inputGapY,
+    Math.max(0, supplierFacilities.length - 1) * supplierGapY,
+    Math.max(0, ownFacilities.length - 1) * ownGapY,
+    Math.max(0, clientFacilities.length - 1) * clientGapY,
+  );
+  const BASE_TOP_Y = 48;
+  const centerStartY = (count: number, gap: number): number => {
+    if (count <= 1) return BASE_TOP_Y + Math.round(maxSpan / 2);
+    const span = (count - 1) * gap;
+    return BASE_TOP_Y + Math.round((maxSpan - span) / 2);
+  };
+
+  // Column 1: Products
+  const productStartY = centerStartY(visibleProducts.length, productGapY);
   visibleProducts.forEach((product, idx) => {
     const linkedInputs = visibleInputs.filter(
       (i) => i.productId === product.productId,
@@ -651,7 +780,7 @@ export function buildLogicalGraphModel(params: {
       id: `product:${product.productId}`,
       kind: "product",
       entityId: product.productId,
-      position: { x: 40, y: 80 + idx * productGapY },
+      position: { x: COL_PRODUCT_X, y: productStartY + idx * productGapY },
       label: product.name,
       subtitle: product.sku ?? `${linkedInputs.length} materials`,
       badge: "PRODUCT",
@@ -660,8 +789,8 @@ export function buildLogicalGraphModel(params: {
     });
   });
 
-  // Column 2: SupplyInputs / Materials A-F (x = 360)
-  const inputGapY = 112;
+  // Column 2: SupplyInputs / Materials A-F
+  const inputStartY = centerStartY(visibleInputs.length, inputGapY);
   visibleInputs.forEach((input, idx) => {
     const suppliers = inputSupplierCountMap.get(input.inputId);
     const isSpof = suppliers !== undefined && suppliers.size === 1;
@@ -669,7 +798,7 @@ export function buildLogicalGraphModel(params: {
       id: `input:${input.inputId}`,
       kind: "input",
       entityId: input.inputId,
-      position: { x: 360, y: 40 + idx * inputGapY },
+      position: { x: COL_INPUT_X, y: inputStartY + idx * inputGapY },
       label: input.name,
       subtitle: input.category,
       badge: isSpof ? "SPOF" : input.unit,
@@ -697,17 +826,14 @@ export function buildLogicalGraphModel(params: {
     }
   });
 
-  // Column 3: Supplier Facilities (x = 710), Column 4: Own Facilities (x = 1070)
-  const supplierFacilities = facilities.filter((f) => !f.isOwnFacility);
-  const ownFacilities = facilities.filter((f) => f.isOwnFacility);
-
-  const facilityGapY = 122;
+  // Column 3: Tier-1 Supplier Facilities
+  const supplierStartY = centerStartY(supplierFacilities.length, supplierGapY);
   supplierFacilities.forEach((facility, idx) => {
     nodes.push({
       id: `facility:${facility.facilityId}`,
       kind: "facility",
       entityId: facility.facilityId,
-      position: { x: 710, y: 40 + idx * facilityGapY },
+      position: { x: COL_SUPPLIER_X, y: supplierStartY + idx * supplierGapY },
       label: facility.name,
       subtitle: `${facility.countryCode} · ${facility.sector ?? facility.kind}`,
       badge: facility.isPartnerVerified
@@ -716,23 +842,46 @@ export function buildLogicalGraphModel(params: {
           ? "SITE_VERIFIED"
           : "HQ_ESTIMATED",
       riskStatus: facilityRiskMap.get(facility.facilityId) ?? "GREEN",
+      facilityRole: "SUPPLIER",
       isOwnFacility: false,
       isPartnerVerified: facility.isPartnerVerified,
       isSelected: selectedFacilityId === facility.facilityId,
     });
   });
 
+  // Column 4: Own HQ & Warehouses
+  const ownStartY = centerStartY(ownFacilities.length, ownGapY);
   ownFacilities.forEach((facility, idx) => {
     nodes.push({
       id: `facility:${facility.facilityId}`,
       kind: "facility",
       entityId: facility.facilityId,
-      position: { x: 1070, y: 120 + idx * 140 },
+      position: { x: COL_OWN_X, y: ownStartY + idx * ownGapY },
       label: facility.name,
       subtitle: `${facility.countryCode} · Own ${facility.kind}`,
       badge: "OWN HQ",
       riskStatus: facilityRiskMap.get(facility.facilityId) ?? "GREEN",
+      facilityRole: "OWN",
       isOwnFacility: true,
+      isSelected: selectedFacilityId === facility.facilityId,
+    });
+  });
+
+  // Column 5: Downstream Clients
+  const clientStartY = centerStartY(clientFacilities.length, clientGapY);
+  clientFacilities.forEach((facility, idx) => {
+    nodes.push({
+      id: `facility:${facility.facilityId}`,
+      kind: "facility",
+      entityId: facility.facilityId,
+      position: { x: COL_CLIENT_X, y: clientStartY + idx * clientGapY },
+      label: facility.name,
+      subtitle: `${facility.countryCode} · ${facility.sector ?? "Client"}`,
+      badge: facility.isPartnerVerified ? "NETWORK-VERIFIED" : "CLIENT",
+      riskStatus: facilityRiskMap.get(facility.facilityId) ?? "GREEN",
+      facilityRole: "CLIENT",
+      isOwnFacility: false,
+      isPartnerVerified: facility.isPartnerVerified,
       isSelected: selectedFacilityId === facility.facilityId,
     });
   });
@@ -748,7 +897,8 @@ export function buildLogicalGraphModel(params: {
 
     const color = RISK_HEX_COLORS[lane.riskStatus];
     const isSelected = selectedLaneId === lane.laneId;
-    const label = `${lane.volumeSharePct}% · ${lane.transportMode}`;
+    const fullLabel = `${lane.volumeSharePct}% · ${lane.transportMode}`;
+    const compactLabel = `${lane.volumeSharePct}% · ${abbreviateMode(lane.transportMode)}`;
 
     if (lane.inputId && visibleInputIds.has(lane.inputId)) {
       edges.push({
@@ -759,7 +909,8 @@ export function buildLogicalGraphModel(params: {
         laneId: lane.laneId,
         riskStatus: lane.riskStatus,
         color,
-        label,
+        label: fullLabel,
+        shortLabel: compactLabel,
         animated: lane.riskStatus === "RED" || isSelected,
         isSelected,
       });
@@ -773,9 +924,47 @@ export function buildLogicalGraphModel(params: {
       laneId: lane.laneId,
       riskStatus: lane.riskStatus,
       color,
-      label: lane.inputId ? `${lane.transportMode}` : label,
+      label: lane.inputId ? `${lane.transportMode}` : fullLabel,
+      shortLabel: lane.inputId
+        ? abbreviateMode(lane.transportMode)
+        : compactLabel,
       animated: lane.riskStatus === "RED" || isSelected,
       isSelected,
+    });
+  }
+
+  // Stagger edge label positions (t along Bezier curve) per column gap to prevent label collisions
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const edgeGroups = new Map<string, LogicalGraphEdgeModel[]>();
+  for (const edge of edges) {
+    if (!edge.label) continue;
+    const src = nodeById.get(edge.source);
+    const tgt = nodeById.get(edge.target);
+    const groupKey = `${src?.position.x ?? 0}->${tgt?.position.x ?? 0}`;
+    const list = edgeGroups.get(groupKey) ?? [];
+    list.push(edge);
+    edgeGroups.set(groupKey, list);
+  }
+
+  for (const group of edgeGroups.values()) {
+    group.sort((a, b) => {
+      const aSrc = nodeById.get(a.source)?.position.y ?? 0;
+      const aTgt = nodeById.get(a.target)?.position.y ?? 0;
+      const bSrc = nodeById.get(b.source)?.position.y ?? 0;
+      const bTgt = nodeById.get(b.target)?.position.y ?? 0;
+      const diff = aSrc + aTgt - (bSrc + bTgt);
+      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+    });
+
+    const slots =
+      group.length === 1
+        ? [0.5]
+        : group.length === 2
+          ? [0.35, 0.65]
+          : [0.24, 0.5, 0.76];
+
+    group.forEach((edge, idx) => {
+      edge.labelPositionT = slots[idx % slots.length]!;
     });
   }
 

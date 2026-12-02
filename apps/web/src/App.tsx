@@ -1076,23 +1076,9 @@ export function App() {
                         navigateToPage("hub");
                       }
                     }}
+                    onBackToMap={() => setMapViewMode("map")}
+                    onOpenSimulator={() => setSimulatorOpen(true)}
                   />
-                  <div className="absolute bottom-4 left-4 z-20 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setMapViewMode("map")}
-                      className="rounded-lg border border-emerald-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-emerald-300 shadow-lg cursor-pointer"
-                    >
-                      Map View
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSimulatorOpen(true)}
-                      className="rounded-lg border border-sky-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-300 shadow-lg cursor-pointer"
-                    >
-                      What-If Simulator
-                    </button>
-                  </div>
                 </div>
               )}
             </div>

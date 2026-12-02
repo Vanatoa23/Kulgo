@@ -40,6 +40,7 @@ import {
   computeFacilitiesBounds,
   formatEur,
   INSTITUTIONAL_BASELINE_PATH_COLOR,
+  selectNonOverlappingLabels,
   type CorridorArcDatum,
   type FacilityMarkerDatum,
   type RiskSignalPolygonDatum,
@@ -134,6 +135,7 @@ export function SupplyMap({
     null,
   );
   const [tileError, setTileError] = useState<string | null>(null);
+  const [viewportTick, setViewportTick] = useState(0);
 
   // Map layer & inspection state
   const [flowFilter, setFlowFilter] = useState<FlowFilterMode>("both");
@@ -293,6 +295,10 @@ export function SupplyMap({
       }
     });
 
+    const bumpViewport = () => setViewportTick((v) => v + 1);
+    map.on("moveend", bumpViewport);
+    map.on("resize", bumpViewport);
+
     map.on("error", () => {
       setTileError(
         "Map basemap tiles could not be loaded (offline or blocked). Corridor overlays remain interactive.",
@@ -301,8 +307,11 @@ export function SupplyMap({
 
     mapRef.current = map;
     overlayRef.current = overlay;
+    bumpViewport();
 
     return () => {
+      map.off("moveend", bumpViewport);
+      map.off("resize", bumpViewport);
       try {
         map.removeControl(overlay as unknown as maplibregl.IControl);
       } catch {
@@ -499,9 +508,17 @@ export function SupplyMap({
       },
     });
 
+    const map = mapRef.current;
+    const visibleLabelMarkers = map
+      ? selectNonOverlappingLabels(markers, (pos) => map.project(pos), {
+          activeFocusId,
+          atRiskFacilityIds,
+        })
+      : markers;
+
     const labelLayer = new TextLayer<FacilityMarkerDatum>({
       id: "kulgo-facility-labels",
-      data: markers,
+      data: visibleLabelMarkers,
       pickable: false,
       getPosition: (d) => d.position,
       getText: (d) => d.label,
@@ -638,6 +655,7 @@ export function SupplyMap({
     showChokepoints,
     showEmissions,
     derivedByLaneId,
+    viewportTick,
   ]);
 
   // Fit bounds when requested
@@ -666,7 +684,7 @@ export function SupplyMap({
         [bounds.maxLng, bounds.maxLat],
       ],
       {
-        padding: { top: 80, bottom: 90, left: 60, right: 80 },
+        padding: { top: 80, bottom: 135, left: 115, right: 115 },
         maxZoom: 7.5,
         duration: 700,
       },
@@ -1063,8 +1081,59 @@ export function SupplyMap({
         </div>
       )}
 
-      {/* Bottom-Left Layer Controls & Route Inspector */}
-      <div className="absolute bottom-4 left-4 z-20 flex flex-col gap-2 max-w-[calc(100%-2rem)]">
+      {/* Bottom-Left Unified Legend, Layer Controls & Route Inspector (zero-overlap stack) */}
+      <div
+        data-testid="map-bottom-dock"
+        className="absolute bottom-4 left-4 z-20 flex flex-col items-start gap-2 max-w-[calc(100%-2rem)]"
+      >
+        {/* Institutional Cartographic Legend */}
+        <div
+          data-testid="map-legend"
+          className="hidden sm:flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-800 bg-kulgo-surface/92 backdrop-blur-md px-3 py-1.5 text-[10px] text-slate-400 shadow-lg"
+        >
+          {showEmissions ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span>Low CO2e</span>
+              <span
+                className="h-1.5 w-14 rounded-full inline-block"
+                style={{
+                  background:
+                    "linear-gradient(90deg, rgb(71, 165, 215) 0%, rgb(246, 70, 50) 100%)",
+                }}
+              />
+              <span>High CO2e</span>
+            </span>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-3.5 bg-slate-400 inline-block" />
+                Baseline
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-3.5 bg-amber-400 inline-block" />
+                Elevated / Cliff
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-3.5 bg-red-500 inline-block" />
+                Critical Risk
+              </span>
+            </>
+          )}
+          <span className="h-3 w-px bg-slate-800" />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
+            Own Hub
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-teal-400 inline-block" />
+            Verified Partner
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" />
+            Estimated HQ
+          </span>
+        </div>
+
         {/* Layer Controls */}
         <div
           data-testid="map-layer-toggles"
@@ -1130,8 +1199,8 @@ export function SupplyMap({
 
         {/* Compact Route Inspector Selector (accessible keyboard/E2E way to inspect any visible arc) */}
         {visibleLanes.length > 0 && (
-          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-kulgo-surface/95 backdrop-blur-md px-3 py-1.5 text-[11px] text-slate-300 shadow-lg w-fit">
-            <span className="text-slate-500 font-mono tabular-nums">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-kulgo-surface/95 backdrop-blur-md px-3 py-1.5 text-[11px] text-slate-300 shadow-lg w-fit max-w-full">
+            <span className="text-slate-500 font-mono tabular-nums shrink-0">
               {visibleLanes.length} route{visibleLanes.length === 1 ? "" : "s"}:
             </span>
             <select
@@ -1142,7 +1211,7 @@ export function SupplyMap({
                 setLocalSelectedLaneId(id);
                 if (id) onSelectLane(id);
               }}
-              className="bg-transparent text-slate-200 focus:outline-none cursor-pointer max-w-[260px]"
+              className="bg-transparent text-slate-200 focus:outline-none cursor-pointer max-w-[260px] truncate"
             >
               <option value="" className="bg-kulgo-surface">
                 Select route to inspect...
@@ -1159,54 +1228,6 @@ export function SupplyMap({
             </select>
           </div>
         )}
-      </div>
-
-      {/* Bottom-Right Institutional Cartographic Legend */}
-      <div
-        data-testid="map-legend"
-        className="hidden md:flex absolute bottom-9 right-4 z-20 items-center gap-3 rounded-lg border border-slate-800 bg-kulgo-surface/92 backdrop-blur-md px-3 py-1.5 text-[10px] text-slate-400 shadow-lg"
-      >
-        {showEmissions ? (
-          <span className="inline-flex items-center gap-1.5">
-            <span>Low CO2e</span>
-            <span
-              className="h-1.5 w-14 rounded-full inline-block"
-              style={{
-                background:
-                  "linear-gradient(90deg, rgb(71, 165, 215) 0%, rgb(246, 70, 50) 100%)",
-              }}
-            />
-            <span>High CO2e</span>
-          </span>
-        ) : (
-          <>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-3.5 bg-slate-400 inline-block" />
-              Baseline
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-3.5 bg-amber-400 inline-block" />
-              Elevated / Cliff
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-3.5 bg-red-500 inline-block" />
-              Critical Risk
-            </span>
-          </>
-        )}
-        <span className="h-3 w-px bg-slate-800" />
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
-          Own Hub
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-teal-400 inline-block" />
-          Verified Partner
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" />
-          Estimated HQ
-        </span>
       </div>
     </div>
   );

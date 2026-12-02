@@ -606,9 +606,13 @@ export function WhatIfSimulatorDrawer({
               draft.transportMode !== lane.transportMode ||
               draft.safetyStockDays !== baseStock;
             const from = facilitiesById.get(lane.fromFacilityId);
+            const to = facilitiesById.get(lane.toFacilityId);
             const input = lane.inputId
               ? inputsById.get(lane.inputId)
               : undefined;
+            const fromLabel = `${from?.name ?? "Supplier"} (${from?.countryCode ?? "—"})`;
+            const toLabel = to?.name ?? "Destination";
+            const fullCorridorTitle = `${fromLabel} → ${toLabel}${to?.countryCode ? ` (${to.countryCode})` : ""}`;
 
             return (
               <div
@@ -620,12 +624,22 @@ export function WhatIfSimulatorDrawer({
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                  <div className="min-w-0 space-y-0.5">
                     <p className="text-xs font-semibold text-white truncate">
                       {input?.name ?? lane.materialCategory}
                     </p>
-                    <p className="text-[11px] text-slate-400 truncate">
-                      {from?.name ?? "Supplier"} ({from?.countryCode ?? "—"})
+                    <p
+                      data-testid="simulator-lane-corridor"
+                      title={fullCorridorTitle}
+                      className="text-[11px] text-slate-400 leading-snug break-words"
+                    >
+                      <span>{fromLabel}</span>
+                      <span className="mx-1 text-slate-500" aria-hidden="true">
+                        →
+                      </span>
+                      <span className="text-slate-200 font-medium">
+                        {toLabel}
+                      </span>
                     </p>
                   </div>
                   <span

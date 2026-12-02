@@ -6,19 +6,30 @@ import type {
 } from "@kulgo/shared";
 import {
   Background,
+  BaseEdge,
   Controls,
+  EdgeLabelRenderer,
+  getBezierPath,
   Handle,
   MarkerType,
   MiniMap,
   Position,
   ReactFlow,
   type Edge,
+  type EdgeProps,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Box, CheckCircle2, Factory, Layers, Network } from "lucide-react";
-import { useMemo } from "react";
+import {
+  Box,
+  Building2,
+  CheckCircle2,
+  Factory,
+  Layers,
+  Network,
+} from "lucide-react";
+import { useMemo, useState } from "react";
 import {
   buildLogicalGraphModel,
   type LogicalGraphNodeModel,
@@ -37,15 +48,126 @@ export interface LogicalGraphViewProps {
   onSelectInput: (inputId: string | null) => void;
   onSelectFacility: (facilityId: string) => void;
   onSelectLane: (laneId: string) => void;
+  onBackToMap?: () => void;
+  onOpenSimulator?: () => void;
 }
 
 type KulgoFlowNodeData = LogicalGraphNodeModel & Record<string, unknown>;
 type KulgoFlowNode = Node<KulgoFlowNodeData, "kulgoNode">;
 
+interface KulgoFlowEdgeData extends Record<string, unknown> {
+  laneId: string | null;
+  fullLabel: string;
+  shortLabel: string;
+  labelPositionT: number;
+  isSelected: boolean;
+  isHovered: boolean;
+  riskStatus: "GREEN" | "YELLOW" | "RED" | null;
+}
+
+type KulgoFlowEdge = Edge<KulgoFlowEdgeData, "kulgoEdge">;
+
+function evaluateHorizontalBezierPoint(
+  sourceX: number,
+  sourceY: number,
+  targetX: number,
+  targetY: number,
+  t: number,
+  curvature = 0.25,
+): { x: number; y: number } {
+  const distance = targetX - sourceX;
+  const offset =
+    distance >= 0
+      ? distance * curvature
+      : curvature * 25 * Math.sqrt(-distance);
+  const c1x = sourceX + offset;
+  const c1y = sourceY;
+  const c2x = targetX - offset;
+  const c2y = targetY;
+
+  const inv = 1 - t;
+  const x =
+    inv * inv * inv * sourceX +
+    3 * inv * inv * t * c1x +
+    3 * inv * t * t * c2x +
+    t * t * t * targetX;
+  const y =
+    inv * inv * inv * sourceY +
+    3 * inv * inv * t * c1y +
+    3 * inv * t * t * c2y +
+    t * t * t * targetY;
+
+  return { x, y };
+}
+
+function KulgoGraphEdge({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  sourcePosition,
+  targetPosition,
+  markerEnd,
+  style,
+  data,
+}: EdgeProps<KulgoFlowEdge>) {
+  const [edgePath, defaultLabelX, defaultLabelY] = getBezierPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+    curvature: 0.25,
+  });
+
+  const labelT = data?.labelPositionT ?? 0.5;
+  const isHighlighted = Boolean(data?.isSelected || data?.isHovered);
+  const displayLabel = isHighlighted
+    ? (data?.fullLabel ?? "")
+    : (data?.shortLabel ?? data?.fullLabel ?? "");
+
+  const point =
+    labelT === 0.5
+      ? { x: defaultLabelX, y: defaultLabelY }
+      : evaluateHorizontalBezierPoint(sourceX, sourceY, targetX, targetY, labelT);
+
+  const pillBorderClass = isHighlighted
+    ? "border-slate-300 bg-slate-900 text-white shadow-lg"
+    : data?.riskStatus === "RED"
+      ? "border-red-500/50 bg-slate-950/95 text-red-200"
+      : data?.riskStatus === "YELLOW"
+        ? "border-amber-500/50 bg-slate-950/95 text-amber-200"
+        : "border-slate-700/80 bg-slate-950/95 text-slate-300";
+
+  return (
+    <>
+      <BaseEdge id={id} path={edgePath} markerEnd={markerEnd} style={style} />
+      {displayLabel && (
+        <EdgeLabelRenderer>
+          <div
+            style={{
+              position: "absolute",
+              transform: `translate(-50%, -50%) translate(${point.x}px, ${point.y}px)`,
+              zIndex: isHighlighted ? 50 : 10,
+              pointerEvents: "none",
+            }}
+            className={`nodrag nopan rounded border px-1.5 py-0.5 text-[10px] font-mono font-medium leading-none whitespace-nowrap shadow-sm transition-colors ${pillBorderClass}`}
+          >
+            {displayLabel}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+}
+
 function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
   const isProduct = data.kind === "product";
   const isInput = data.kind === "input";
-  const isOwn = Boolean(data.isOwnFacility);
+  const isOwn = Boolean(data.isOwnFacility || data.facilityRole === "OWN");
+  const isClient = data.facilityRole === "CLIENT";
   const isVerifiedPartner = Boolean(data.isPartnerVerified);
 
   const borderClass = data.isSelected
@@ -58,7 +180,9 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
           ? "border-teal-500/50"
           : isOwn
             ? "border-emerald-500/50"
-            : "border-slate-700/90";
+            : isClient
+              ? "border-indigo-500/50"
+              : "border-slate-700/90";
 
   const iconBgClass = isProduct
     ? "bg-slate-800 text-slate-200"
@@ -66,9 +190,11 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
       ? "bg-sky-500/12 text-sky-300"
       : isOwn
         ? "bg-emerald-500/12 text-emerald-300"
-        : isVerifiedPartner
-          ? "bg-teal-500/15 text-teal-300"
-          : "bg-slate-800 text-slate-300";
+        : isClient
+          ? "bg-indigo-500/15 text-indigo-300"
+          : isVerifiedPartner
+            ? "bg-teal-500/15 text-teal-300"
+            : "bg-slate-800 text-slate-300";
 
   const badgeClass = data.isSpof
     ? "bg-amber-500/15 text-amber-300 border-amber-500/35"
@@ -76,9 +202,11 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
       ? "bg-teal-500/12 text-teal-200 border-teal-500/35"
       : isOwn
         ? "bg-emerald-500/12 text-emerald-300 border-emerald-500/35"
-        : data.badge === "HQ_ESTIMATED"
-          ? "bg-amber-500/12 text-amber-300 border-amber-500/30"
-          : "bg-slate-800 text-slate-300 border-slate-700";
+        : isClient
+          ? "bg-indigo-500/12 text-indigo-200 border-indigo-500/35"
+          : data.badge === "HQ_ESTIMATED"
+            ? "bg-amber-500/12 text-amber-300 border-amber-500/30"
+            : "bg-slate-800 text-slate-300 border-slate-700";
 
   const riskDotClass =
     data.riskStatus === "RED"
@@ -108,6 +236,8 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
               <Box className="h-3.5 w-3.5" />
             ) : isInput ? (
               <Layers className="h-3.5 w-3.5" />
+            ) : isClient ? (
+              <Building2 className="h-3.5 w-3.5" />
             ) : (
               <Factory className="h-3.5 w-3.5" />
             )}
@@ -129,7 +259,7 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
 
       <div className="mt-2 flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800/80">
         <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
-          {data.kind}
+          {isClient ? "client" : data.kind}
         </span>
         <span
           className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded border ${badgeClass}`}
@@ -145,7 +275,7 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
         </span>
       </div>
 
-      {!isOwn && (
+      {!isClient && (
         <Handle
           type="source"
           position={Position.Right}
@@ -158,6 +288,10 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
 
 const NODE_TYPES = {
   kulgoNode: KulgoGraphNode,
+};
+
+const EDGE_TYPES = {
+  kulgoEdge: KulgoGraphEdge,
 };
 
 export function LogicalGraphView({
@@ -173,7 +307,11 @@ export function LogicalGraphView({
   onSelectInput,
   onSelectFacility,
   onSelectLane,
+  onBackToMap,
+  onOpenSimulator,
 }: LogicalGraphViewProps) {
+  const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
+
   const model = useMemo(
     () =>
       buildLogicalGraphModel({
@@ -209,22 +347,33 @@ export function LogicalGraphView({
     [model.nodes],
   );
 
-  const flowEdges: Edge[] = useMemo(
+  const flowEdges: KulgoFlowEdge[] = useMemo(
     () =>
       model.edges.map((e) => {
         const isElevated = e.riskStatus === "YELLOW" || e.riskStatus === "RED";
-        const strokeColor = e.isSelected
-          ? "#f1f5f9"
-          : isElevated
-            ? e.color
-            : "#64748b";
+        const isHovered = hoveredEdgeId === e.id;
+        const strokeColor =
+          e.isSelected || isHovered
+            ? "#f1f5f9"
+            : isElevated
+              ? e.color
+              : "#64748b";
         return {
           id: e.id,
+          type: "kulgoEdge",
           source: e.source,
           target: e.target,
-          label: e.label || undefined,
           animated: e.animated && e.riskStatus === "RED",
-          data: { laneId: e.laneId },
+          zIndex: e.isSelected || isHovered ? 20 : 0,
+          data: {
+            laneId: e.laneId,
+            fullLabel: e.label,
+            shortLabel: e.shortLabel ?? e.label,
+            labelPositionT: e.labelPositionT ?? 0.5,
+            isSelected: e.isSelected,
+            isHovered,
+            riskStatus: e.riskStatus,
+          },
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: strokeColor,
@@ -233,23 +382,12 @@ export function LogicalGraphView({
           },
           style: {
             stroke: strokeColor,
-            strokeWidth: e.isSelected ? 3 : isElevated ? 2.25 : 1.5,
+            strokeWidth: e.isSelected || isHovered ? 3 : isElevated ? 2.25 : 1.5,
             strokeDasharray: e.kind === "bom" ? "4 4" : undefined,
           },
-          labelStyle: {
-            fill: "#cbd5e1",
-            fontSize: 10,
-            fontWeight: 500,
-          },
-          labelBgStyle: {
-            fill: "#090d16",
-            fillOpacity: 0.9,
-          },
-          labelBgPadding: [5, 2] as [number, number],
-          labelBgBorderRadius: 4,
         };
       }),
-    [model.edges],
+    [model.edges, hoveredEdgeId],
   );
 
   if (flowNodes.length === 0) {
@@ -265,6 +403,28 @@ export function LogicalGraphView({
           Load the Estonia Product X demo or add Products, Materials, and
           Facilities to inspect the logical supply topology.
         </p>
+        {(onBackToMap || onOpenSimulator) && (
+          <div className="mt-4 flex items-center gap-2">
+            {onBackToMap && (
+              <button
+                type="button"
+                onClick={onBackToMap}
+                className="rounded-lg border border-emerald-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-emerald-300 shadow-lg cursor-pointer"
+              >
+                Map View
+              </button>
+            )}
+            {onOpenSimulator && (
+              <button
+                type="button"
+                onClick={onOpenSimulator}
+                className="rounded-lg border border-sky-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-300 shadow-lg cursor-pointer"
+              >
+                What-If Simulator
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -275,9 +435,13 @@ export function LogicalGraphView({
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
+        minZoom={0.3}
         fitView
-        fitViewOptions={{ padding: 0.18 }}
+        fitViewOptions={{ padding: 0.12 }}
         proOptions={{ hideAttribution: true }}
+        onEdgeMouseEnter={(_event, edge) => setHoveredEdgeId(edge.id)}
+        onEdgeMouseLeave={() => setHoveredEdgeId(null)}
         onNodeClick={(_event, node) => {
           const nodeData = node.data as KulgoFlowNodeData;
           if (nodeData.kind === "facility") {
@@ -293,22 +457,26 @@ export function LogicalGraphView({
           }
         }}
         onEdgeClick={(_event, edge) => {
-          const laneId = (edge.data as { laneId?: string | null } | undefined)
-            ?.laneId;
+          const laneId = (edge.data as KulgoFlowEdgeData | undefined)?.laneId;
           if (laneId) {
             onSelectLane(laneId);
           }
         }}
       >
         <Background color="#1e293b" gap={20} size={1} />
-        <Controls className="!bg-slate-900 !border-slate-800 !text-slate-200" />
+        <Controls
+          position="top-right"
+          className="!bg-slate-900 !border-slate-800 !text-slate-200"
+        />
         <MiniMap
+          position="bottom-right"
           nodeColor={(node) => {
             const d = node.data as KulgoFlowNodeData | undefined;
             if (d?.riskStatus === "RED") return "#ef4444";
             if (d?.riskStatus === "YELLOW") return "#f59e0b";
             if (d?.kind === "product") return "#6366f1";
             if (d?.kind === "input") return "#38bdf8";
+            if (d?.facilityRole === "CLIENT") return "#818cf8";
             return "#10b981";
           }}
           maskColor="rgba(2, 6, 23, 0.72)"
@@ -317,7 +485,10 @@ export function LogicalGraphView({
       </ReactFlow>
 
       {/* Column Flow Header Legend */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2 rounded-xl border border-slate-800/90 bg-slate-950/90 backdrop-blur-md px-3 py-1.5 text-[11px] text-slate-300 shadow-lg">
+      <div
+        data-testid="logical-graph-breadcrumb"
+        className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100%-56px)] rounded-xl border border-slate-800/90 bg-slate-950/90 backdrop-blur-md px-3 py-1.5 text-[11px] text-slate-300 shadow-lg"
+      >
         <span className="text-indigo-300 font-medium">Products</span>
         <span className="text-slate-600">→</span>
         <span className="text-sky-300 font-medium">Materials (A–F)</span>
@@ -325,25 +496,58 @@ export function LogicalGraphView({
         <span className="text-cyan-300 font-medium">Tier-1 Suppliers</span>
         <span className="text-slate-600">→</span>
         <span className="text-emerald-300 font-medium">Own HQ</span>
+        <span className="text-slate-600">→</span>
+        <span className="text-violet-300 font-medium">Downstream Clients</span>
       </div>
 
-      {/* Edge Risk Legend */}
-      <div className="absolute bottom-4 left-4 z-10 rounded-xl border border-slate-800/90 bg-slate-950/90 backdrop-blur-md px-3.5 py-2 text-[11px] text-slate-300 flex items-center gap-3 shadow-lg">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-4 rounded-full bg-emerald-500" />
-          Green Lane
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-4 rounded-full bg-amber-500" />
-          Yellow Risk
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-4 rounded-full bg-red-500" />
-          Red Risk
-        </span>
-        <span className="text-slate-500 hidden sm:inline">
-          · Click nodes or edges to filter &amp; inspect
-        </span>
+      {/* Unified Bottom-Left Action Bar & Edge Risk Legend (non-overlapping stack) */}
+      <div
+        data-testid="logical-graph-bottom-dock"
+        className="absolute bottom-4 left-4 z-20 flex flex-col items-start gap-2 max-w-[calc(100%-240px)]"
+      >
+        <div
+          data-testid="logical-graph-risk-legend"
+          className="rounded-xl border border-slate-800/90 bg-slate-950/90 backdrop-blur-md px-3.5 py-2 text-[11px] text-slate-300 flex flex-wrap items-center gap-3 shadow-lg"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-4 rounded-full bg-emerald-500" />
+            Green Lane
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-4 rounded-full bg-amber-500" />
+            Yellow Risk
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-4 rounded-full bg-red-500" />
+            Red Risk
+          </span>
+          <span className="text-slate-500 hidden sm:inline">
+            · Click nodes or edges to filter &amp; inspect
+          </span>
+        </div>
+
+        {(onBackToMap || onOpenSimulator) && (
+          <div className="flex items-center gap-2">
+            {onBackToMap && (
+              <button
+                type="button"
+                onClick={onBackToMap}
+                className="rounded-lg border border-emerald-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-emerald-300 shadow-lg cursor-pointer"
+              >
+                Map View
+              </button>
+            )}
+            {onOpenSimulator && (
+              <button
+                type="button"
+                onClick={onOpenSimulator}
+                className="rounded-lg border border-sky-500/40 bg-slate-950/90 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-300 shadow-lg cursor-pointer"
+              >
+                What-If Simulator
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
