@@ -16,8 +16,10 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
     await page.locator("#auth-email").fill(ownerEmail);
     await page.locator("#auth-password").fill("KulgoSmokeTest2026!");
     await page.locator("#auth-org-name").fill("Estonia Smoke Mfg AS");
-    await page.locator("#auth-country").fill("EE");
-    await page.locator("#auth-sector").fill("Electronics");
+    await page.locator("#auth-country").selectOption("EE");
+    await page
+      .locator("#auth-sector")
+      .selectOption("Computer, Electronic & Optical Products");
     await page
       .getByRole("button", { name: "Create Private Workspace" })
       .click();
@@ -226,8 +228,10 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
     await page.locator("#auth-email").fill(email);
     await page.locator("#auth-password").fill("Regression47Test2026!");
     await page.locator("#auth-org-name").fill("Estonia Reg47 OU");
-    await page.locator("#auth-country").fill("EE");
-    await page.locator("#auth-sector").fill("Electronics");
+    await page.locator("#auth-country").selectOption("EE");
+    await page
+      .locator("#auth-sector")
+      .selectOption("Computer, Electronic & Optical Products");
     await page
       .getByRole("button", { name: "Create Private Workspace" })
       .click();
@@ -477,8 +481,10 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
     await page.locator("#auth-email").fill(`e2e-modal-${suffix}@estonia-mfg.ee`);
     await page.locator("#auth-password").fill("KulgoModalTest2026!");
     await page.locator("#auth-org-name").fill("Estonia Modal Mfg AS");
-    await page.locator("#auth-country").fill("EE");
-    await page.locator("#auth-sector").fill("Electronics");
+    await page.locator("#auth-country").selectOption("EE");
+    await page
+      .locator("#auth-sector")
+      .selectOption("Computer, Electronic & Optical Products");
     await page
       .getByRole("button", { name: "Create Private Workspace" })
       .click();

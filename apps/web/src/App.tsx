@@ -12,12 +12,13 @@ import type {
   CreateSupplyLaneInput,
   Invitation,
   RelationshipDeclaration,
+  SupplyInput,
   UpdateFacilityInput,
   UpdateSupplyLaneInput,
   WorkspaceNetworkResponse,
 } from "@kulgo/shared";
 import { AlertCircle, Globe2, Loader2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AcceptInviteModal } from "./components/AcceptInviteModal.js";
 import { AlternativeDirectoryModal } from "./components/AlternativeDirectoryModal.js";
 import { AppShellNav, type AppPage } from "./components/AppShellNav.js";
@@ -48,6 +49,8 @@ import {
   createSupplyInput,
   deleteFacility,
   deleteLane,
+  deleteProduct,
+  deleteSupplyInput,
   getAlertFeed,
   getAnalyticsSummary,
   getMe,
@@ -207,6 +210,38 @@ export function App() {
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const navCollapsedBeforeInspectorRef = useRef<boolean | null>(null);
+  const navCollapsedRef = useRef(navCollapsed);
+  navCollapsedRef.current = navCollapsed;
+
+  // Auto-collapse the left navigation rail below 1600px when Network Hub's
+  // Node Inspector opens, and restore the user's prior state on close (#93).
+  useEffect(() => {
+    const isHubInspectorOpen =
+      activePage === "hub" && selectedFacilityId !== null;
+    if (isHubInspectorOpen) {
+      if (
+        typeof window !== "undefined" &&
+        window.innerWidth < 1600 &&
+        navCollapsedBeforeInspectorRef.current === null
+      ) {
+        navCollapsedBeforeInspectorRef.current = navCollapsedRef.current;
+        if (!navCollapsedRef.current) {
+          setNavCollapsed(true);
+        }
+      }
+    } else if (navCollapsedBeforeInspectorRef.current !== null) {
+      setNavCollapsed(navCollapsedBeforeInspectorRef.current);
+      navCollapsedBeforeInspectorRef.current = null;
+    }
+  }, [activePage, selectedFacilityId]);
+
+  const handleToggleNavCollapse = useCallback(() => {
+    // Explicit user toggle overrides any pending auto-restore.
+    navCollapsedBeforeInspectorRef.current = null;
+    setNavCollapsed((v) => !v);
   }, []);
 
   const navigateToPage = useCallback((page: AppPage) => {
@@ -623,14 +658,54 @@ export function App() {
       });
     });
 
-  const handleCreateSupplyInput = (input: CreateSupplyInputInput) =>
+  const handleDeleteProduct = (productId: string) =>
     runMutation(async (commit) => {
+      await deleteProduct(productId);
+      commit(() => {
+        setNetwork((prev) => ({
+          ...prev,
+          products: prev.products.filter((p) => p.productId !== productId),
+          inputs: prev.inputs.map((i) =>
+            i.productId === productId ? { ...i, productId: null } : i,
+          ),
+        }));
+        if (activeProductId === productId) {
+          setActiveProductId(null);
+        }
+      });
+    });
+
+  const handleCreateSupplyInput = async (
+    input: CreateSupplyInputInput,
+  ): Promise<SupplyInput | null> => {
+    let createdResult: SupplyInput | null = null;
+    const ok = await runMutation(async (commit) => {
       const created = await createSupplyInput(input);
+      createdResult = created;
       commit(() => {
         setNetwork((prev) => ({
           ...prev,
           inputs: [...prev.inputs, created],
         }));
+      });
+    });
+    return ok ? createdResult : null;
+  };
+
+  const handleDeleteSupplyInput = (inputId: string) =>
+    runMutation(async (commit) => {
+      await deleteSupplyInput(inputId);
+      commit(() => {
+        setNetwork((prev) => ({
+          ...prev,
+          inputs: prev.inputs.filter((i) => i.inputId !== inputId),
+          lanes: prev.lanes.map((l) =>
+            l.inputId === inputId ? { ...l, inputId: null } : l,
+          ),
+        }));
+        if (activeInputId === inputId) {
+          setActiveInputId(null);
+        }
       });
     });
 
@@ -775,7 +850,7 @@ export function App() {
         activePage={activePage}
         onSelectPage={navigateToPage}
         collapsed={navCollapsed}
-        onToggleCollapse={() => setNavCollapsed((v) => !v)}
+        onToggleCollapse={handleToggleNavCollapse}
         onOpenImportExport={() => setImportExportOpen(true)}
         onSeedDemo={() => void handleSeedDemo()}
         seedingDemo={seedingDemo}
@@ -834,8 +909,9 @@ export function App() {
           {activePage === "hub" && (
             <NetworkHubPage
               products={network.products}
-              inputs={filtered.inputs}
+              inputs={network.inputs}
               facilities={filtered.facilities}
+              allFacilities={network.facilities}
               lanes={filtered.lanes}
               contracts={network.contracts ?? []}
               contractLines={network.contractLines ?? []}
@@ -879,7 +955,9 @@ export function App() {
               onApplyAllocationSplits={handleApplyAllocationSplits}
               onDeleteLane={handleDeleteLane}
               onCreateProduct={handleCreateProduct}
+              onDeleteProduct={handleDeleteProduct}
               onCreateSupplyInput={handleCreateSupplyInput}
+              onDeleteSupplyInput={handleDeleteSupplyInput}
               onCreateInvite={handleCreateInvite}
               onContractsChanged={() => loadWorkspaceNetwork(false)}
             />
@@ -933,7 +1011,7 @@ export function App() {
                         facility={selectedMapFacility}
                         allFacilities={filtered.facilities}
                         lanes={filtered.lanes}
-                        inputs={filtered.inputs}
+                        inputs={network.inputs}
                         contracts={network.contracts ?? []}
                         contractLines={network.contractLines ?? []}
                         invitations={invitations}
@@ -962,6 +1040,7 @@ export function App() {
                         onDeleteFacility={handleDeleteFacility}
                         onCreateLane={handleCreateLane}
                         onUpdateLane={handleUpdateLane}
+                        onCreateSupplyInput={handleCreateSupplyInput}
                         onApplyAllocationSplits={handleApplyAllocationSplits}
                         onDeleteLane={handleDeleteLane}
                         onCreateInvite={handleCreateInvite}

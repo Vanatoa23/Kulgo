@@ -10,8 +10,10 @@ async function registerWorkspace(
   await page.locator("#auth-email").fill(email);
   await page.locator("#auth-password").fill("DeclarationsE2E2026!");
   await page.locator("#auth-org-name").fill(orgName);
-  await page.locator("#auth-country").fill("EE");
-  await page.locator("#auth-sector").fill("Electronics");
+  await page.locator("#auth-country").selectOption("EE");
+  await page
+    .locator("#auth-sector")
+    .selectOption("Computer, Electronic & Optical Products");
   await page
     .getByRole("button", { name: "Create Private Workspace" })
     .click();
@@ -166,19 +168,19 @@ test.describe("Issue #29 — private company declarations in the Network Hub", (
     // Name-only save: only the company name and the relationship direction.
     await section.getByRole("button", { name: "Add company" }).click();
     await section.getByLabel("Company name").fill("Nordic Alloys Oy");
-    await section.getByLabel("Buyer", { exact: true }).check();
+    await section.getByLabel("Client", { exact: true }).check();
     await section.getByRole("button", { name: "Save company" }).click();
 
-    // Visible result: listed as a Buyer with plain unconfirmed wording and
+    // Visible result: listed as a Client with plain unconfirmed wording and
     // Product unknown, and the AJAX result is announced via role="status".
     await expect(section.getByRole("status")).toContainText(
-      "Saved Nordic Alloys Oy as buyer",
+      "Saved Nordic Alloys Oy as client",
       { timeout: 10_000 },
     );
     const item = section.getByTestId(/^declaration-item-/).first();
     await expect(item).toBeVisible({ timeout: 10_000 });
     await expect(item).toContainText("Nordic Alloys Oy");
-    await expect(item).toContainText("Buyer");
+    await expect(item).toContainText("Client");
     await expect(item).toContainText("Unconfirmed");
     await expect(item).toContainText("Product unknown");
 
@@ -191,7 +193,7 @@ test.describe("Issue #29 — private company declarations in the Network Hub", (
     await expect(reloadedItem).toContainText("Nordic Alloys Oy", {
       timeout: 15_000,
     });
-    await expect(reloadedItem).toContainText("Buyer");
+    await expect(reloadedItem).toContainText("Client");
     await expect(reloadedItem).toContainText("Unconfirmed");
     await expect(reloadedItem).toContainText("Product unknown");
   });

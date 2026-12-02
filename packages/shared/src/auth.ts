@@ -38,17 +38,33 @@ export const UserSchema = z
 export type User = z.infer<typeof UserSchema>;
 
 export const RegisterInputSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(10).max(128),
-  organizationName: z.string().min(2).max(160),
-  countryCode: z.string().length(2).default("EE"),
-  sector: z.string().min(2).max(100).default("Manufacturing"),
+  email: z.string().email("Please enter a valid work email address."),
+  password: z
+    .string()
+    .min(10, "Password must contain at least 10 characters.")
+    .max(128, "Password must be at most 128 characters."),
+  organizationName: z
+    .string()
+    .min(2, "Organization name must contain at least 2 characters.")
+    .max(160, "Organization name must be at most 160 characters."),
+  countryCode: z
+    .string()
+    .length(2, "Country must be a valid 2-letter ISO code.")
+    .default("EE"),
+  sector: z
+    .string()
+    .min(2, "Sector must contain at least 2 characters.")
+    .max(100, "Sector must be at most 100 characters.")
+    .default("General & Other Manufacturing"),
 });
 export type RegisterInput = z.infer<typeof RegisterInputSchema>;
 
 export const LoginInputSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1).max(128),
+  email: z.string().email("Please enter a valid email address."),
+  password: z
+    .string()
+    .min(1, "Password is required.")
+    .max(128, "Password must be at most 128 characters."),
 });
 export type LoginInput = z.infer<typeof LoginInputSchema>;
 
@@ -101,8 +117,11 @@ export type ListOrgMembersResponse = z.infer<
 
 export const AddOrgMemberInputSchema = z
   .object({
-    email: z.string().email(),
-    password: z.string().min(10).max(128),
+    email: z.string().email("Please enter a valid email address."),
+    password: z
+      .string()
+      .min(10, "Password must contain at least 10 characters.")
+      .max(128, "Password must be at most 128 characters."),
     role: UserRoleSchema.default("MEMBER"),
   })
   .strict();
