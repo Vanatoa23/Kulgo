@@ -68,7 +68,10 @@ export function TopContextBar({
           <span className="text-xs font-semibold text-slate-100 truncate max-w-[180px]">
             {organization.name}
           </span>
-          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+          <span
+            title={`Headquarters country: ${organization.countryCode}`}
+            className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded border border-slate-700/80 bg-slate-800/80 text-slate-300 shrink-0"
+          >
             {organization.countryCode}
           </span>
           <span
@@ -216,7 +219,8 @@ export function TopContextBar({
         <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
           <div
             title={user.email}
-            className="hidden xl:flex h-7 w-7 rounded-md bg-slate-900 border border-slate-800 items-center justify-center text-[10px] font-mono font-semibold text-slate-300 uppercase"
+            aria-label={`Signed in as ${user.email}`}
+            className="hidden xl:flex h-7 w-7 rounded-full bg-emerald-500/15 border border-emerald-500/35 items-center justify-center text-[10px] font-semibold tracking-tight text-emerald-200 uppercase"
           >
             {user.email.slice(0, 2)}
           </div>

@@ -167,6 +167,18 @@ export function ImportExportModal({
     return buildInputPreview(rawInput);
   }, [rawInput, xlsxBase64, fileName]);
 
+  // Escape key handler (must run unconditionally before early return)
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
+
   if (!open) {
     return null;
   }
@@ -208,18 +220,6 @@ export function ImportExportModal({
     }
     e.target.value = "";
   };
-
-  // Escape key handler
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
 
   const handleDownloadSupplierTemplate = async (format: "xlsx" | "csv") => {
     setDownloadingTemplate(format);

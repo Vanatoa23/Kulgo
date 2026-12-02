@@ -457,4 +457,73 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
     await expect(inspector.getByText("Latest Saved Top-Up", { exact: true })).toHaveCount(1);
     await page.unroute("**/api/v1/workspace/contracts");
   });
+
+  test("Issue #90 & #96: ImportExportModal opens without hook-order crash, Escape closes modals, empty-state grammar, no duplicate Demo CTA, and no favicon 404", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const favicon404s: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("response", (res) => {
+      if (res.url().endsWith("/favicon.ico") && res.status() === 404) {
+        favicon404s.push(res.url());
+      }
+    });
+
+    const suffix = Date.now();
+    await page.goto("/");
+
+    await page.getByRole("tab", { name: "Create Workspace" }).click();
+    await page.locator("#auth-email").fill(`e2e-modal-${suffix}@estonia-mfg.ee`);
+    await page.locator("#auth-password").fill("KulgoModalTest2026!");
+    await page.locator("#auth-org-name").fill("Estonia Modal Mfg AS");
+    await page.locator("#auth-country").fill("EE");
+    await page.locator("#auth-sector").fill("Electronics");
+    await page
+      .getByRole("button", { name: "Create Private Workspace" })
+      .click();
+
+    await expect(page.getByText("Estonia Modal Mfg AS")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // #96: Empty-state grammar & no duplicate Demo CTA when workspace is empty
+    await expect(
+      page.getByText("No facilities or warehouses yet."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Load Estonia Product X Demo" }),
+    ).toHaveCount(1);
+
+    // #90: Clicking Import / Export in sidebar opens ImportExportModal without crashing
+    await page.getByRole("button", { name: "Import / Export" }).click();
+    const importDialog = page.getByRole("dialog", {
+      name: /Import, Export & CSRD Report/i,
+    });
+    await expect(importDialog).toBeVisible();
+    await importDialog.getByRole("button", { name: /Load Sample CSV/i }).click();
+    await expect(importDialog.getByText(/CSV detected:/i)).toBeVisible();
+    await importDialog
+      .getByRole("button", { name: /Export & CSRD Report/i })
+      .click();
+    await expect(
+      importDialog.getByRole("button", { name: /Download JSON/i }),
+    ).toBeVisible();
+
+    // Pressing Escape closes ImportExportModal
+    await page.keyboard.press("Escape");
+    await expect(importDialog).toHaveCount(0);
+
+    // #96: Pressing Escape closes AcceptInviteModal
+    await page.getByRole("button", { name: "Accept Invite" }).click();
+    const acceptInviteDialog = page.getByRole("dialog", {
+      name: /Accept Partner Verification Invite/i,
+    });
+    await expect(acceptInviteDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(acceptInviteDialog).toHaveCount(0);
+
+    expect(pageErrors).toEqual([]);
+    expect(favicon404s).toEqual([]);
+  });
 });
