@@ -1,4 +1,5 @@
 import {
+  KULGO_SECTOR_TAXONOMY,
   LoginInputSchema,
   RegisterInputSchema,
   type AuthMeResponse,
@@ -6,6 +7,8 @@ import {
 import {
   AlertCircle,
   ArrowRight,
+  Eye,
+  EyeOff,
   Globe2,
   Loader2,
   Lock,
@@ -13,6 +16,7 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ApiError, login, register } from "../lib/api.js";
+import { CountrySelect } from "./CountrySelect.js";
 
 export interface AuthViewProps {
   onAuthenticated: (session: AuthMeResponse) => void;
@@ -20,13 +24,20 @@ export interface AuthViewProps {
 
 type AuthTab = "login" | "register";
 
+const OTHER_SECTOR_VALUE = "__OTHER__";
+const DEFAULT_SECTOR_LABEL =
+  KULGO_SECTOR_TAXONOMY.find((s) => s.code === "GENERAL_MANUFACTURING")
+    ?.label ?? "General & Other Manufacturing";
+
 export function AuthView({ onAuthenticated }: AuthViewProps) {
   const [tab, setTab] = useState<AuthTab>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [organizationName, setOrganizationName] = useState("");
   const [countryCode, setCountryCode] = useState("EE");
-  const [sector, setSector] = useState("Manufacturing");
+  const [sectorChoice, setSectorChoice] = useState(DEFAULT_SECTOR_LABEL);
+  const [customSector, setCustomSector] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -66,12 +77,17 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
       return;
     }
 
+    const resolvedSector =
+      sectorChoice === OTHER_SECTOR_VALUE
+        ? customSector.trim()
+        : sectorChoice.trim();
+
     const parsed = RegisterInputSchema.safeParse({
       email: email.trim(),
       password,
       organizationName: organizationName.trim(),
       countryCode: countryCode.trim().toUpperCase(),
-      sector: sector.trim() || "Manufacturing",
+      sector: resolvedSector,
     });
 
     if (!parsed.success) {
@@ -197,19 +213,35 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   </span>
                 )}
               </div>
-              <input
-                id="auth-password"
-                type="password"
-                autoComplete={
-                  tab === "login" ? "current-password" : "new-password"
-                }
-                required
-                minLength={tab === "register" ? 10 : 1}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={
+                    tab === "login" ? "current-password" : "new-password"
+                  }
+                  required
+                  minLength={tab === "register" ? 10 : 1}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full rounded-xl border border-slate-800 bg-slate-950/90 pl-3.5 pr-10 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                />
+                <button
+                  type="button"
+                  data-testid="toggle-password-visibility"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             {tab === "register" && (
@@ -232,7 +264,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-3">
                   <div className="space-y-1.5">
                     <label
                       htmlFor="auth-country"
@@ -240,37 +272,59 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                     >
                       Country
                     </label>
-                    <input
+                    <CountrySelect
                       id="auth-country"
-                      type="text"
-                      maxLength={2}
-                      required
                       value={countryCode}
-                      onChange={(e) =>
-                        setCountryCode(e.target.value.toUpperCase())
-                      }
-                      placeholder="EE"
-                      className="w-full rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2.5 text-sm font-mono uppercase text-slate-100 placeholder-slate-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      onChange={setCountryCode}
+                      required
+                      className="w-full rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2.5 text-sm text-slate-100 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                     />
                   </div>
 
-                  <div className="col-span-2 space-y-1.5">
+                  <div className="space-y-1.5">
                     <label
                       htmlFor="auth-sector"
                       className="block text-xs font-medium uppercase tracking-wider text-slate-400"
                     >
                       Sector
                     </label>
-                    <input
+                    <select
                       id="auth-sector"
-                      type="text"
                       required
-                      value={sector}
-                      onChange={(e) => setSector(e.target.value)}
-                      placeholder="Manufacturing"
-                      className="w-full rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    />
+                      value={sectorChoice}
+                      onChange={(e) => setSectorChoice(e.target.value)}
+                      className="w-full rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2.5 text-sm text-slate-100 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    >
+                      {KULGO_SECTOR_TAXONOMY.map((s) => (
+                        <option key={s.code} value={s.label}>
+                          {s.label}
+                        </option>
+                      ))}
+                      <option value={OTHER_SECTOR_VALUE}>
+                        Other (specify)
+                      </option>
+                    </select>
                   </div>
+
+                  {sectorChoice === OTHER_SECTOR_VALUE && (
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="auth-sector-other"
+                        className="block text-xs font-medium uppercase tracking-wider text-slate-400"
+                      >
+                        Specify Sector
+                      </label>
+                      <input
+                        id="auth-sector-other"
+                        type="text"
+                        required
+                        value={customSector}
+                        onChange={(e) => setCustomSector(e.target.value)}
+                        placeholder="e.g., Dairy Processing & Cold Chain"
+                        className="w-full rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -309,7 +363,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5 text-slate-500" />
-              Argon2id + HttpOnly
+              Encrypted sessions
             </span>
           </div>
         </div>

@@ -1,20 +1,24 @@
 import {
+  resolveFacilityRole,
   type CompanyRegistrySearchResponse,
   type CreateRelationshipDeclarationInput,
+  type Facility,
   type RelationshipDeclaration,
   type RelationshipDeclarationRole,
   type RelationshipDeclarationStatus,
 } from "@kulgo/shared";
 
-import { Loader2, Plus, RefreshCw, Search } from "lucide-react";
+import { ArrowRight, CheckCircle2, Loader2, Plus, RefreshCw, Search } from "lucide-react";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { searchCompanyRegistry } from "../lib/api.js";
+import { CountrySelect } from "./CountrySelect.js";
 
 export type DeclarationsLoadStatus = "loading" | "error" | "ready";
 
 export interface CompanyDeclarationsSectionProps {
   declarations: readonly RelationshipDeclaration[];
+  facilities?: readonly Facility[];
   loadStatus: DeclarationsLoadStatus;
   saveError: string | null;
   busy: boolean;
@@ -22,6 +26,10 @@ export interface CompanyDeclarationsSectionProps {
   onCreateDeclaration: (
     input: CreateRelationshipDeclarationInput,
   ) => Promise<boolean>;
+  onPromoteDeclaration?: (
+    declaration: RelationshipDeclaration,
+  ) => Promise<boolean>;
+  onInspectFacility?: (facilityId: string) => void;
 }
 
 interface DeclarationDraft {
@@ -42,7 +50,7 @@ const EMPTY_DRAFT: DeclarationDraft = {
 
 const ROLE_LABELS: Record<RelationshipDeclarationRole, string> = {
   SUPPLIER: "Supplier",
-  CLIENT: "Buyer",
+  CLIENT: "Client",
 };
 
 // Plain wording instead of the raw status codes.
@@ -58,24 +66,28 @@ const labelClass = "block text-[11px] font-medium text-slate-300 mb-1";
 const hintClass = "mt-1 text-[10px] text-slate-500";
 
 /**
- * Private supplier/buyer declarations (issue #29, UI slice). Company name is
+ * Private supplier/client declarations (issue #29, UI slice). Company name is
  * the only required detail; declarations carry no facility, product, volume,
  * or price, so each entry is shown with "Product unknown" and plain status
- * wording. All state is transient React state scoped to the signed-in
- * workspace — nothing is written to persistent browser storage, URLs, or
- * telemetry.
+ * wording until mapped into the 3-column network. All state is transient React
+ * state scoped to the signed-in workspace — nothing is written to persistent
+ * browser storage, URLs, or telemetry.
  */
 export function CompanyDeclarationsSection({
   declarations,
+  facilities = [],
   loadStatus,
   saveError,
   busy,
   onRetryLoad,
   onCreateDeclaration,
+  onPromoteDeclaration,
+  onInspectFacility,
 }: CompanyDeclarationsSectionProps) {
   const [showForm, setShowForm] = useState(false);
   const [draft, setDraft] = useState<DeclarationDraft>(EMPTY_DRAFT);
   const [saving, setSaving] = useState(false);
+  const [promotingId, setPromotingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [registrySearching, setRegistrySearching] = useState(false);
   const [registryResult, setRegistryResult] =
@@ -213,8 +225,9 @@ export function CompanyDeclarationsSection({
             Declared Companies
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Your private supplier and buyer declarations. A name is enough — no
-            location, product, volume, or price required.
+            Your private supplier and client declarations. A name is enough to
+            start — map any company into your network below to link routes and
+            materials.
           </p>
         </div>
         {!showForm && (
@@ -241,7 +254,7 @@ export function CompanyDeclarationsSection({
           <form
             onSubmit={(e) => void handleSubmit(e)}
             className="rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3 text-xs"
-            aria-label="Add a supplier or buyer company"
+            aria-label="Add a supplier or client company"
           >
             {saveError && (
               <div
@@ -367,7 +380,7 @@ export function CompanyDeclarationsSection({
                     onChange={() => updateDraft({ role: "CLIENT" })}
                     className="accent-emerald-500"
                   />
-                  Buyer
+                  Client
                 </label>
               </div>
             </fieldset>
@@ -377,20 +390,16 @@ export function CompanyDeclarationsSection({
                 <label htmlFor="decl-country" className={labelClass}>
                   Country (optional)
                 </label>
-                <input
+                <CountrySelect
                   id="decl-country"
-                  type="text"
-                  maxLength={2}
-                  pattern="[A-Za-z]{2}"
-                  title="2-letter ISO country code, e.g. EE"
                   value={draft.countryCode}
-                  onChange={(e) =>
-                    updateDraft({ countryCode: e.target.value.toUpperCase() })
-                  }
-                  className={`${inputClass} uppercase`}
+                  onChange={(code) => updateDraft({ countryCode: code })}
+                  allowEmpty
+                  emptyLabel="Select country (optional)"
+                  className={inputClass}
                 />
                 <p className={hintClass}>
-                  Format: 2-letter country code (e.g., EE, FI, DE).
+                  Standard ISO-2 country list (e.g., Estonia (EE)).
                 </p>
               </div>
               <div>
@@ -482,7 +491,7 @@ export function CompanyDeclarationsSection({
             data-testid="declarations-empty"
             className="py-3 text-center text-xs text-slate-500"
           >
-            No companies yet. Add your first supplier or buyer by name.
+            No companies yet. Add your first supplier or client by name.
           </div>
         )}
 
@@ -491,31 +500,97 @@ export function CompanyDeclarationsSection({
             error below still offers recovery). */}
         {declarations.length > 0 && (
           <ul data-testid="declarations-list" className="space-y-2">
-            {declarations.map((d) => (
-              <li
-                key={d.declarationId}
-                data-testid={`declaration-item-${d.declarationId}`}
-                className="rounded-xl border border-slate-800 bg-slate-950/75 p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-white truncate">
-                    {d.name}
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
-                    {ROLE_LABELS[d.role]}
-                  </span>
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
-                  <span data-testid={`declaration-status-${d.declarationId}`}>
-                    {STATUS_LABELS[d.status]}
-                  </span>
-                  <span className="text-slate-500">Product unknown</span>
-                  {d.countryCode && <span>{d.countryCode}</span>}
-                  {d.registryId && <span>Reg. {d.registryId}</span>}
-                  {d.contactEmail && <span>{d.contactEmail}</span>}
-                </div>
-              </li>
-            ))}
+            {declarations.map((d) => {
+              const normalizedName = d.name.trim().toLowerCase();
+              const mappedFacility = facilities.find(
+                (f) =>
+                  f.name.trim().toLowerCase() === normalizedName &&
+                  resolveFacilityRole(f) === d.role,
+              );
+              const isPromoting = promotingId === d.declarationId;
+
+              return (
+                <li
+                  key={d.declarationId}
+                  data-testid={`declaration-item-${d.declarationId}`}
+                  className="rounded-xl border border-slate-800 bg-slate-950/75 p-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-semibold text-white truncate">
+                        {d.name}
+                      </span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                        {ROLE_LABELS[d.role]}
+                      </span>
+                      {mappedFacility && (
+                        <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                          <CheckCircle2 className="h-2.5 w-2.5" />
+                          In network
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {mappedFacility && onInspectFacility ? (
+                        <button
+                          type="button"
+                          data-testid={`inspect-declared-${d.declarationId}`}
+                          onClick={() =>
+                            onInspectFacility(mappedFacility.facilityId)
+                          }
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-1 text-[11px] font-medium text-emerald-300 cursor-pointer"
+                        >
+                          Link material &amp; routes
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                      ) : (
+                        onPromoteDeclaration && (
+                          <button
+                            type="button"
+                            data-testid={`promote-declaration-${d.declarationId}`}
+                            disabled={busy || isPromoting}
+                            onClick={async () => {
+                              setPromotingId(d.declarationId);
+                              setStatusMessage(null);
+                              try {
+                                const ok = await onPromoteDeclaration(d);
+                                if (ok) {
+                                  setStatusMessage(
+                                    `Mapped ${d.name} into your ${ROLE_LABELS[d.role].toLowerCase()} network — use the inspector to add a route and material.`,
+                                  );
+                                }
+                              } finally {
+                                setPromotingId(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 disabled:opacity-50 px-2 py-1 text-[11px] font-medium text-sky-200 cursor-pointer"
+                          >
+                            {isPromoting
+                              ? "Mapping..."
+                              : `Map as ${ROLE_LABELS[d.role]}`}
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                    <span data-testid={`declaration-status-${d.declarationId}`}>
+                      {STATUS_LABELS[d.status]}
+                    </span>
+                    <span className="text-slate-500">
+                      {mappedFacility
+                        ? "Mapped to network — open inspector to assign materials"
+                        : "Product unknown — map to network to assign what it supplies"}
+                    </span>
+                    {d.countryCode && <span>{d.countryCode}</span>}
+                    {d.registryId && <span>Reg. {d.registryId}</span>}
+                    {d.contactEmail && <span>{d.contactEmail}</span>}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

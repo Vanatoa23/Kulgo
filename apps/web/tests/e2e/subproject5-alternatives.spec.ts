@@ -11,8 +11,10 @@ async function registerWorkspace(
   await page.locator("#auth-email").fill(email);
   await page.locator("#auth-password").fill("Subproject5E2E2026!");
   await page.locator("#auth-org-name").fill(orgName);
-  await page.locator("#auth-country").fill(country);
-  await page.locator("#auth-sector").fill("Manufacturing");
+  await page.locator("#auth-country").selectOption(country);
+  await page
+    .locator("#auth-sector")
+    .selectOption("General & Other Manufacturing");
   await page
     .getByRole("button", { name: "Create Private Workspace" })
     .click();

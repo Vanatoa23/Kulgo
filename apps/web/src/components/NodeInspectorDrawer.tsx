@@ -7,6 +7,7 @@ import {
   type ContractLine,
   type CreateInviteInput,
   type CreateInviteResponse,
+  type CreateSupplyInputInput,
   type CreateSupplyLaneInput,
   type Facility,
   type FacilityKind,
@@ -38,7 +39,20 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { getFacilityAlternatives } from "../lib/api.js";
+import { CountrySelect } from "./CountrySelect.js";
 import { LaneContractsDrawerSection } from "./LaneContractsDrawerSection.js";
+
+export const SUGGESTED_MATERIAL_CATEGORIES: readonly string[] = [
+  "Metals",
+  "Electronics",
+  "Chemicals",
+  "Packaging",
+  "Food & Agriculture",
+  "Wood & Timber",
+  "Plastics & Polymers",
+  "Components",
+  "Raw Materials",
+];
 
 export interface NodeInspectorDrawerProps {
   facility: Facility;
@@ -52,6 +66,7 @@ export interface NodeInspectorDrawerProps {
   userRole: UserRole;
   busy: boolean;
   initialLaneId?: string | null;
+  overlayBelowWide?: boolean;
   onClose: () => void;
   onViewOnMap: (facilityId: string) => void;
   onOpenDirectory: (capability?: string) => void;
@@ -66,6 +81,9 @@ export interface NodeInspectorDrawerProps {
     laneId: string,
     input: UpdateSupplyLaneInput,
   ) => Promise<boolean>;
+  onCreateSupplyInput?: (
+    input: CreateSupplyInputInput,
+  ) => Promise<SupplyInput | null>;
   onApplyAllocationSplits: (
     splits: ReadonlyArray<{ laneId: string; allocationSplitPct: number }>,
   ) => Promise<boolean>;
@@ -122,6 +140,7 @@ export function NodeInspectorDrawer({
   userRole,
   busy,
   initialLaneId,
+  overlayBelowWide = false,
   onClose,
   onViewOnMap,
   onOpenDirectory,
@@ -130,6 +149,7 @@ export function NodeInspectorDrawer({
   onDeleteFacility,
   onCreateLane,
   onUpdateLane,
+  onCreateSupplyInput,
   onApplyAllocationSplits,
   onDeleteLane,
   onCreateInvite,
@@ -218,6 +238,8 @@ export function NodeInspectorDrawer({
     () => connectedLanes.find((l) => l.laneId === expandedLaneId) ?? null,
     [connectedLanes, expandedLaneId],
   );
+  const [laneInputId, setLaneInputId] = useState("");
+  const [laneMaterialCategory, setLaneMaterialCategory] = useState("");
   const [laneTransport, setLaneTransport] = useState<TransportMode>("ROAD");
   const [laneLeadTime, setLaneLeadTime] = useState("");
   const [laneDistance, setLaneDistance] = useState("");
@@ -269,6 +291,16 @@ export function NodeInspectorDrawer({
   const [routeSpend, setRouteSpend] = useState("");
   const [routeError, setRouteError] = useState<string | null>(null);
 
+  // Inline Material Creation state (used inside + Add Route and existing Route Editor, Issue #87)
+  const [inlineMatTarget, setInlineMatTarget] = useState<
+    "add-route" | "edit-route" | null
+  >(null);
+  const [inlineMatName, setInlineMatName] = useState("");
+  const [inlineMatCategory, setInlineMatCategory] = useState("");
+  const [inlineMatUnit, setInlineMatUnit] = useState<VolumeUnit>("TONNES");
+  const [inlineMatError, setInlineMatError] = useState<string | null>(null);
+  const [creatingInlineMat, setCreatingInlineMat] = useState(false);
+
   // Partner invite state
   const [inviteEmail, setInviteEmail] = useState("");
   const [generatedInviteLink, setGeneratedInviteLink] = useState<string | null>(
@@ -287,6 +319,8 @@ export function NodeInspectorDrawer({
     setNodeError(null);
     setAddingRoute(false);
     setRouteError(null);
+    setInlineMatTarget(null);
+    setInlineMatError(null);
     setSplitNotice(null);
     setGeneratedInviteLink(null);
     setCopiedInviteLink(false);
@@ -310,9 +344,23 @@ export function NodeInspectorDrawer({
     setSplitDrafts(next);
   }, [splitGroups]);
 
-  // Sync expanded lane edit form
+  // Close drawer on Escape when rendered as an overlay
+  useEffect(() => {
+    if (!overlayBelowWide) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [overlayBelowWide, onClose]);
+
+  // Sync expanded lane edit form when switching routes
   useEffect(() => {
     if (!expandedLane) return;
+    setLaneInputId(expandedLane.inputId ?? "");
+    setLaneMaterialCategory(expandedLane.materialCategory);
     setLaneTransport(expandedLane.transportMode);
     setLaneLeadTime(
       expandedLane.leadTimeDays !== null ? String(expandedLane.leadTimeDays) : "",
@@ -329,7 +377,15 @@ export function NodeInspectorDrawer({
       expandedLane.defectRatePct != null ? String(expandedLane.defectRatePct) : "",
     );
     setLaneSaveNotice(null);
+    setInlineMatTarget((prev) => (prev === "edit-route" ? null : prev));
   }, [expandedLane?.laneId]);
+
+  // Keep material fields in sync if the active lane updates externally without wiping save notice
+  useEffect(() => {
+    if (!expandedLane) return;
+    setLaneInputId(expandedLane.inputId ?? "");
+    setLaneMaterialCategory(expandedLane.materialCategory);
+  }, [expandedLane?.inputId, expandedLane?.materialCategory]);
 
   const routeDestinationCandidates = useMemo(() => {
     return allFacilities.filter((f) => {
@@ -366,6 +422,48 @@ export function NodeInspectorDrawer({
     }
   };
 
+  const handleCreateInlineMaterial = async (
+    target: "add-route" | "edit-route",
+  ) => {
+    if (!onCreateSupplyInput) return;
+    setInlineMatError(null);
+    const trimmedName = inlineMatName.trim();
+    const trimmedCat = inlineMatCategory.trim();
+    if (!trimmedName) {
+      setInlineMatError("Material name is required.");
+      return;
+    }
+    if (!trimmedCat) {
+      setInlineMatError("Material category is required.");
+      return;
+    }
+    setCreatingInlineMat(true);
+    try {
+      const created = await onCreateSupplyInput({
+        name: trimmedName,
+        category: trimmedCat,
+        unit: inlineMatUnit,
+      });
+      if (!created) {
+        setInlineMatError("Could not create material. Please try again.");
+        return;
+      }
+      if (target === "add-route") {
+        setRouteInputId(created.inputId);
+        setRouteCategory(created.category);
+        setRouteUnit(created.unit);
+      } else {
+        setLaneInputId(created.inputId);
+        setLaneMaterialCategory(created.category);
+      }
+      setInlineMatName("");
+      setInlineMatCategory("");
+      setInlineMatTarget(null);
+    } finally {
+      setCreatingInlineMat(false);
+    }
+  };
+
   const handleSaveLaneDetails = async (e: FormEvent) => {
     e.preventDefault();
     if (!expandedLane) return;
@@ -374,8 +472,15 @@ export function NodeInspectorDrawer({
     const parsedDist = laneDistance.trim() ? Number(laneDistance) : null;
     const parsedSafety = laneSafetyStock.trim() ? Number(laneSafetyStock) : null;
     const parsedDefect = laneDefectRate.trim() ? Number(laneDefectRate) : null;
+    const linkedInput = laneInputId ? inputsById.get(laneInputId) : undefined;
+    const nextCategory =
+      laneMaterialCategory.trim() ||
+      linkedInput?.category ||
+      expandedLane.materialCategory;
 
     const ok = await onUpdateLane(expandedLane.laneId, {
+      inputId: laneInputId || null,
+      materialCategory: nextCategory,
       transportMode: laneTransport,
       leadTimeDays:
         parsedLead !== null && Number.isFinite(parsedLead) && parsedLead >= 0
@@ -536,7 +641,11 @@ export function NodeInspectorDrawer({
     <aside
       aria-label={`Inspector for ${facility.name}`}
       data-testid="node-inspector-drawer"
-      className="w-full max-w-[440px] shrink-0 border-l border-slate-800 bg-slate-950/98 flex flex-col h-full overflow-hidden shadow-2xl"
+      className={`w-full max-w-[440px] shrink-0 border-l border-slate-800 bg-slate-950/98 flex flex-col h-full overflow-hidden shadow-2xl ${
+        overlayBelowWide
+          ? "max-[1599px]:absolute max-[1599px]:inset-y-0 max-[1599px]:right-0 max-[1599px]:z-30 max-[1599px]:shadow-[-12px_0_32px_rgba(0,0,0,0.55)]"
+          : ""
+      }`}
     >
       {/* Header */}
       <div className="px-4 py-3.5 border-b border-slate-800 flex items-start justify-between gap-3">
@@ -617,6 +726,12 @@ export function NodeInspectorDrawer({
 
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        <datalist id="kulgo-inspector-material-categories">
+          {SUGGESTED_MATERIAL_CATEGORIES.map((cat) => (
+            <option key={cat} value={cat} />
+          ))}
+        </datalist>
+
         {/* Edit Facility Form */}
         {editingNode && (
           <form
@@ -639,13 +754,12 @@ export function NodeInspectorDrawer({
                 onChange={(e) => setNodeName(e.target.value)}
                 className="col-span-2 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
               />
-              <input
-                type="text"
-                maxLength={2}
-                aria-label="Edit country code"
+              <CountrySelect
+                ariaLabel="Edit country code"
                 value={nodeCountry}
-                onChange={(e) => setNodeCountry(e.target.value.toUpperCase())}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white uppercase"
+                onChange={setNodeCountry}
+                required
+                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
               />
               <select
                 aria-label="Edit facility role"
@@ -892,27 +1006,141 @@ export function NodeInspectorDrawer({
                     </option>
                   ))}
                 </select>
-                {inputs.length > 0 && role !== "CLIENT" && (
-                  <select
-                    aria-label="Route material input"
-                    value={routeInputId}
-                    onChange={(e) => {
-                      setRouteInputId(e.target.value);
-                      const inp = inputsById.get(e.target.value);
-                      if (inp && !routeCategory) setRouteCategory(inp.category);
-                    }}
-                    className="col-span-2 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
-                  >
-                    <option value="">Material / Input (optional)</option>
-                    {inputs.map((inp) => (
-                      <option key={inp.inputId} value={inp.inputId}>
-                        {inp.name} — {inp.category}
-                      </option>
-                    ))}
-                  </select>
+                {role !== "CLIENT" && (
+                  <div className="col-span-2 space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        aria-label="Route material input"
+                        data-testid="add-route-material-select"
+                        value={routeInputId}
+                        onChange={(e) => {
+                          setRouteInputId(e.target.value);
+                          const inp = inputsById.get(e.target.value);
+                          if (inp) setRouteCategory(inp.category);
+                        }}
+                        className="flex-1 min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                      >
+                        <option value="">Material / Input (optional)</option>
+                        {inputs.map((inp) => (
+                          <option key={inp.inputId} value={inp.inputId}>
+                            {inp.name} — {inp.category}
+                          </option>
+                        ))}
+                      </select>
+                      {onCreateSupplyInput && (
+                        <button
+                          type="button"
+                          data-testid="inline-new-material-btn"
+                          onClick={() => {
+                            setInlineMatError(null);
+                            setInlineMatUnit(routeUnit);
+                            setInlineMatTarget((prev) =>
+                              prev === "add-route" ? null : "add-route",
+                            );
+                          }}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 px-2 py-1.5 text-[11px] font-medium text-sky-200 cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" />
+                          New
+                        </button>
+                      )}
+                    </div>
+
+                    {inlineMatTarget === "add-route" && onCreateSupplyInput && (
+                      <div
+                        data-testid="inline-material-creator"
+                        className="rounded-lg border border-sky-500/35 bg-slate-950/95 p-2.5 space-y-2"
+                      >
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                          Create &amp; Link New Material
+                        </div>
+                        {inlineMatError && (
+                          <div
+                            role="alert"
+                            className="text-[11px] text-red-300 bg-red-500/10 border border-red-500/30 rounded px-2 py-1"
+                          >
+                            {inlineMatError}
+                          </div>
+                        )}
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input
+                            type="text"
+                            aria-label="Inline new material name"
+                            value={inlineMatName}
+                            onChange={(e) => setInlineMatName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void handleCreateInlineMaterial("add-route");
+                              }
+                            }}
+                            placeholder="Material name *"
+                            className="col-span-2 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                          />
+                          <input
+                            type="text"
+                            list="kulgo-inspector-material-categories"
+                            aria-label="Inline new material category"
+                            value={inlineMatCategory}
+                            onChange={(e) =>
+                              setInlineMatCategory(e.target.value)
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void handleCreateInlineMaterial("add-route");
+                              }
+                            }}
+                            placeholder="Category * (e.g., Metals)"
+                            className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                          />
+                          <select
+                            aria-label="Inline new material unit"
+                            value={inlineMatUnit}
+                            onChange={(e) =>
+                              setInlineMatUnit(e.target.value as VolumeUnit)
+                            }
+                            className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                          >
+                            {VOLUME_UNITS.map((u) => (
+                              <option key={u} value={u}>
+                                {u}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInlineMatTarget(null);
+                              setInlineMatError(null);
+                            }}
+                            className="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="inline-create-material-submit"
+                            disabled={creatingInlineMat || busy}
+                            onClick={() =>
+                              void handleCreateInlineMaterial("add-route")
+                            }
+                            className="rounded bg-sky-500 hover:bg-sky-400 px-2.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer disabled:opacity-50"
+                          >
+                            {creatingInlineMat
+                              ? "Creating..."
+                              : "Create & Select"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
                 <input
                   type="text"
+                  list="kulgo-inspector-material-categories"
                   aria-label="Route material category"
                   value={routeCategory}
                   onChange={(e) => setRouteCategory(e.target.value)}
@@ -1072,6 +1300,175 @@ export function NodeInspectorDrawer({
                           onSubmit={(e) => void handleSaveLaneDetails(e)}
                           className="space-y-2 text-xs"
                         >
+                          {/* Material / Input Assignment (Issue #87) */}
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] text-slate-400">
+                                Material / Input
+                              </span>
+                              {onCreateSupplyInput && (
+                                <button
+                                  type="button"
+                                  data-testid="edit-route-new-material-btn"
+                                  onClick={() => {
+                                    setInlineMatError(null);
+                                    setInlineMatUnit(lane.volumeUnit);
+                                    setInlineMatTarget((prev) =>
+                                      prev === "edit-route"
+                                        ? null
+                                        : "edit-route",
+                                    );
+                                  }}
+                                  className="inline-flex items-center gap-0.5 text-[10px] text-sky-300 hover:text-sky-200 cursor-pointer"
+                                >
+                                  <Plus className="h-2.5 w-2.5" />
+                                  New Material
+                                </button>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <select
+                                aria-label="Edit route material"
+                                data-testid="edit-route-material-select"
+                                value={laneInputId}
+                                onChange={(e) => {
+                                  const nextId = e.target.value;
+                                  setLaneInputId(nextId);
+                                  const inp = nextId
+                                    ? inputsById.get(nextId)
+                                    : undefined;
+                                  if (inp) {
+                                    setLaneMaterialCategory(inp.category);
+                                  }
+                                }}
+                                className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-xs text-white"
+                              >
+                                <option value="">
+                                  Unlinked (category only)
+                                </option>
+                                {inputs.map((inp) => (
+                                  <option key={inp.inputId} value={inp.inputId}>
+                                    {inp.name} ({inp.category})
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                list="kulgo-inspector-material-categories"
+                                aria-label="Edit route material category"
+                                data-testid="edit-route-category-input"
+                                value={laneMaterialCategory}
+                                onChange={(e) =>
+                                  setLaneMaterialCategory(e.target.value)
+                                }
+                                placeholder="Category *"
+                                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                              />
+                            </div>
+
+                            {inlineMatTarget === "edit-route" &&
+                              onCreateSupplyInput && (
+                                <div
+                                  data-testid="edit-route-inline-material-creator"
+                                  className="rounded-lg border border-sky-500/35 bg-slate-950/95 p-2 space-y-1.5"
+                                >
+                                  <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                                    Create &amp; Assign Material
+                                  </div>
+                                  {inlineMatError && (
+                                    <div
+                                      role="alert"
+                                      className="text-[10px] text-red-300 bg-red-500/10 border border-red-500/30 rounded px-2 py-1"
+                                    >
+                                      {inlineMatError}
+                                    </div>
+                                  )}
+                                  <div className="grid grid-cols-2 gap-1.5">
+                                    <input
+                                      type="text"
+                                      aria-label="Inline new material name"
+                                      value={inlineMatName}
+                                      onChange={(e) =>
+                                        setInlineMatName(e.target.value)
+                                      }
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault();
+                                          void handleCreateInlineMaterial(
+                                            "edit-route",
+                                          );
+                                        }
+                                      }}
+                                      placeholder="Material name *"
+                                      className="col-span-2 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                                    />
+                                    <input
+                                      type="text"
+                                      list="kulgo-inspector-material-categories"
+                                      aria-label="Inline new material category"
+                                      value={inlineMatCategory}
+                                      onChange={(e) =>
+                                        setInlineMatCategory(e.target.value)
+                                      }
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault();
+                                          void handleCreateInlineMaterial(
+                                            "edit-route",
+                                          );
+                                        }
+                                      }}
+                                      placeholder="Category *"
+                                      className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                                    />
+                                    <select
+                                      aria-label="Inline new material unit"
+                                      value={inlineMatUnit}
+                                      onChange={(e) =>
+                                        setInlineMatUnit(
+                                          e.target.value as VolumeUnit,
+                                        )
+                                      }
+                                      className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                                    >
+                                      {VOLUME_UNITS.map((u) => (
+                                        <option key={u} value={u}>
+                                          {u}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                  <div className="flex justify-end gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setInlineMatTarget(null);
+                                        setInlineMatError(null);
+                                      }}
+                                      className="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300 cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="button"
+                                      data-testid="edit-route-create-material-submit"
+                                      disabled={creatingInlineMat || busy}
+                                      onClick={() =>
+                                        void handleCreateInlineMaterial(
+                                          "edit-route",
+                                        )
+                                      }
+                                      className="rounded bg-sky-500 hover:bg-sky-400 px-2.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer disabled:opacity-50"
+                                    >
+                                      {creatingInlineMat
+                                        ? "Creating..."
+                                        : "Create & Select"}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                          </div>
+
                           <div className="grid grid-cols-3 gap-2">
                             <label className="space-y-1">
                               <span className="text-[10px] text-slate-400">

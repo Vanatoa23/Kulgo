@@ -32,20 +32,26 @@ import {
   Factory,
   Package,
   Plus,
+  Trash2,
   Users,
+  X,
 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import {
   CompanyDeclarationsSection,
   type DeclarationsLoadStatus,
 } from "./CompanyDeclarationsSection.js";
-
-import { NodeInspectorDrawer } from "./NodeInspectorDrawer.js";
+import { CountrySelect } from "./CountrySelect.js";
+import {
+  NodeInspectorDrawer,
+  SUGGESTED_MATERIAL_CATEGORIES,
+} from "./NodeInspectorDrawer.js";
 
 export interface NetworkHubPageProps {
   products: readonly Product[];
   inputs: readonly SupplyInput[];
   facilities: readonly Facility[];
+  allFacilities?: readonly Facility[];
   lanes: readonly SupplyLane[];
   contracts: readonly Contract[];
   contractLines: readonly ContractLine[];
@@ -85,7 +91,11 @@ export interface NetworkHubPageProps {
   ) => Promise<boolean>;
   onDeleteLane: (laneId: string) => Promise<boolean>;
   onCreateProduct: (input: CreateProductInput) => Promise<boolean>;
-  onCreateSupplyInput: (input: CreateSupplyInputInput) => Promise<boolean>;
+  onDeleteProduct?: (productId: string) => Promise<boolean>;
+  onCreateSupplyInput: (
+    input: CreateSupplyInputInput,
+  ) => Promise<SupplyInput | null>;
+  onDeleteSupplyInput?: (inputId: string) => Promise<boolean>;
   onCreateInvite: (
     input: CreateInviteInput,
   ) => Promise<CreateInviteResponse | null>;
@@ -148,6 +158,7 @@ export function NetworkHubPage({
   products,
   inputs,
   facilities,
+  allFacilities,
   lanes,
   contracts,
   contractLines,
@@ -177,10 +188,13 @@ export function NetworkHubPage({
   onApplyAllocationSplits,
   onDeleteLane,
   onCreateProduct,
+  onDeleteProduct,
   onCreateSupplyInput,
+  onDeleteSupplyInput,
   onCreateInvite,
   onContractsChanged,
 }: NetworkHubPageProps) {
+  const effectiveAllFacilities = allFacilities ?? facilities;
   const [addingRole, setAddingRole] = useState<FacilityRelationshipRole | null>(
     null,
   );
@@ -193,7 +207,7 @@ export function NetworkHubPage({
   });
   const [createError, setCreateError] = useState<string | null>(null);
 
-  // Quick Product & Material forms (strict draft preservation on failure #47B)
+  // Quick Product & Material panels (strict draft preservation on failure #47B)
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [prodName, setProdName] = useState("");
   const [prodSku, setProdSku] = useState("");
@@ -216,8 +230,10 @@ export function NetworkHubPage({
   );
 
   const selectedFacility = useMemo(
-    () => facilities.find((f) => f.facilityId === selectedFacilityId) ?? null,
-    [facilities, selectedFacilityId],
+    () =>
+      effectiveAllFacilities.find((f) => f.facilityId === selectedFacilityId) ??
+      null,
+    [effectiveAllFacilities, selectedFacilityId],
   );
 
   const laneStatsByFacilityId = useMemo(() => {
@@ -269,7 +285,7 @@ export function NetworkHubPage({
       return;
     }
     if (!/^[A-Z]{2}$/.test(cc)) {
-      setCreateError("Country code must be 2 letters (e.g., EE, FI, DE).");
+      setCreateError("Please select a valid country.");
       return;
     }
 
@@ -304,6 +320,25 @@ export function NetworkHubPage({
     }
   };
 
+  const handlePromoteDeclaration = async (
+    declaration: RelationshipDeclaration,
+  ): Promise<boolean> => {
+    const cc = (declaration.countryCode ?? "EE").trim().toUpperCase();
+    const [lat, lng] = defaultCoordsForCountry(cc);
+    return onCreateFacility({
+      name: declaration.name.trim(),
+      kind: declaration.role === "CLIENT" ? "CUSTOMER" : "FACTORY",
+      locationPrecision: "HQ_ESTIMATED",
+      countryCode: cc,
+      lat,
+      lng,
+      isOwnFacility: false,
+      relationshipRole: declaration.role,
+      sector: null,
+      registryCode: declaration.registryId ?? null,
+    });
+  };
+
   const handleQuickCreateProduct = async (e: FormEvent) => {
     e.preventDefault();
     if (!prodName.trim()) return;
@@ -314,24 +349,22 @@ export function NetworkHubPage({
     if (ok) {
       setProdName("");
       setProdSku("");
-      setShowAddProduct(false);
     }
   };
 
   const handleQuickCreateInput = async (e: FormEvent) => {
     e.preventDefault();
     if (!inpName.trim() || !inpCategory.trim()) return;
-    const ok = await onCreateSupplyInput({
+    const created = await onCreateSupplyInput({
       name: inpName.trim(),
       category: inpCategory.trim(),
       productId: inpProductId || null,
       unit: "TONNES",
     });
-    if (ok) {
+    if (created) {
       setInpName("");
       setInpCategory("");
       setInpProductId("");
-      setShowAddInput(false);
     }
   };
 
@@ -381,13 +414,24 @@ export function NetworkHubPage({
     },
   ];
 
+  const productsById = useMemo(
+    () => new Map(products.map((p) => [p.productId, p])),
+    [products],
+  );
+
   return (
-    <div className="flex-1 flex min-h-0 overflow-hidden bg-kulgo-canvas">
+    <div className="relative flex-1 flex min-h-0 overflow-hidden bg-kulgo-canvas">
       {/* Main 3-Column Flow Workspace */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-5">
+      <div className="flex-1 min-w-0 overflow-y-auto p-5 space-y-5">
+        <datalist id="kulgo-hub-material-categories">
+          {SUGGESTED_MATERIAL_CATEGORIES.map((cat) => (
+            <option key={cat} value={cat} />
+          ))}
+        </datalist>
+
         {/* Page Header + Products/Materials Quick Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-lg font-semibold tracking-tight text-slate-100">
               Network Hub
             </h1>
@@ -395,24 +439,30 @@ export function NetworkHubPage({
               Map your end-to-end flow from suppliers to your facilities and clients. Click any node to manage routes, 30/70 splits, and contracts.
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap lg:flex-nowrap">
             {onOpenImportExport && (
               <button
                 type="button"
                 data-testid="hub-import-suppliers-btn"
                 onClick={onOpenImportExport}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-950/40 hover:bg-sky-900/50 px-2.5 py-1.5 text-xs font-medium text-sky-200 cursor-pointer shadow-sm"
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-950/40 hover:bg-sky-900/50 px-2.5 py-1.5 text-xs font-medium text-sky-200 cursor-pointer shadow-sm"
               >
                 Import .xlsx / .csv
               </button>
             )}
             <button
               type="button"
+              data-testid="hub-products-toggle"
+              aria-expanded={showAddProduct}
               onClick={() => {
                 setShowAddProduct((v) => !v);
                 setShowAddInput(false);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
+              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs cursor-pointer transition ${
+                showAddProduct
+                  ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-200"
+                  : "border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200"
+              }`}
             >
               <Package className="h-3.5 w-3.5 text-emerald-400" />
               Products ({products.length})
@@ -420,11 +470,17 @@ export function NetworkHubPage({
             </button>
             <button
               type="button"
+              data-testid="hub-materials-toggle"
+              aria-expanded={showAddInput}
               onClick={() => {
                 setShowAddInput((v) => !v);
                 setShowAddProduct(false);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
+              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs cursor-pointer transition ${
+                showAddInput
+                  ? "border-sky-500/50 bg-sky-500/15 text-sky-200"
+                  : "border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200"
+              }`}
             >
               <Box className="h-3.5 w-3.5 text-sky-400" />
               Materials ({inputs.length})
@@ -433,100 +489,265 @@ export function NetworkHubPage({
           </div>
         </div>
 
-        {/* Inline Add Product Form */}
+        {/* Products Panel: Existing List + Inline Add Form (Issue #87) */}
         {showAddProduct && (
-          <form
-            onSubmit={(e) => void handleQuickCreateProduct(e)}
-            className="rounded-xl border border-emerald-500/35 bg-slate-900/80 p-3 flex flex-wrap items-center gap-2"
+          <section
+            data-testid="hub-products-panel"
+            aria-label="Products"
+            className="rounded-xl border border-emerald-500/35 bg-slate-900/80 p-3.5 space-y-3"
           >
-            <input
-              type="text"
-              required
-              aria-label="New product name"
-              value={prodName}
-              onChange={(e) => setProdName(e.target.value)}
-              placeholder="Product name (e.g., Product X)"
-              className="flex-1 min-w-[180px] rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-            />
-            <input
-              type="text"
-              aria-label="New product SKU"
-              value={prodSku}
-              onChange={(e) => setProdSku(e.target.value)}
-              placeholder="SKU (optional)"
-              className="w-36 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-slate-950 cursor-pointer disabled:opacity-50"
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Package className="h-4 w-4 text-emerald-400" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-100">
+                  Products ({products.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close products panel"
+                onClick={() => setShowAddProduct(false)}
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {products.length > 0 ? (
+              <ul
+                data-testid="hub-products-list"
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
+              >
+                {products.map((prod) => {
+                  const matCount = inputs.filter(
+                    (i) => i.productId === prod.productId,
+                  ).length;
+                  return (
+                    <li
+                      key={prod.productId}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-100 truncate">
+                          {prod.name}
+                        </div>
+                        <div className="text-[10px] text-slate-400 flex items-center gap-2">
+                          {prod.sku && (
+                            <span className="font-mono">SKU: {prod.sku}</span>
+                          )}
+                          <span>
+                            {matCount} material{matCount === 1 ? "" : "s"}
+                          </span>
+                        </div>
+                      </div>
+                      {onDeleteProduct && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`Delete product ${prod.name}`}
+                          onClick={() => void onDeleteProduct(prod.productId)}
+                          className="p-1 rounded text-slate-500 hover:text-red-300 hover:bg-red-500/10 cursor-pointer disabled:opacity-40 shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-xs text-slate-400">
+                No products yet. Add a finished product below to group materials and BOM inputs.
+              </p>
+            )}
+
+            <form
+              onSubmit={(e) => void handleQuickCreateProduct(e)}
+              className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2"
             >
-              Add Product
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAddProduct(false)}
-              className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 cursor-pointer"
-            >
-              Cancel
-            </button>
-          </form>
+              <input
+                type="text"
+                required
+                aria-label="New product name"
+                value={prodName}
+                onChange={(e) => setProdName(e.target.value)}
+                placeholder="Product name * (e.g., Product X)"
+                className="flex-1 min-w-[180px] rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+              />
+              <input
+                type="text"
+                aria-label="New product SKU"
+                value={prodSku}
+                onChange={(e) => setProdSku(e.target.value)}
+                placeholder="SKU (optional)"
+                className="w-36 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-slate-950 cursor-pointer disabled:opacity-50"
+              >
+                Add Product
+              </button>
+            </form>
+          </section>
         )}
 
-        {/* Inline Add Material Form */}
+        {/* Materials Panel: Existing List + Inline Add Form (Issue #87) */}
         {showAddInput && (
-          <form
-            onSubmit={(e) => void handleQuickCreateInput(e)}
-            className="rounded-xl border border-sky-500/35 bg-slate-900/80 p-3 flex flex-wrap items-center gap-2"
+          <section
+            data-testid="hub-materials-panel"
+            aria-label="Materials"
+            className="rounded-xl border border-sky-500/35 bg-slate-900/80 p-3.5 space-y-3"
           >
-            <input
-              type="text"
-              required
-              aria-label="New material name"
-              value={inpName}
-              onChange={(e) => setInpName(e.target.value)}
-              placeholder="Material name (e.g., Aluminum Housing)"
-              className="flex-1 min-w-[180px] rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-            />
-            <input
-              type="text"
-              required
-              aria-label="New material category"
-              value={inpCategory}
-              onChange={(e) => setInpCategory(e.target.value)}
-              placeholder="Category (e.g., Metals)"
-              className="w-44 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-            />
-            {products.length > 0 && (
-              <select
-                aria-label="Material parent product"
-                value={inpProductId}
-                onChange={(e) => setInpProductId(e.target.value)}
-                className="w-40 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Box className="h-4 w-4 text-sky-400" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-100">
+                  Materials ({inputs.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close materials panel"
+                onClick={() => setShowAddInput(false)}
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
               >
-                <option value="">Any Product</option>
-                {products.map((p) => (
-                  <option key={p.productId} value={p.productId}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {inputs.length > 0 ? (
+              <ul
+                data-testid="hub-materials-list"
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
+              >
+                {inputs.map((inp) => {
+                  const parentProduct = inp.productId
+                    ? productsById.get(inp.productId)
+                    : undefined;
+                  const routeCount = lanes.filter(
+                    (l) => l.inputId === inp.inputId,
+                  ).length;
+                  return (
+                    <li
+                      key={inp.inputId}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-100 truncate">
+                          {inp.name}
+                        </div>
+                        <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-300">
+                            {inp.category}
+                          </span>
+                          <span className="font-mono">{inp.unit}</span>
+                          {parentProduct && (
+                            <span className="truncate">
+                              · {parentProduct.name}
+                            </span>
+                          )}
+                          <span>
+                            · {routeCount} route{routeCount === 1 ? "" : "s"}
+                          </span>
+                        </div>
+                      </div>
+                      {onDeleteSupplyInput && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`Delete material ${inp.name}`}
+                          onClick={() => void onDeleteSupplyInput(inp.inputId)}
+                          className="p-1 rounded text-slate-500 hover:text-red-300 hover:bg-red-500/10 cursor-pointer disabled:opacity-40 shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-xs text-slate-400">
+                No materials yet. Add a material below — or create one inline while adding a route in the Node Inspector.
+              </p>
             )}
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-lg bg-sky-500 hover:bg-sky-400 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+
+            <form
+              onSubmit={(e) => void handleQuickCreateInput(e)}
+              className="pt-2 border-t border-slate-800/80 flex flex-wrap items-end gap-2"
             >
-              Add Material
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAddInput(false)}
-              className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 cursor-pointer"
-            >
-              Cancel
-            </button>
-          </form>
+              <div className="flex-1 min-w-[180px] space-y-1">
+                <label
+                  htmlFor="hub-new-material-name"
+                  className="block text-[10px] font-medium text-slate-400"
+                >
+                  Material name <span className="text-red-400">*</span>
+                </label>
+                <input
+                  id="hub-new-material-name"
+                  type="text"
+                  required
+                  aria-label="New material name"
+                  value={inpName}
+                  onChange={(e) => setInpName(e.target.value)}
+                  placeholder="e.g., Aluminum Housing"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
+              <div className="w-48 space-y-1">
+                <label
+                  htmlFor="hub-new-material-category"
+                  className="block text-[10px] font-medium text-slate-400"
+                >
+                  Category <span className="text-red-400">*</span>
+                </label>
+                <input
+                  id="hub-new-material-category"
+                  type="text"
+                  list="kulgo-hub-material-categories"
+                  required
+                  aria-label="New material category"
+                  value={inpCategory}
+                  onChange={(e) => setInpCategory(e.target.value)}
+                  placeholder="Category * (e.g., Metals)"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
+              {products.length > 0 && (
+                <div className="w-40 space-y-1">
+                  <label
+                    htmlFor="hub-new-material-product"
+                    className="block text-[10px] font-medium text-slate-400"
+                  >
+                    Product (optional)
+                  </label>
+                  <select
+                    id="hub-new-material-product"
+                    aria-label="Material parent product"
+                    value={inpProductId}
+                    onChange={(e) => setInpProductId(e.target.value)}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+                  >
+                    <option value="">Any Product</option>
+                    {products.map((p) => (
+                      <option key={p.productId} value={p.productId}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-lg bg-sky-500 hover:bg-sky-400 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+              >
+                Add Material
+              </button>
+            </form>
+          </section>
         )}
 
         {/* Empty Workspace Onboarding Banner */}
@@ -552,14 +773,17 @@ export function NetworkHubPage({
           </div>
         )}
 
-        {/* Private declared companies (issue #29): name-only supplier/buyer entry + list */}
+        {/* Private declared companies (issue #29 & #87): name-only supplier/client entry + map to network */}
         <CompanyDeclarationsSection
           declarations={declarations}
+          facilities={effectiveAllFacilities}
           loadStatus={declarationsLoadStatus}
           saveError={declarationSaveError}
           busy={busy}
           onRetryLoad={onRetryDeclarations}
           onCreateDeclaration={onCreateDeclaration}
+          onPromoteDeclaration={handlePromoteDeclaration}
+          onInspectFacility={onSelectFacility}
         />
 
         {/* 3-Column Flow Layout: Suppliers → My Facilities → Clients */}
@@ -583,7 +807,7 @@ export function NetworkHubPage({
                       <h2 className="text-xs font-bold uppercase tracking-wider text-slate-100 truncate">
                         {col.title}
                       </h2>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
                         {col.items.length}
                       </span>
                     </div>
@@ -633,19 +857,43 @@ export function NetworkHubPage({
                         placeholder="Company or site name *"
                         className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
                       />
+                      {col.role === "OWN" && (
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="own-facility-kind"
+                            className="block text-[10px] font-medium text-slate-400"
+                          >
+                            Facility Type
+                          </label>
+                          <select
+                            id="own-facility-kind"
+                            aria-label="Own facility type"
+                            data-testid="own-facility-kind-select"
+                            value={draft.kind}
+                            onChange={(e) =>
+                              updateRoleDraft("OWN", {
+                                kind: e.target.value as FacilityKind,
+                              })
+                            }
+                            className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                          >
+                            <option value="FACTORY">Factory / Plant</option>
+                            <option value="WAREHOUSE">Warehouse / Storage</option>
+                            <option value="HQ">Headquarters (HQ)</option>
+                            <option value="HUB">Distribution Hub</option>
+                          </select>
+                        </div>
+                      )}
                       <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          maxLength={2}
-                          aria-label={`${col.role} country code`}
+                        <CountrySelect
+                          ariaLabel={`${col.role} country code`}
+                          dataTestId={`quick-add-country-${col.role.toLowerCase()}`}
                           value={draft.countryCode}
-                          onChange={(e) =>
-                            updateRoleDraft(col.role, {
-                              countryCode: e.target.value.toUpperCase(),
-                            })
+                          onChange={(code) =>
+                            updateRoleDraft(col.role, { countryCode: code })
                           }
-                          placeholder="Country (EE) *"
-                          className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white uppercase"
+                          required
+                          className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white"
                         />
                         <input
                           type="text"
@@ -797,11 +1045,11 @@ export function NetworkHubPage({
         </div>
       </div>
 
-      {/* Right-Hand Node Inspector Drawer */}
+      {/* Right-Hand Node Inspector Drawer (slide-over overlay below 1600px, docked >= 1600px) */}
       {selectedFacility && (
         <NodeInspectorDrawer
           facility={selectedFacility}
-          allFacilities={facilities}
+          allFacilities={effectiveAllFacilities}
           lanes={lanes}
           inputs={inputs}
           contracts={contracts}
@@ -811,6 +1059,7 @@ export function NetworkHubPage({
           userRole={userRole}
           busy={busy}
           initialLaneId={selectedLaneId}
+          overlayBelowWide
           onClose={() => onSelectFacility(null)}
           onViewOnMap={onViewFacilityOnMap}
           onOpenDirectory={onOpenDirectory}
@@ -819,6 +1068,7 @@ export function NetworkHubPage({
           onDeleteFacility={onDeleteFacility}
           onCreateLane={onCreateLane}
           onUpdateLane={onUpdateLane}
+          onCreateSupplyInput={onCreateSupplyInput}
           onApplyAllocationSplits={onApplyAllocationSplits}
           onDeleteLane={onDeleteLane}
           onCreateInvite={onCreateInvite}
