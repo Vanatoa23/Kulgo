@@ -128,12 +128,22 @@ export function filterWorkspaceNetwork(
     : null;
 
   const filteredLanes = network.lanes.filter((lane) => {
-    if (allowedInputIds !== null) {
-      if (!lane.inputId || !allowedInputIds.has(lane.inputId)) {
+    if (inputId !== null) {
+      if (lane.inputId !== inputId) {
         return false;
       }
+      if (allowedInputIds !== null && !allowedInputIds.has(inputId)) {
+        return false;
+      }
+      return true;
     }
-    if (inputId !== null && lane.inputId !== inputId) {
+    if (allowedInputIds !== null) {
+      if (lane.inputId && allowedInputIds.has(lane.inputId)) {
+        return true;
+      }
+      if (productId && lane.productId === productId) {
+        return true;
+      }
       return false;
     }
     return true;
@@ -739,24 +749,25 @@ export function buildLogicalGraphModel(params: {
     (f) => resolveFacilityRole(f) === "CLIENT",
   );
 
-  // Generous column spacing (node width = 245px) so curved edge labels have ample breathing room
-  const COL_PRODUCT_X = 40;
-  const COL_INPUT_X = 390;
-  const COL_SUPPLIER_X = 845;
-  const COL_OWN_X = 1300;
-  const COL_CLIENT_X = 1755;
+  // Generous column spacing (node width = 245px) in natural physical left-to-right order:
+  // Tier-1 Suppliers -> Materials (BOM) -> Own HQ & Sites -> Finished Products -> Downstream Clients
+  const COL_SUPPLIER_X = 40;
+  const COL_INPUT_X = 420;
+  const COL_OWN_X = 800;
+  const COL_PRODUCT_X = 1180;
+  const COL_CLIENT_X = 1560;
 
-  const productGapY = 148;
-  const inputGapY = 124;
   const supplierGapY = 136;
+  const inputGapY = 124;
   const ownGapY = 176;
+  const productGapY = 148;
   const clientGapY = 160;
 
   const maxSpan = Math.max(
-    Math.max(0, visibleProducts.length - 1) * productGapY,
-    Math.max(0, visibleInputs.length - 1) * inputGapY,
     Math.max(0, supplierFacilities.length - 1) * supplierGapY,
+    Math.max(0, visibleInputs.length - 1) * inputGapY,
     Math.max(0, ownFacilities.length - 1) * ownGapY,
+    Math.max(0, visibleProducts.length - 1) * productGapY,
     Math.max(0, clientFacilities.length - 1) * clientGapY,
   );
   const BASE_TOP_Y = 48;
@@ -766,67 +777,7 @@ export function buildLogicalGraphModel(params: {
     return BASE_TOP_Y + Math.round((maxSpan - span) / 2);
   };
 
-  // Column 1: Products
-  const productStartY = centerStartY(visibleProducts.length, productGapY);
-  visibleProducts.forEach((product, idx) => {
-    const linkedInputs = visibleInputs.filter(
-      (i) => i.productId === product.productId,
-    );
-    let prodRisk: RiskStatus = "GREEN";
-    for (const inp of linkedInputs) {
-      prodRisk = worstRisk(prodRisk, inputRiskMap.get(inp.inputId) ?? "GREEN");
-    }
-    nodes.push({
-      id: `product:${product.productId}`,
-      kind: "product",
-      entityId: product.productId,
-      position: { x: COL_PRODUCT_X, y: productStartY + idx * productGapY },
-      label: product.name,
-      subtitle: product.sku ?? `${linkedInputs.length} materials`,
-      badge: "PRODUCT",
-      riskStatus: prodRisk,
-      isSelected: activeProductId === product.productId,
-    });
-  });
-
-  // Column 2: SupplyInputs / Materials A-F
-  const inputStartY = centerStartY(visibleInputs.length, inputGapY);
-  visibleInputs.forEach((input, idx) => {
-    const suppliers = inputSupplierCountMap.get(input.inputId);
-    const isSpof = suppliers !== undefined && suppliers.size === 1;
-    nodes.push({
-      id: `input:${input.inputId}`,
-      kind: "input",
-      entityId: input.inputId,
-      position: { x: COL_INPUT_X, y: inputStartY + idx * inputGapY },
-      label: input.name,
-      subtitle: input.category,
-      badge: isSpof ? "SPOF" : input.unit,
-      riskStatus: inputRiskMap.get(input.inputId) ?? "GREEN",
-      isSpof,
-      isSelected: activeInputId === input.inputId,
-    });
-
-    if (
-      input.productId &&
-      visibleProducts.some((p) => p.productId === input.productId)
-    ) {
-      edges.push({
-        id: `bom:${input.productId}->${input.inputId}`,
-        source: `product:${input.productId}`,
-        target: `input:${input.inputId}`,
-        kind: "bom",
-        laneId: null,
-        riskStatus: null,
-        color: "#475569",
-        label: "",
-        animated: false,
-        isSelected: false,
-      });
-    }
-  });
-
-  // Column 3: Tier-1 Supplier Facilities
+  // Column 1: Tier-1 Supplier Facilities
   const supplierStartY = centerStartY(supplierFacilities.length, supplierGapY);
   supplierFacilities.forEach((facility, idx) => {
     nodes.push({
@@ -849,7 +800,26 @@ export function buildLogicalGraphModel(params: {
     });
   });
 
-  // Column 4: Own HQ & Warehouses
+  // Column 2: SupplyInputs / Materials (BOM)
+  const inputStartY = centerStartY(visibleInputs.length, inputGapY);
+  visibleInputs.forEach((input, idx) => {
+    const suppliers = inputSupplierCountMap.get(input.inputId);
+    const isSpof = suppliers !== undefined && suppliers.size === 1;
+    nodes.push({
+      id: `input:${input.inputId}`,
+      kind: "input",
+      entityId: input.inputId,
+      position: { x: COL_INPUT_X, y: inputStartY + idx * inputGapY },
+      label: input.name,
+      subtitle: input.category,
+      badge: isSpof ? "SPOF" : input.unit,
+      riskStatus: inputRiskMap.get(input.inputId) ?? "GREEN",
+      isSpof,
+      isSelected: activeInputId === input.inputId,
+    });
+  });
+
+  // Column 3: Own HQ & Warehouses
   const ownStartY = centerStartY(ownFacilities.length, ownGapY);
   ownFacilities.forEach((facility, idx) => {
     nodes.push({
@@ -864,6 +834,30 @@ export function buildLogicalGraphModel(params: {
       facilityRole: "OWN",
       isOwnFacility: true,
       isSelected: selectedFacilityId === facility.facilityId,
+    });
+  });
+
+  // Column 4: Finished Products (assembled at Own Sites)
+  const visibleProductIds = new Set(visibleProducts.map((p) => p.productId));
+  const productStartY = centerStartY(visibleProducts.length, productGapY);
+  visibleProducts.forEach((product, idx) => {
+    const linkedInputs = visibleInputs.filter(
+      (i) => i.productId === product.productId,
+    );
+    let prodRisk: RiskStatus = "GREEN";
+    for (const inp of linkedInputs) {
+      prodRisk = worstRisk(prodRisk, inputRiskMap.get(inp.inputId) ?? "GREEN");
+    }
+    nodes.push({
+      id: `product:${product.productId}`,
+      kind: "product",
+      entityId: product.productId,
+      position: { x: COL_PRODUCT_X, y: productStartY + idx * productGapY },
+      label: product.name,
+      subtitle: product.sku ?? `${linkedInputs.length} materials`,
+      badge: "PRODUCT",
+      riskStatus: prodRisk,
+      isSelected: activeProductId === product.productId,
     });
   });
 
@@ -886,7 +880,11 @@ export function buildLogicalGraphModel(params: {
     });
   });
 
-  // SupplyLane edges (Green / Yellow / Red)
+  const facilitiesById = new Map(facilities.map((f) => [f.facilityId, f]));
+  const inputsById = new Map(visibleInputs.map((i) => [i.inputId, i]));
+  const ownSiteToProductPairs = new Set<string>();
+
+  // SupplyLane edges (Green / Yellow / Red) in physical left-to-right flow
   for (const lane of lanes) {
     if (
       !visibleFacilityIds.has(lane.fromFacilityId) ||
@@ -895,16 +893,26 @@ export function buildLogicalGraphModel(params: {
       continue;
     }
 
+    const fromFac = facilitiesById.get(lane.fromFacilityId);
+    const toFac = facilitiesById.get(lane.toFacilityId);
+    const fromRole = fromFac ? resolveFacilityRole(fromFac) : "SUPPLIER";
+    const toRole = toFac ? resolveFacilityRole(toFac) : "OWN";
+
     const color = RISK_HEX_COLORS[lane.riskStatus];
     const isSelected = selectedLaneId === lane.laneId;
     const fullLabel = `${lane.volumeSharePct}% · ${lane.transportMode}`;
     const compactLabel = `${lane.volumeSharePct}% · ${abbreviateMode(lane.transportMode)}`;
 
-    if (lane.inputId && visibleInputIds.has(lane.inputId)) {
+    if (
+      fromRole === "SUPPLIER" &&
+      lane.inputId &&
+      visibleInputIds.has(lane.inputId)
+    ) {
+      // Tier-1 Supplier -> Material (BOM) -> Own HQ
       edges.push({
         id: `lane-in:${lane.laneId}`,
-        source: `input:${lane.inputId}`,
-        target: `facility:${lane.fromFacilityId}`,
+        source: `facility:${lane.fromFacilityId}`,
+        target: `input:${lane.inputId}`,
         kind: "supply",
         laneId: lane.laneId,
         riskStatus: lane.riskStatus,
@@ -914,23 +922,93 @@ export function buildLogicalGraphModel(params: {
         animated: lane.riskStatus === "RED" || isSelected,
         isSelected,
       });
-    }
 
-    edges.push({
-      id: `lane-del:${lane.laneId}`,
-      source: `facility:${lane.fromFacilityId}`,
-      target: `facility:${lane.toFacilityId}`,
-      kind: "delivery",
-      laneId: lane.laneId,
-      riskStatus: lane.riskStatus,
-      color,
-      label: lane.inputId ? `${lane.transportMode}` : fullLabel,
-      shortLabel: lane.inputId
-        ? abbreviateMode(lane.transportMode)
-        : compactLabel,
-      animated: lane.riskStatus === "RED" || isSelected,
-      isSelected,
-    });
+      edges.push({
+        id: `lane-del:${lane.laneId}`,
+        source: `input:${lane.inputId}`,
+        target: `facility:${lane.toFacilityId}`,
+        kind: "delivery",
+        laneId: lane.laneId,
+        riskStatus: lane.riskStatus,
+        color,
+        label: `${lane.transportMode}`,
+        shortLabel: abbreviateMode(lane.transportMode),
+        animated: lane.riskStatus === "RED" || isSelected,
+        isSelected,
+      });
+
+      const linkedInput = inputsById.get(lane.inputId);
+      if (
+        toRole === "OWN" &&
+        linkedInput?.productId &&
+        visibleProductIds.has(linkedInput.productId)
+      ) {
+        ownSiteToProductPairs.add(`${lane.toFacilityId}::${linkedInput.productId}`);
+      }
+    } else if (
+      toRole === "CLIENT" &&
+      lane.productId &&
+      visibleProductIds.has(lane.productId)
+    ) {
+      // Own HQ -> Finished Product (BOM/assembly) -> Downstream Client
+      if (fromRole === "OWN") {
+        ownSiteToProductPairs.add(`${lane.fromFacilityId}::${lane.productId}`);
+      }
+      edges.push({
+        id: `lane-del:${lane.laneId}`,
+        source: `product:${lane.productId}`,
+        target: `facility:${lane.toFacilityId}`,
+        kind: "delivery",
+        laneId: lane.laneId,
+        riskStatus: lane.riskStatus,
+        color,
+        label: fullLabel,
+        shortLabel: compactLabel,
+        animated: lane.riskStatus === "RED" || isSelected,
+        isSelected,
+      });
+    } else {
+      // Direct facility -> facility edge (unlinked supplier -> own, internal, or unlinked own -> client)
+      edges.push({
+        id: `lane-del:${lane.laneId}`,
+        source: `facility:${lane.fromFacilityId}`,
+        target: `facility:${lane.toFacilityId}`,
+        kind: "delivery",
+        laneId: lane.laneId,
+        riskStatus: lane.riskStatus,
+        color,
+        label: fullLabel,
+        shortLabel: compactLabel,
+        animated: lane.riskStatus === "RED" || isSelected,
+        isSelected,
+      });
+    }
+  }
+
+  // Dashed assembly / BOM edges: Own HQ -> Finished Product
+  if (visibleProducts.length > 0 && ownFacilities.length > 0) {
+    for (const product of visibleProducts) {
+      const matchedOwnIds = ownFacilities
+        .filter((f) => ownSiteToProductPairs.has(`${f.facilityId}::${product.productId}`))
+        .map((f) => f.facilityId);
+      const sourceOwnIds =
+        matchedOwnIds.length > 0 ? matchedOwnIds : [ownFacilities[0]!.facilityId];
+      for (const ownId of sourceOwnIds) {
+        edges.push({
+          id: `bom:${ownId}->${product.productId}`,
+          source: `facility:${ownId}`,
+          target: `product:${product.productId}`,
+          kind: "bom",
+          laneId: null,
+          riskStatus: null,
+          color: "#475569",
+          label: "BOM",
+          shortLabel: "BOM",
+          animated: false,
+          isSelected: false,
+        });
+      }
+    }
   }
 
   // Stagger edge label positions (t along Bezier curve) per column gap to prevent label collisions

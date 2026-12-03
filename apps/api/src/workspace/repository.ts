@@ -151,9 +151,11 @@ function filterNetwork(
   }
 
   const inputIds = new Set(inputs.map((i) => i.inputId));
-  const lanes = network.lanes.filter(
-    (l) => l.inputId !== null && inputIds.has(l.inputId),
-  );
+  const lanes = network.lanes.filter((l) => {
+    if (l.inputId !== null && inputIds.has(l.inputId)) return true;
+    if (productId && !inputId && l.productId === productId) return true;
+    return false;
+  });
 
   const facilityIds = new Set<string>();
   for (const lane of lanes) {
@@ -507,6 +509,7 @@ function mapSupplyLaneRow(row: Record<string, unknown>): SupplyLane {
       ? { allocationSplitPct: row.allocationSplitPct }
       : {}),
     inputId: typeof row.inputId === "string" ? row.inputId : null,
+    productId: typeof row.productId === "string" ? row.productId : null,
     materialCategory: row.materialCategory,
     transportMode: row.transportMode,
     volumeSharePct: Number(row.volumeSharePct),
@@ -790,6 +793,11 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
     await this.db.command(
       "sql",
       "UPDATE SupplyInput SET productId = null WHERE productId = :productId AND ownerOrgId = :orgId",
+      { productId, orgId: safeOrgId },
+    );
+    await this.db.command(
+      "sql",
+      "UPDATE SUPPLIES_LANE SET productId = null WHERE productId = :productId AND ownerOrgId = :orgId",
       { productId, orgId: safeOrgId },
     );
     await this.db.command(
@@ -1483,7 +1491,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
     const safeOrgId = assertOrgId(orgId);
     const rows = await this.db.query<Record<string, unknown>>(
       "sql",
-      `SELECT laneId, ownerOrgId, fromFacilityId, toFacilityId, direction, allocationSplitPct, inputId, materialCategory,
+      `SELECT laneId, ownerOrgId, fromFacilityId, toFacilityId, direction, allocationSplitPct, inputId, productId, materialCategory,
               transportMode, volumeSharePct, annualVolume, volumeUnit, annualSpendEur,
               contractEndDate, contractTerms, leadTimeDays, distanceKm, estimatedLaneCo2e,
               riskStatus, riskReason, safetyStockDays, defectRatePct, carryingCostPct,
@@ -1502,7 +1510,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
     const safeOrgId = assertOrgId(orgId);
     const rows = await this.db.query<Record<string, unknown>>(
       "sql",
-      `SELECT laneId, ownerOrgId, fromFacilityId, toFacilityId, direction, allocationSplitPct, inputId, materialCategory,
+      `SELECT laneId, ownerOrgId, fromFacilityId, toFacilityId, direction, allocationSplitPct, inputId, productId, materialCategory,
               transportMode, volumeSharePct, annualVolume, volumeUnit, annualSpendEur,
               contractEndDate, contractTerms, leadTimeDays, distanceKm, estimatedLaneCo2e,
               riskStatus, riskReason, safetyStockDays, defectRatePct, carryingCostPct,
@@ -1547,6 +1555,16 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
       }
     }
 
+    const productId = input.productId ?? null;
+    if (productId) {
+      const product = await this.findProduct(safeOrgId, productId);
+      if (!product) {
+        throw new WorkspaceValidationError(
+          "Referenced productId does not exist in this organization",
+        );
+      }
+    }
+
     const annualVolume = input.annualVolume ?? null;
     const metrics = computeLaneMetrics({
       from: fromFacility,
@@ -1570,6 +1588,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
         ? { allocationSplitPct: input.allocationSplitPct }
         : {}),
       inputId,
+      productId,
       materialCategory: input.materialCategory,
       transportMode: input.transportMode,
       volumeSharePct: input.volumeSharePct,
@@ -1631,6 +1650,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
          direction = :direction,
          allocationSplitPct = :allocationSplitPct,
          inputId = :inputId,
+         productId = :productId,
          materialCategory = :materialCategory,
          transportMode = :transportMode,
          volumeSharePct = :volumeSharePct,
@@ -1662,6 +1682,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
         direction: lane.direction ?? "UPSTREAM",
         allocationSplitPct: lane.allocationSplitPct ?? null,
         inputId: lane.inputId,
+        productId: lane.productId ?? null,
         materialCategory: lane.materialCategory,
         transportMode: lane.transportMode,
         volumeSharePct: lane.volumeSharePct,
@@ -1736,6 +1757,17 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
       }
     }
 
+    const nextProductId =
+      input.productId !== undefined ? input.productId : (existing.productId ?? null);
+    if (nextProductId) {
+      const product = await this.findProduct(safeOrgId, nextProductId);
+      if (!product) {
+        throw new WorkspaceValidationError(
+          "Referenced productId does not exist in this organization",
+        );
+      }
+    }
+
     const nextTransportMode =
       input.transportMode !== undefined
         ? input.transportMode
@@ -1791,6 +1823,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
         ? { allocationSplitPct: input.allocationSplitPct }
         : {}),
       inputId: nextInputId,
+      productId: nextProductId,
       materialCategory:
         input.materialCategory !== undefined
           ? input.materialCategory
@@ -1893,6 +1926,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
           direction = :direction,
           allocationSplitPct = :allocationSplitPct,
           inputId = :inputId,
+          productId = :productId,
           materialCategory = :materialCategory,
           transportMode = :transportMode,
           volumeSharePct = :volumeSharePct,
@@ -1921,6 +1955,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
           direction: updated.direction ?? nextDirection,
           allocationSplitPct: updated.allocationSplitPct ?? null,
           inputId: updated.inputId,
+          productId: updated.productId ?? null,
           materialCategory: updated.materialCategory,
           transportMode: updated.transportMode,
           volumeSharePct: updated.volumeSharePct,
@@ -3012,6 +3047,11 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
         this.inputs.set(id, { ...supplyInput, productId: null });
       }
     }
+    for (const [id, lane] of this.lanes.entries()) {
+      if (lane.ownerOrgId === safeOrgId && lane.productId === productId) {
+        this.lanes.set(id, { ...lane, productId: null });
+      }
+    }
     this.products.delete(productId);
     return true;
   }
@@ -3471,6 +3511,16 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
       }
     }
 
+    const productId = input.productId ?? null;
+    if (productId) {
+      const product = this.products.get(productId);
+      if (!product || product.ownerOrgId !== safeOrgId) {
+        throw new WorkspaceValidationError(
+          "Referenced productId does not exist in this organization",
+        );
+      }
+    }
+
     const annualVolume = input.annualVolume ?? null;
     const metrics = computeLaneMetrics({
       from: fromRecord.facility,
@@ -3495,6 +3545,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
         ? { allocationSplitPct: input.allocationSplitPct }
         : {}),
       inputId,
+      productId,
       materialCategory: input.materialCategory,
       transportMode: input.transportMode,
       volumeSharePct: input.volumeSharePct,
@@ -3590,6 +3641,17 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
       }
     }
 
+    const nextProductId =
+      input.productId !== undefined ? input.productId : (existing.productId ?? null);
+    if (nextProductId) {
+      const product = this.products.get(nextProductId);
+      if (!product || product.ownerOrgId !== safeOrgId) {
+        throw new WorkspaceValidationError(
+          "Referenced productId does not exist in this organization",
+        );
+      }
+    }
+
     const nextTransportMode =
       input.transportMode !== undefined
         ? input.transportMode
@@ -3646,6 +3708,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
         ? { allocationSplitPct: input.allocationSplitPct }
         : {}),
       inputId: nextInputId,
+      productId: nextProductId,
       materialCategory:
         input.materialCategory !== undefined
           ? input.materialCategory

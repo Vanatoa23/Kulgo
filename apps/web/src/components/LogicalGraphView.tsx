@@ -19,6 +19,7 @@ import {
   type EdgeProps,
   type Node,
   type NodeProps,
+  type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -29,7 +30,7 @@ import {
   Layers,
   Network,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { InfoTooltip } from "./InfoTooltip.js";
 import { formatGraphNodeBadge } from "../lib/labels.js";
 import { useTheme } from "../lib/theme.js";
@@ -171,6 +172,7 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
   const isInput = data.kind === "input";
   const isOwn = Boolean(data.isOwnFacility || data.facilityRole === "OWN");
   const isClient = data.facilityRole === "CLIENT";
+  const isSupplier = data.kind === "facility" && !isOwn && !isClient;
   const isVerifiedPartner = Boolean(data.isPartnerVerified);
 
   const borderClass = data.isSelected
@@ -222,7 +224,7 @@ function KulgoGraphNode({ data }: NodeProps<KulgoFlowNode>) {
     <div
       className={`w-[245px] rounded-lg border bg-white/95 dark:bg-kulgo-surface/95 px-3 py-2.5 shadow-md dark:shadow-lg transition-all cursor-pointer hover:border-[#C7CDC5] dark:hover:border-slate-500 ${borderClass}`}
     >
-      {!isProduct && (
+      {!isSupplier && (
         <Handle
           type="target"
           position={Position.Left}
@@ -325,6 +327,8 @@ export function LogicalGraphView({
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === "light";
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const rfInstanceRef = useRef<ReactFlowInstance<KulgoFlowNode, KulgoFlowEdge> | null>(null);
 
   const model = useMemo(
     () =>
@@ -356,10 +360,39 @@ export function LogicalGraphView({
         id: n.id,
         type: "kulgoNode",
         position: n.position,
+        initialWidth: 245,
+        initialHeight: 96,
         data: { ...n },
       })),
     [model.nodes],
   );
+
+  const nodeStructureKey = useMemo(
+    () => model.nodes.map((n) => n.id).join("|"),
+    [model.nodes],
+  );
+
+  useEffect(() => {
+    const inst = rfInstanceRef.current;
+    if (!inst || flowNodes.length === 0) return;
+    const raf = window.requestAnimationFrame(() => {
+      void inst.fitView({ padding: 0.2, duration: 0, includeHiddenNodes: false });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [nodeStructureKey, flowNodes.length]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const inst = rfInstanceRef.current;
+      if (inst) {
+        void inst.fitView({ padding: 0.2, duration: 0, includeHiddenNodes: false });
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const flowEdges: KulgoFlowEdge[] = useMemo(
     () =>
@@ -422,8 +455,8 @@ export function LogicalGraphView({
           No supply graph nodes visible
         </h3>
         <p className="text-xs text-[#59656C] dark:text-slate-400 mt-1 max-w-sm">
-          Load the Estonia Product X demo or add Products, Materials, and
-          Facilities to inspect the logical supply topology.
+          Import your network or load the Estonia Product X demo to inspect the
+          logical supply topology.
         </p>
         {(onBackToMap || onOpenSimulator) && (
           <div className="mt-4 flex items-center gap-2">
@@ -452,16 +485,30 @@ export function LogicalGraphView({
   }
 
   return (
-    <div className="relative flex-1 min-h-0 bg-[#F4F5F3] dark:bg-slate-950 overflow-hidden">
+    <div
+      ref={containerRef}
+      data-testid="logical-graph-container"
+      className="relative flex-1 min-h-0 bg-[#F4F5F3] dark:bg-slate-950 overflow-hidden"
+    >
       <ReactFlow
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
-        minZoom={0.3}
+        minZoom={0.25}
         fitView
-        fitViewOptions={{ padding: 0.12 }}
+        fitViewOptions={{ padding: 0.2, includeHiddenNodes: false }}
         proOptions={{ hideAttribution: true }}
+        onInit={(instance) => {
+          rfInstanceRef.current = instance;
+          window.requestAnimationFrame(() => {
+            void instance.fitView({
+              padding: 0.2,
+              duration: 0,
+              includeHiddenNodes: false,
+            });
+          });
+        }}
         onEdgeMouseEnter={(_event, edge) => setHoveredEdgeId(edge.id)}
         onEdgeMouseLeave={() => setHoveredEdgeId(null)}
         onNodeClick={(_event, node) => {
@@ -511,13 +558,13 @@ export function LogicalGraphView({
         data-testid="logical-graph-breadcrumb"
         className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100%-56px)] rounded-xl border border-[#E2E5E1] bg-white/95 text-[#11181C] dark:border-slate-800/90 dark:bg-slate-950/90 dark:text-slate-300 backdrop-blur-md px-3 py-1.5 text-[11px] shadow-md dark:shadow-lg"
       >
-        <span className="text-indigo-700 dark:text-indigo-300 font-medium">Products</span>
-        <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
-        <span className="text-sky-700 dark:text-sky-300 font-medium">Materials (A–F)</span>
-        <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
         <span className="text-cyan-700 dark:text-cyan-300 font-medium">Tier-1 Suppliers</span>
         <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
+        <span className="text-sky-700 dark:text-sky-300 font-medium">Materials (BOM)</span>
+        <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
         <span className="text-[#046C4E] dark:text-emerald-300 font-medium">Own HQ</span>
+        <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
+        <span className="text-indigo-700 dark:text-indigo-300 font-medium">Finished Products</span>
         <span className="text-[#C7CDC5] dark:text-slate-600">→</span>
         <span className="text-violet-700 dark:text-violet-300 font-medium">Downstream Clients</span>
       </div>

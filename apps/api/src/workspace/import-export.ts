@@ -6,6 +6,8 @@ import {
   BulkImportLaneRowSchema,
   BulkImportSummarySchema,
   WorkspaceExportJsonSchema,
+  resolveFacilityRole,
+  resolveLaneDirection,
   type BulkImportError,
   type BulkImportSummary,
   type Organization,
@@ -191,6 +193,7 @@ export const SUPPLIER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] =
     "registry_code",
     "country_code",
     "email",
+    "owned_site",
     "material_category",
     "base_unit",
     "annual_volume",
@@ -205,6 +208,7 @@ export const SUPPLIER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] =
     "556001-1234",
     "SE",
     "sales@nordicaluworks.example",
+    "",
     "Aluminum Extrusions",
     "TONNES",
     "450",
@@ -219,6 +223,7 @@ export const SUPPLIER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] =
     "14001234",
     "EE",
     "orders@balticpcb.example",
+    "",
     "PCB Assembly",
     "UNITS",
     "12000",
@@ -227,6 +232,301 @@ export const SUPPLIER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] =
     "FRAMEWORK",
     "2027-06-30",
     "100",
+  ],
+];
+
+export const BUYER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] = [
+  [
+    "buyer_name",
+    "country_code",
+    "owned_site",
+    "product_sku",
+    "material_category",
+    "transport_mode",
+    "base_unit",
+    "annual_volume",
+    "annual_spend_eur",
+    "allocation_split_pct",
+  ],
+  [
+    "Helsinki Industrial Systems Oy",
+    "FI",
+    "Tallinn Main Assembly",
+    "SKU-01",
+    "Finished Assemblies",
+    "SEA",
+    "TONNES",
+    "180",
+    "2400000",
+    "60",
+  ],
+  [
+    "Munich Precision Robotics GmbH",
+    "DE",
+    "Tartu Distribution Hub",
+    "SKU-01",
+    "Finished Assemblies",
+    "ROAD",
+    "TONNES",
+    "120",
+    "1600000",
+    "40",
+  ],
+];
+
+export const NETWORK_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] = [
+  [
+    "recordType",
+    "refKey",
+    "name",
+    "kind",
+    "countryCode",
+    "lat",
+    "lng",
+    "isOwnFacility",
+    "relationshipRole",
+    "sector",
+    "fromFacility",
+    "toFacility",
+    "direction",
+    "productRef",
+    "materialCategory",
+    "transportMode",
+    "volumeSharePct",
+    "annualVolume",
+    "volumeUnit",
+    "annualSpendEur",
+    "riskStatus",
+  ],
+  [
+    "FACILITY",
+    "own-tallinn",
+    "Tallinn Main Assembly",
+    "FACTORY",
+    "EE",
+    "59.4370",
+    "24.7536",
+    "true",
+    "OWN",
+    "Electronics",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "own-tartu",
+    "Tartu Distribution Hub",
+    "WAREHOUSE",
+    "EE",
+    "58.3780",
+    "26.7290",
+    "true",
+    "OWN",
+    "Logistics",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "sup-se",
+    "Nordic AluWorks AB",
+    "FACTORY",
+    "SE",
+    "59.3293",
+    "18.0686",
+    "false",
+    "SUPPLIER",
+    "Metals",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "sup-fi",
+    "Tampere Optics Oy",
+    "FACTORY",
+    "FI",
+    "61.4978",
+    "23.7610",
+    "false",
+    "SUPPLIER",
+    "Electronics",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "cli-fi",
+    "Helsinki Industrial Systems Oy",
+    "CUSTOMER",
+    "FI",
+    "60.1699",
+    "24.9384",
+    "false",
+    "CLIENT",
+    "Industrial Automation",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "cli-de",
+    "Munich Precision Robotics GmbH",
+    "CUSTOMER",
+    "DE",
+    "48.1351",
+    "11.5820",
+    "false",
+    "CLIENT",
+    "Robotics",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "LANE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "sup-se",
+    "own-tallinn",
+    "UPSTREAM",
+    "",
+    "Aluminum Extrusions",
+    "SEA",
+    "100",
+    "450",
+    "TONNES",
+    "620000",
+    "GREEN",
+  ],
+  [
+    "LANE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "sup-fi",
+    "own-tartu",
+    "UPSTREAM",
+    "",
+    "Optical Sensors",
+    "SEA",
+    "100",
+    "120",
+    "TONNES",
+    "340000",
+    "GREEN",
+  ],
+  [
+    "LANE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "own-tallinn",
+    "cli-fi",
+    "DOWNSTREAM",
+    "",
+    "Finished Assemblies",
+    "SEA",
+    "60",
+    "180",
+    "TONNES",
+    "2400000",
+    "GREEN",
+  ],
+  [
+    "LANE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "own-tartu",
+    "cli-de",
+    "DOWNSTREAM",
+    "",
+    "Finished Assemblies",
+    "ROAD",
+    "40",
+    "120",
+    "TONNES",
+    "1600000",
+    "GREEN",
   ],
 ];
 
@@ -378,11 +678,17 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
 
       if (materialCat || annualVol !== null || annualSpd !== null) {
         const splitPct = parseOptionalNumber(record.warehousesplit);
+        const targetSiteRef =
+          record.ownedsite ||
+          record.tofacility ||
+          record.tofacilityref ||
+          record.destinationfacility ||
+          "__OWN_PRIMARY__";
         lanes.push({
           rowNumber,
           raw: {
             fromFacilityRef: refKey,
-            toFacilityRef: "__OWN_PRIMARY__",
+            toFacilityRef: targetSiteRef,
             direction: "UPSTREAM",
             materialCategory: materialCat || "General Materials",
             transportMode: (record.transportmode || "ROAD").toUpperCase(),
@@ -411,6 +717,96 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
           contractEndDate: normalizeSpreadsheetDate(record.contractenddate),
         });
       }
+      continue;
+    }
+
+    // Path C — Buyer / Client Onboarding Spreadsheet row (`buyer_name` or `client_name`)
+    if (
+      (headers.includes("buyername") || headers.includes("clientname")) &&
+      !record.recordtype &&
+      !record.type
+    ) {
+      const buyerName = record.buyername || record.clientname || "";
+      if (!buyerName) {
+        errors.push({
+          row: rowNumber,
+          entity: "FACILITY",
+          field: "buyer_name",
+          message: "buyer_name is required.",
+        });
+        continue;
+      }
+
+      const countryCode = (record.countrycode || "EE").toUpperCase();
+      if (!/^[A-Z]{2}$/.test(countryCode)) {
+        errors.push({
+          row: rowNumber,
+          entity: "FACILITY",
+          field: "country_code",
+          message: `Invalid country_code "${record.countrycode}". Expected 2-letter ISO code.`,
+        });
+        continue;
+      }
+
+      const centroid = IMPORT_COUNTRY_CENTROIDS[countryCode] ?? [59.437, 24.7536];
+      const explicitLat = parseOptionalNumber(record.lat);
+      const explicitLng = parseOptionalNumber(record.lng);
+      const lat = explicitLat ?? centroid[0];
+      const lng = explicitLng ?? centroid[1];
+      const hasExactCoords =
+        explicitLat !== undefined && explicitLng !== undefined;
+      const refKey = `cli-row-${rowNumber}`;
+
+      facilities.push({
+        rowNumber,
+        raw: {
+          refKey,
+          name: buyerName,
+          kind: "CUSTOMER",
+          locationPrecision: hasExactCoords ? "SITE_VERIFIED" : "HQ_ESTIMATED",
+          countryCode,
+          regionCode: record.regioncode || null,
+          lat,
+          lng,
+          isOwnFacility: false,
+          relationshipRole: "CLIENT",
+          sector: record.sector || record.materialcategory || null,
+          registryCode: record.registrycode || null,
+        },
+      });
+
+      const fromSiteRef =
+        record.ownedsite ||
+        record.fromfacility ||
+        record.fromfacilityref ||
+        record.sourcefacility ||
+        "__OWN_PRIMARY__";
+      const splitPct =
+        parseOptionalNumber(record.allocationsplitpct) ??
+        parseOptionalNumber(record.warehousesplit) ??
+        parseOptionalNumber(record.volumesharepct);
+      const productRef =
+        record.productsku || record.productname || record.productref || undefined;
+
+      lanes.push({
+        rowNumber,
+        raw: {
+          fromFacilityRef: fromSiteRef,
+          toFacilityRef: refKey,
+          direction: "DOWNSTREAM",
+          ...(productRef ? { productRef } : {}),
+          materialCategory: record.materialcategory || "Finished Goods Delivery",
+          transportMode: (record.transportmode || "ROAD").toUpperCase(),
+          volumeSharePct: splitPct ?? 100,
+          allocationSplitPct: splitPct ?? null,
+          annualVolume: parseOptionalNumber(record.annualvolume) ?? null,
+          volumeUnit: (record.baseunit || record.volumeunit || "TONNES").toUpperCase(),
+          annualSpendEur: parseOptionalNumber(record.annualspendeur) ?? null,
+          contractEndDate: normalizeSpreadsheetDate(record.contractenddate),
+          contractTerms: record.contracttype || record.contractterms || null,
+          riskStatus: "GREEN",
+        },
+      });
       continue;
     }
 
@@ -445,19 +841,41 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
         continue;
       }
 
+      const rawCountry = (record.countrycode || "").toUpperCase();
+      const explicitLat = parseOptionalNumber(record.lat);
+      const explicitLng = parseOptionalNumber(record.lng);
+      const centroid = IMPORT_COUNTRY_CENTROIDS[rawCountry];
+      const lat =
+        explicitLat !== undefined
+          ? explicitLat
+          : centroid
+            ? centroid[0]
+            : undefined;
+      const lng =
+        explicitLng !== undefined
+          ? explicitLng
+          : centroid
+            ? centroid[1]
+            : undefined;
+      const hasExactCoords =
+        explicitLat !== undefined && explicitLng !== undefined;
+      const precision = record.locationprecision
+        ? record.locationprecision.toUpperCase()
+        : hasExactCoords
+          ? "SITE_VERIFIED"
+          : "HQ_ESTIMATED";
+
       facilities.push({
         rowNumber,
         raw: {
           refKey: record.refkey || undefined,
           name: record.name,
           kind: (record.kind || "FACTORY").toUpperCase(),
-          locationPrecision: (
-            record.locationprecision || "HQ_ESTIMATED"
-          ).toUpperCase(),
+          locationPrecision: precision,
           countryCode: record.countrycode,
           regionCode: record.regioncode || null,
-          lat: parseOptionalNumber(record.lat),
-          lng: parseOptionalNumber(record.lng),
+          lat,
+          lng,
           isOwnFacility: ownFlag.value ?? false,
           ...(record.relationshiprole
             ? { relationshipRole: record.relationshiprole.toUpperCase() }
@@ -477,6 +895,8 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
         errors.push({ row: rowNumber, entity: "LANE", field: "pcfVerified", message: pcfVerified.error });
         continue;
       }
+      const productRef =
+        record.productref || record.productsku || record.productname || undefined;
       lanes.push({
         rowNumber,
         raw: {
@@ -491,6 +911,8 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
           allocationSplitPct:
             parseOptionalNumber(record.allocationsplitpct) ?? null,
           inputId: record.inputid || null,
+          productId: record.productid || null,
+          ...(productRef ? { productRef } : {}),
           materialCategory: record.materialcategory,
           transportMode: (record.transportmode || "ROAD").toUpperCase(),
           volumeSharePct: parseOptionalNumber(record.volumesharepct) ?? 100,
@@ -559,6 +981,8 @@ export async function executeBulkImport(
     inputs?: Array<{ rowNumber: number; raw: unknown }>;
     orgDefaults?: { name?: string; countryCode?: string };
     onboardingContracts?: OnboardingContractItem[];
+    allowDefaultOwnedSite?: boolean;
+    defaultOwnedSiteId?: string;
   },
 ): Promise<BulkImportSummary> {
   const errors: BulkImportError[] = [...(payload.initialErrors ?? [])];
@@ -574,7 +998,19 @@ export async function executeBulkImport(
     );
   }
 
-  const productIds = new Map((await workspaceRepo.listProducts(orgId)).map(p => [p.productId, p.productId]));
+  const existingProducts = await workspaceRepo.listProducts(orgId);
+  const productIds = new Map(existingProducts.map(p => [p.productId, p.productId]));
+  const productRefMap = new Map<string, string>();
+  const registerProductRef = (productId: string, name: string, sku?: string | null) => {
+    productRefMap.set(productId.toLowerCase(), productId);
+    productRefMap.set(name.trim().toLowerCase(), productId);
+    if (sku && sku.trim()) {
+      productRefMap.set(sku.trim().toLowerCase(), productId);
+    }
+  };
+  for (const p of existingProducts) {
+    registerProductRef(p.productId, p.name, p.sku);
+  }
   const inputIds = new Map((await workspaceRepo.listInputs(orgId)).map(i => [i.inputId, i.inputId]));
   for (const item of payload.products ?? []) {
     const raw = item.raw as Record<string, unknown> | null;
@@ -585,7 +1021,10 @@ export async function executeBulkImport(
     }
     try {
       const targetId = productIds.get(raw.productId) ?? importedEntityId(orgId, "product", raw.productId);
-      if (![...productIds.values()].includes(targetId)) await workspaceRepo.createProduct(orgId, parsed.data, targetId);
+      if (![...productIds.values()].includes(targetId)) {
+        const created = await workspaceRepo.createProduct(orgId, parsed.data, targetId);
+        registerProductRef(created.productId, created.name, created.sku);
+      }
       productIds.set(raw.productId, targetId);
     } catch (err) {
       errors.push({ row: item.rowNumber, entity: "PRODUCT", message: err instanceof Error ? err.message : "Failed to create product" });
@@ -643,7 +1082,39 @@ export async function executeBulkImport(
     existingByDedupeKey.set(key, [...(existingByDedupeKey.get(key) ?? []), fac.facilityId]);
   }
 
+  // Fail fast before creating any facilities if routes target __OWN_PRIMARY__,
+  // no owned site exists or is included in this batch, and silent default HQ creation is disallowed.
+  if (payload.allowDefaultOwnedSite === false) {
+    const hasExistingOwn = existingFacilities.some((f) => f.isOwnFacility);
+    const hasImportedOwn = payload.facilities.some((item) => {
+      const raw = item.raw as Record<string, unknown> | null;
+      return (
+        raw?.isOwnFacility === true ||
+        String(raw?.relationshipRole ?? "").toUpperCase() === "OWN"
+      );
+    });
+    const batchNeedsOwnPrimary = payload.lanes.some((item) => {
+      const raw = item.raw as Record<string, unknown> | null;
+      return (
+        raw?.toFacilityRef === "__OWN_PRIMARY__" ||
+        raw?.toFacilityId === "__OWN_PRIMARY__" ||
+        raw?.fromFacilityRef === "__OWN_PRIMARY__" ||
+        raw?.fromFacilityId === "__OWN_PRIMARY__"
+      );
+    });
+    if (!hasExistingOwn && !hasImportedOwn && batchNeedsOwnPrimary) {
+      throw new WorkspaceValidationError(
+        "No owned site exists for routes targeting your primary site. Include an owned site row or confirm creating a default HQ at an approximate location.",
+      );
+    }
+  }
+
   let createdFacilities = 0;
+  let createdSuppliers = 0;
+  let createdOwnSites = 0;
+  let createdClients = 0;
+  let approximateLocationCount = 0;
+  let autoCreatedDefaultSiteName: string | null = null;
   for (const item of payload.facilities) {
     const parsed = BulkImportFacilityRowSchema.safeParse(item.raw);
     if (!parsed.success) {
@@ -680,6 +1151,13 @@ export async function executeBulkImport(
     try {
       const created = await workspaceRepo.createFacility(orgId, createInput, stableId);
       createdFacilities += 1;
+      const facRole = resolveFacilityRole(created);
+      if (facRole === "OWN") createdOwnSites += 1;
+      else if (facRole === "CLIENT") createdClients += 1;
+      else createdSuppliers += 1;
+      if (created.locationPrecision === "HQ_ESTIMATED") {
+        approximateLocationCount += 1;
+      }
       if (!exportedId && !refKey) existingByDedupeKey.set(dedupeKey, [created.facilityId]);
       registerFacilityRef(created.facilityId, created.name, refKey);
       if (exportedId) refToFacilityId.set(exportedId, created.facilityId);
@@ -693,15 +1171,31 @@ export async function executeBulkImport(
     }
   }
 
-  let ownFacilitiesNow = (await workspaceRepo.listFacilities(orgId)).filter(
-    (f) => f.isOwnFacility,
-  );
-  let primaryOwnFacilityId = ownFacilitiesNow[0]?.facilityId ?? null;
+  const allFacilitiesNow = await workspaceRepo.listFacilities(orgId);
+  const facilitiesByIdNow = new Map(allFacilitiesNow.map((f) => [f.facilityId, f]));
+  const ownFacilitiesNow = allFacilitiesNow.filter((f) => f.isOwnFacility);
+  let primaryOwnFacilityId =
+    payload.defaultOwnedSiteId &&
+    ownFacilitiesNow.some((f) => f.facilityId === payload.defaultOwnedSiteId)
+      ? payload.defaultOwnedSiteId
+      : (ownFacilitiesNow[0]?.facilityId ?? null);
 
-  if (primaryOwnFacilityId === null && payload.lanes.some((item) => {
+  const needsOwnPrimary = payload.lanes.some((item) => {
     const raw = item.raw as Record<string, unknown> | null;
-    return raw?.toFacilityRef === "__OWN_PRIMARY__" || raw?.toFacilityId === "__OWN_PRIMARY__";
-  })) {
+    return (
+      raw?.toFacilityRef === "__OWN_PRIMARY__" ||
+      raw?.toFacilityId === "__OWN_PRIMARY__" ||
+      raw?.fromFacilityRef === "__OWN_PRIMARY__" ||
+      raw?.fromFacilityId === "__OWN_PRIMARY__"
+    );
+  });
+
+  if (primaryOwnFacilityId === null && needsOwnPrimary) {
+    if (payload.allowDefaultOwnedSite === false) {
+      throw new WorkspaceValidationError(
+        "No owned site exists for routes targeting your primary site. Include an owned site row or confirm creating a default HQ at an approximate location.",
+      );
+    }
     const countryCode = payload.orgDefaults?.countryCode ?? "EE";
     const centroid = IMPORT_COUNTRY_CENTROIDS[countryCode] ?? [59.437, 24.7536];
     const hqName = payload.orgDefaults?.name ? `${payload.orgDefaults.name} HQ` : "Primary Operations HQ";
@@ -720,8 +1214,12 @@ export async function executeBulkImport(
       });
       primaryOwnFacilityId = createdOwn.facilityId;
       createdFacilities += 1;
+      createdOwnSites += 1;
+      approximateLocationCount += 1;
+      autoCreatedDefaultSiteName = createdOwn.name;
+      facilitiesByIdNow.set(createdOwn.facilityId, createdOwn);
       registerFacilityRef(createdOwn.facilityId, createdOwn.name);
-    } catch (err) {
+    } catch {
       // non-fatal if creation fails here
     }
   }
@@ -756,6 +1254,8 @@ export async function executeBulkImport(
 
   const existingLaneIds = new Set((await workspaceRepo.listLanes(orgId)).map(lane => lane.laneId));
   let createdLanes = 0;
+  let createdInboundLanes = 0;
+  let createdOutboundLanes = 0;
   for (const item of payload.lanes) {
     const parsed = BulkImportLaneRowSchema.safeParse(item.raw);
     if (!parsed.success) {
@@ -801,6 +1301,13 @@ export async function executeBulkImport(
       continue;
     }
 
+    const resolvedProductId =
+      (row.productId ? productIds.get(row.productId) : undefined) ??
+      (row.productRef
+        ? productRefMap.get(row.productRef.trim().toLowerCase())
+        : undefined) ??
+      null;
+
     const stableLaneId = row.laneId ? importedEntityId(orgId, "lane", row.laneId) : undefined;
     if (row.laneId && (existingLaneIds.has(row.laneId) || (stableLaneId && existingLaneIds.has(stableLaneId)))) continue;
     try {
@@ -810,6 +1317,7 @@ export async function executeBulkImport(
         direction: row.direction,
         allocationSplitPct: row.allocationSplitPct,
         inputId: row.inputId ? (inputIds.get(row.inputId) ?? row.inputId) : null,
+        productId: resolvedProductId,
         materialCategory: row.materialCategory,
         transportMode: row.transportMode,
         volumeSharePct: row.volumeSharePct,
@@ -836,6 +1344,16 @@ export async function executeBulkImport(
       }, stableLaneId);
       if (stableLaneId) existingLaneIds.add(stableLaneId);
       createdLanes += 1;
+      const laneDir = resolveLaneDirection(
+        createdLane,
+        facilitiesByIdNow.get(fromFacilityId),
+        facilitiesByIdNow.get(toFacilityId),
+      );
+      if (laneDir === "DOWNSTREAM") {
+        createdOutboundLanes += 1;
+      } else {
+        createdInboundLanes += 1;
+      }
 
       // Create Level-1 ESTIMATE / FRAMEWORK commercial Contract + ContractLine when onboarding row provides volume or spend
       if (payload.onboardingContracts) {
@@ -911,6 +1429,13 @@ export async function executeBulkImport(
     createdFacilities,
     createdLanes,
     errors,
+    createdSuppliers,
+    createdOwnSites,
+    createdClients,
+    createdInboundLanes,
+    createdOutboundLanes,
+    approximateLocationCount,
+    autoCreatedDefaultSiteName,
   });
 }
 
@@ -955,6 +1480,7 @@ const EXPORT_CSV_HEADERS = [
   "toFacilityId",
   "direction",
   "allocationSplitPct",
+  "productId",
   "materialCategory",
   "transportMode",
   "volumeSharePct",
@@ -1039,6 +1565,7 @@ export function serializeNetworkToCsv(
         lane.toFacilityId,
         lane.direction ?? "",
         lane.allocationSplitPct ?? "",
+        lane.productId ?? "",
         lane.materialCategory,
         lane.transportMode,
         lane.volumeSharePct,

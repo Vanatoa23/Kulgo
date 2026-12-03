@@ -21,6 +21,7 @@ export interface AppShellNavProps {
   onSeedDemo: () => void;
   seedingDemo: boolean;
   hasNetworkData: boolean;
+  isDemoWorkspace?: boolean;
   unreadAlertCount: number;
 }
 
@@ -70,6 +71,7 @@ export function AppShellNav({
   onSeedDemo,
   seedingDemo,
   hasNetworkData,
+  isDemoWorkspace = false,
 }: AppShellNavProps) {
   return (
     <aside
@@ -169,9 +171,10 @@ export function AppShellNav({
           {!collapsed && <span className="truncate">Import / Export</span>}
         </button>
 
-        {hasNetworkData && !collapsed && (
+        {hasNetworkData && !isDemoWorkspace && !collapsed && (
           <button
             type="button"
+            data-testid="sidebar-seed-demo-btn"
             disabled={seedingDemo}
             onClick={onSeedDemo}
             className="w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[11px] text-[#59656C] hover:text-[#11181C] hover:bg-white dark:text-slate-500 dark:hover:text-slate-300 dark:hover:bg-slate-900 transition cursor-pointer disabled:opacity-50"

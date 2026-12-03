@@ -1,7 +1,10 @@
 import {
   TransportModeSchema,
+  computeDownstreamBuyerExposure,
+  resolveLaneDirection,
   type Facility,
   type FinancialViewMode,
+  type Product,
   type SimulateAnalyticsResponse,
   type SimulatedLaneChange,
   type SupplyInput,
@@ -10,11 +13,14 @@ import {
 } from "@kulgo/shared";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
+  Link2,
   Loader2,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
+  Users,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -35,12 +41,15 @@ export interface WhatIfAlternativePreset {
 export interface WhatIfSimulatorDrawerProps {
   open: boolean;
   lanes: readonly SupplyLane[];
+  allLanes?: readonly SupplyLane[];
   facilities: readonly Facility[];
   inputs: readonly SupplyInput[];
+  products?: readonly Product[];
   activeProductId: string | null;
   activeInputId: string | null;
   financialViewMode?: FinancialViewMode;
   initialAlternativePreset?: WhatIfAlternativePreset | null;
+  onOpenProductBuyerLinker?: () => void;
   onClose: () => void;
 }
 
@@ -48,6 +57,7 @@ interface DraftLaneOverride {
   volumeSharePct: number;
   transportMode: TransportMode;
   safetyStockDays: number;
+  disrupted?: boolean;
 }
 
 const TRANSPORT_MODES = TransportModeSchema.options;
@@ -93,12 +103,15 @@ function formatDelta(
 export function WhatIfSimulatorDrawer({
   open,
   lanes,
+  allLanes,
   facilities,
   inputs,
+  products = [],
   activeProductId,
   activeInputId,
   financialViewMode,
   initialAlternativePreset = null,
+  onOpenProductBuyerLinker,
   onClose,
 }: WhatIfSimulatorDrawerProps) {
   const [drafts, setDrafts] = useState<Record<string, DraftLaneOverride>>({});
@@ -175,16 +188,44 @@ export function WhatIfSimulatorDrawer({
       const shareChanged = draft.volumeSharePct !== lane.volumeSharePct;
       const modeChanged = draft.transportMode !== lane.transportMode;
       const stockChanged = draft.safetyStockDays !== baseStock;
-      if (!shareChanged && !modeChanged && !stockChanged) continue;
+      const disruptedChanged = Boolean(draft.disrupted);
+      if (!shareChanged && !modeChanged && !stockChanged && !disruptedChanged) continue;
       changes.push({
         laneId: lane.laneId,
         ...(shareChanged ? { volumeSharePct: draft.volumeSharePct } : {}),
         ...(modeChanged ? { transportMode: draft.transportMode } : {}),
         ...(stockChanged ? { safetyStockDays: draft.safetyStockDays } : {}),
+        ...(disruptedChanged ? { riskStatus: "RED" as const } : {}),
       });
     }
     return changes;
   }, [drafts, lanes]);
+
+  const effectiveLanesForExposure = allLanes ?? lanes;
+
+  const buyerExposure = useMemo(() => {
+    const simulatedDisruptedIds = new Set<string>();
+    for (const lane of lanes) {
+      const draft = drafts[lane.laneId];
+      if (!draft) continue;
+      if (draft.disrupted || draft.volumeSharePct < lane.volumeSharePct) {
+        simulatedDisruptedIds.add(lane.laneId);
+      }
+    }
+    const hasSimulatedDisruption = simulatedDisruptedIds.size > 0;
+    return {
+      isSimulated: hasSimulatedDisruption,
+      data: computeDownstreamBuyerExposure({
+        products,
+        inputs,
+        facilities,
+        lanes: effectiveLanesForExposure,
+        ...(hasSimulatedDisruption
+          ? { disruptedLaneIds: simulatedDisruptedIds }
+          : { useActiveRiskLanes: true }),
+      }),
+    };
+  }, [lanes, drafts, products, inputs, facilities, effectiveLanesForExposure]);
 
   // Run stateless simulation whenever laneChanges updates (debounced 220ms)
   useEffect(() => {
@@ -597,9 +638,122 @@ export function WhatIfSimulatorDrawer({
           </div>
         ) : (
           <p className="text-xs text-[#59656C] dark:text-slate-400 text-center py-2">
-            Adjust any lane volume split, safety stock buffer, or transport mode
-            below to preview live HHI, EAL/ROI, and CO2e deltas.
+            Adjust any lane volume split, safety stock buffer, transport mode,
+            or click <strong>Test Disruption</strong> below to preview HHI, EAL/ROI, and exposed buyers.
           </p>
+        )}
+
+        {/* Downstream Product & Buyer Exposure Card (#105) */}
+        {products.length > 0 && (
+          <div
+            data-testid="whatif-buyer-exposure"
+            className={`mt-2.5 rounded-xl border p-3 space-y-2 text-[11px] ${
+              buyerExposure.data.status === "EXPOSED"
+                ? "border-[#F6C8C4] dark:border-red-500/35 bg-[#FDF2F2] dark:bg-red-950/20"
+                : buyerExposure.data.status === "NO_LINKED_BUYER_DATA"
+                  ? "border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-950/20"
+                  : "border-[#B3DFD0] dark:border-emerald-500/30 bg-[#E6F4EF] dark:bg-emerald-950/15"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-semibold text-[#11181C] dark:text-slate-100 inline-flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 shrink-0" />
+                {buyerExposure.isSimulated
+                  ? "Simulated Downstream Buyer Exposure"
+                  : "Current Disruption Buyer Exposure"}
+              </span>
+              <span className="text-[10px] font-mono text-[#59656C] dark:text-slate-400">
+                Coverage: {buyerExposure.data.linkedDownstreamLanes}/
+                {buyerExposure.data.totalDownstreamLanes} outbound lanes linked
+              </span>
+            </div>
+
+            {buyerExposure.data.exposedProducts.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] text-[#59656C] dark:text-slate-400">
+                  Exposed Products:
+                </span>
+                {buyerExposure.data.exposedProducts.map((prod) => (
+                  <span
+                    key={prod.productId}
+                    data-testid={`exposed-product-${prod.productId}`}
+                    className="px-1.5 py-0.5 rounded bg-white/90 dark:bg-slate-900 border border-[#E2E5E1] dark:border-slate-700 text-[#11181C] dark:text-slate-100 font-medium text-[10px]"
+                  >
+                    {prod.productName}
+                    {prod.sku ? ` (${prod.sku})` : ""} · via{" "}
+                    {prod.triggeringInputs.join(", ")}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {buyerExposure.data.status === "EXPOSED" ? (
+              <ul
+                data-testid="exposed-buyers-list"
+                className="space-y-1 max-h-28 overflow-y-auto"
+              >
+                {buyerExposure.data.exposedBuyers.map((buyer) => (
+                  <li
+                    key={buyer.laneId}
+                    data-testid={`exposed-buyer-${buyer.buyerFacilityId}`}
+                    className="rounded-lg border border-[#F6C8C4] dark:border-red-500/30 bg-white/90 dark:bg-slate-950/80 px-2.5 py-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 font-semibold text-[#11181C] dark:text-white">
+                      <span className="truncate">
+                        {buyer.buyerName} ({buyer.countryCode})
+                      </span>
+                      <span className="font-mono text-[10px] text-[#B42318] dark:text-red-300 shrink-0">
+                        {buyer.productName} · {buyer.volumeSharePct}%
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-[#59656C] dark:text-slate-400 mt-0.5">
+                      {buyer.explanation}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : buyerExposure.data.status === "NO_LINKED_BUYER_DATA" ? (
+              <div
+                data-testid="buyer-exposure-no-linked-data"
+                className="space-y-1.5 text-[#9A5B00] dark:text-amber-200"
+              >
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  <span>No linked buyer data for exposed product(s)</span>
+                </div>
+                <p className="text-[10px] leading-relaxed">
+                  {buyerExposure.data.assumptionNote}
+                </p>
+                {onOpenProductBuyerLinker && (
+                  <button
+                    type="button"
+                    data-testid="whatif-link-buyers-btn"
+                    onClick={onOpenProductBuyerLinker}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#F2D59B] dark:border-amber-500/40 bg-white dark:bg-slate-900 hover:bg-[#F9FAF8] dark:hover:bg-slate-800 px-2.5 py-1 text-[10px] font-semibold text-[#9A5B00] dark:text-amber-200 cursor-pointer"
+                  >
+                    <Link2 className="h-3 w-3" />
+                    Link outbound buyer lanes in Hub
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div
+                data-testid="buyer-exposure-none"
+                className="text-[#046C4E] dark:text-emerald-200 text-[11px]"
+              >
+                <strong>No buyers exposed.</strong>{" "}
+                <span className="text-[10px] text-[#59656C] dark:text-slate-400">
+                  {buyerExposure.data.assumptionNote}
+                </span>
+              </div>
+            )}
+
+            {buyerExposure.data.status === "EXPOSED" && (
+              <p className="text-[10px] text-[#59656C] dark:text-slate-400">
+                {buyerExposure.data.assumptionNote}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -616,13 +770,16 @@ export function WhatIfSimulatorDrawer({
               volumeSharePct: lane.volumeSharePct,
               transportMode: lane.transportMode,
               safetyStockDays: baseStock,
+              disrupted: false,
             };
             const isModified =
               draft.volumeSharePct !== lane.volumeSharePct ||
               draft.transportMode !== lane.transportMode ||
-              draft.safetyStockDays !== baseStock;
+              draft.safetyStockDays !== baseStock ||
+              Boolean(draft.disrupted);
             const from = facilitiesById.get(lane.fromFacilityId);
             const to = facilitiesById.get(lane.toFacilityId);
+            const laneDir = resolveLaneDirection(lane, from, to);
             const input = lane.inputId
               ? inputsById.get(lane.inputId)
               : undefined;
@@ -658,17 +815,38 @@ export function WhatIfSimulatorDrawer({
                       </span>
                     </p>
                   </div>
-                  <span
-                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
-                      lane.riskStatus === "RED"
-                        ? "bg-[#FDF2F2] dark:bg-red-500/20 text-[#B42318] dark:text-red-300"
-                        : lane.riskStatus === "YELLOW"
-                          ? "bg-[#FEF7E6] dark:bg-amber-500/20 text-[#9A5B00] dark:text-amber-300"
-                          : "bg-[#E6F4EF] dark:bg-emerald-500/20 text-[#046C4E] dark:text-emerald-300"
-                    }`}
-                  >
-                    {lane.riskStatus}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {laneDir !== "DOWNSTREAM" && (
+                      <button
+                        type="button"
+                        data-testid={`simulate-disrupt-lane-${lane.laneId}`}
+                        onClick={() =>
+                          updateDraft(lane, {
+                            disrupted: !draft.disrupted,
+                            volumeSharePct: !draft.disrupted ? 0 : lane.volumeSharePct,
+                          })
+                        }
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-medium cursor-pointer transition ${
+                          draft.disrupted
+                            ? "border-[#B42318] bg-[#B42318] text-white dark:border-red-500 dark:bg-red-500 dark:text-slate-950"
+                            : "border-[#F6C8C4] dark:border-red-500/35 bg-[#FDF2F2] dark:bg-red-500/10 text-[#B42318] dark:text-red-300 hover:bg-[#FCE8E6] dark:hover:bg-red-500/20"
+                        }`}
+                      >
+                        {draft.disrupted ? "Disrupted" : "Test Disruption"}
+                      </button>
+                    )}
+                    <span
+                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                        lane.riskStatus === "RED" || draft.disrupted
+                          ? "bg-[#FDF2F2] dark:bg-red-500/20 text-[#B42318] dark:text-red-300"
+                          : lane.riskStatus === "YELLOW"
+                            ? "bg-[#FEF7E6] dark:bg-amber-500/20 text-[#9A5B00] dark:text-amber-300"
+                            : "bg-[#E6F4EF] dark:bg-emerald-500/20 text-[#046C4E] dark:text-emerald-300"
+                      }`}
+                    >
+                      {draft.disrupted ? "RED" : lane.riskStatus}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Volume Share Slider */}

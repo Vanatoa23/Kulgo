@@ -27,7 +27,9 @@ import type { OutreachService } from "../outreach/service.js";
 import type { CompanyRegistrySearchService } from "../registry/service.js";
 import {
   buildWorkspaceExportJson,
+  BUYER_ONBOARDING_TEMPLATE_ROWS,
   executeBulkImport,
+  NETWORK_ONBOARDING_TEMPLATE_ROWS,
   parseBulkImportCsv,
   parseBulkImportMatrix,
   serializeNetworkToCsv,
@@ -136,6 +138,56 @@ export function createWorkspaceRoutes({
     c.header(
       "Content-Disposition",
       'attachment; filename="kulgo-suppliers-template.xlsx"',
+    );
+    return c.body(new Uint8Array(xlsx), 200);
+  });
+
+  routes.get("/templates/buyers.csv", (c) => {
+    const csv = BUYER_ONBOARDING_TEMPLATE_ROWS.map((row) =>
+      row.join(","),
+    ).join("\n");
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header(
+      "Content-Disposition",
+      'attachment; filename="kulgo-buyers-template.csv"',
+    );
+    return c.body(csv, 200);
+  });
+
+  routes.get("/templates/buyers.xlsx", (c) => {
+    const xlsx = buildXlsxBuffer("Buyers", BUYER_ONBOARDING_TEMPLATE_ROWS);
+    c.header(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    c.header(
+      "Content-Disposition",
+      'attachment; filename="kulgo-buyers-template.xlsx"',
+    );
+    return c.body(new Uint8Array(xlsx), 200);
+  });
+
+  routes.get("/templates/network.csv", (c) => {
+    const csv = NETWORK_ONBOARDING_TEMPLATE_ROWS.map((row) =>
+      row.join(","),
+    ).join("\n");
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header(
+      "Content-Disposition",
+      'attachment; filename="kulgo-network-template.csv"',
+    );
+    return c.body(csv, 200);
+  });
+
+  routes.get("/templates/network.xlsx", (c) => {
+    const xlsx = buildXlsxBuffer("Network", NETWORK_ONBOARDING_TEMPLATE_ROWS);
+    c.header(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    c.header(
+      "Content-Disposition",
+      'attachment; filename="kulgo-network-template.xlsx"',
     );
     return c.body(new Uint8Array(xlsx), 200);
   });
@@ -278,6 +330,8 @@ export function createWorkspaceRoutes({
           lanes: parsedXlsx.lanes,
           initialErrors: parsedXlsx.errors,
           onboardingContracts: parsedXlsx.onboardingContracts,
+          allowDefaultOwnedSite: parsedBody.data.allowDefaultOwnedSite,
+          defaultOwnedSiteId: parsedBody.data.defaultOwnedSiteId,
           orgDefaults: {
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
@@ -295,6 +349,8 @@ export function createWorkspaceRoutes({
           lanes: parsedCsv.lanes,
           initialErrors: parsedCsv.errors,
           onboardingContracts: parsedCsv.onboardingContracts,
+          allowDefaultOwnedSite: parsedBody.data.allowDefaultOwnedSite,
+          defaultOwnedSiteId: parsedBody.data.defaultOwnedSiteId,
           orgDefaults: {
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
@@ -332,6 +388,12 @@ export function createWorkspaceRoutes({
         lanes,
         products,
         inputs,
+        allowDefaultOwnedSite: parsedBody.data.allowDefaultOwnedSite,
+        defaultOwnedSiteId: parsedBody.data.defaultOwnedSiteId,
+        orgDefaults: {
+          name: auth.organization.name,
+          countryCode: auth.organization.countryCode,
+        },
       });
       await recordBulkImportAudit("json", summary);
       return c.json(summary, 200);
