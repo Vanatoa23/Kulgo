@@ -324,11 +324,10 @@ export function ProductCatalogueSection({
             <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#9A5B00] dark:text-amber-300" />
             <span>
               Your organization is currently hidden from buyer discovery. Enable{" "}
-              <strong>&ldquo;Open to New Buyers&rdquo;</strong> in the Alternative
-              Supplier Directory section above to make these catalogue items
-              discoverable in buyers&apos;{" "}
-              <strong>&ldquo;See alternatives (x)&rdquo;</strong> views. You can
-              still prepare and manage your items below.
+              <strong>&ldquo;Opt in to Kulgo Alternative Supplier Directory&rdquo;</strong>{" "}
+              in the section above to make these catalogue items discoverable in
+              buyers&apos; <strong>&ldquo;See alternatives (x)&rdquo;</strong>{" "}
+              views. You can still prepare and manage your items below.
             </span>
           </div>
           {isOwner && onEnableDirectoryOptIn && (

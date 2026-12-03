@@ -542,8 +542,10 @@ export function evaluateEsgAndCompliance(
     finitePositive(f.annualElectricityMwh),
   );
 
+  const hasOrgReportedScope1 = Number.isFinite(input.organization.scope1Tco2e);
+
   // Scope 1
-  if (input.organization.scope1Tco2e !== null && Number.isFinite(input.organization.scope1Tco2e)) {
+  if (hasOrgReportedScope1) {
     scope1 = round2(finiteNonNegative(input.organization.scope1Tco2e));
     if (scope1 > 0) {
       ledgerEntries.push({
@@ -597,14 +599,14 @@ export function evaluateEsgAndCompliance(
         matchConfidence: "SECTOR_FALLBACK",
         activityValue: ownReported,
         activityUnit: "tCO2e (Scope 1+2 combined)",
-        attributionMethod: "DIRECT_REPORTED",
+        attributionMethod: "FACILITY_SCOPE_SPLIT",
         factorId: "facility_scope12_split_40_60",
         factorVersion: FACTOR_MATRIX_VERSION,
         factorValue: 0.4,
         factorUnit: "share",
         sourceCitation: "Estimated 40/60 Scope 1/2 split from own facility Scope 1+2",
-        licenseId: "ORG-REPORTED",
-        provenanceStatus: "ORG_REPORTED",
+        licenseId: "ORG-ESTIMATED",
+        provenanceStatus: "FACILITY_ESTIMATE",
         pcafScore: 3,
         tco2e: scope1,
         formulaTrace: `${round2(ownReported)} tCO2e Ã— 0.40 = ${scope1} tCO2e`,
@@ -628,6 +630,7 @@ export function evaluateEsgAndCompliance(
     ownFacilitiesWithElectricity.length > 0 &&
     (hasCompleteSiteElectricity || !hasOrgReportedScope2);
 
+  let unmeteredLocTotal = 0;
   if (useSiteElectricityScope2) {
     let locTotal = 0;
     let mktTotal = 0;
@@ -715,7 +718,6 @@ export function evaluateEsgAndCompliance(
     const meteredFacilityIds = new Set(
       ownFacilitiesWithElectricity.map((f) => f.facilityId),
     );
-    let unmeteredLocTotal = 0;
     for (const fac of ownFacilities) {
       if (meteredFacilityIds.has(fac.facilityId)) continue;
       const estScope2 = round2(finiteNonNegative(fac.estimatedScope12Tco2e) * 0.6);
@@ -736,14 +738,14 @@ export function evaluateEsgAndCompliance(
         matchConfidence: "SECTOR_FALLBACK",
         activityValue: round2(finiteNonNegative(fac.estimatedScope12Tco2e)),
         activityUnit: "tCO2e (Scope 1+2 combined)",
-        attributionMethod: "DIRECT_REPORTED",
+        attributionMethod: "FACILITY_SCOPE_SPLIT",
         factorId: "facility_scope12_split_40_60",
         factorVersion: FACTOR_MATRIX_VERSION,
         factorValue: 0.6,
         factorUnit: "share",
         sourceCitation: "Estimated 60% Scope 2 share for unmetered own facility",
-        licenseId: "ORG-REPORTED",
-        provenanceStatus: "ORG_REPORTED",
+        licenseId: "ORG-ESTIMATED",
+        provenanceStatus: "FACILITY_ESTIMATE",
         pcafScore: 3,
         tco2e: estScope2,
         formulaTrace: `${round2(finiteNonNegative(fac.estimatedScope12Tco2e))} tCO2e Ã— 0.60 = ${estScope2} tCO2e`,
@@ -758,15 +760,13 @@ export function evaluateEsgAndCompliance(
         ? round2(mktTotal)
         : null;
   } else {
-    if (input.organization.scope2Tco2e !== null && Number.isFinite(input.organization.scope2Tco2e)) {
-      scope2Location = round2(finiteNonNegative(input.organization.scope2Tco2e));
-    } else {
-      const ownReported = ownFacilities.reduce(
-        (sum, f) => sum + finiteNonNegative(f.estimatedScope12Tco2e),
-        0,
-      );
-      scope2Location = round2(ownReported * 0.6);
-    }
+    const ownFacilityEstimate = ownFacilities.reduce(
+      (sum, f) => sum + finiteNonNegative(f.estimatedScope12Tco2e),
+      0,
+    );
+    scope2Location = hasOrgReportedScope2
+      ? round2(finiteNonNegative(input.organization.scope2Tco2e))
+      : round2(ownFacilityEstimate * 0.6);
 
     if (scope2Location > 0) {
       ledgerEntries.push({
@@ -781,21 +781,25 @@ export function evaluateEsgAndCompliance(
         materialArchetype: null,
         cnCode: null,
         cbamCategory: null,
-        matchConfidence: "PRIMARY_PARTNER",
-        activityValue: scope2Location,
-        activityUnit: "tCO2e",
-        attributionMethod: "DIRECT_REPORTED",
-        factorId: "org_reported_scope2_location",
+        matchConfidence: hasOrgReportedScope2 ? "PRIMARY_PARTNER" : "SECTOR_FALLBACK",
+        activityValue: hasOrgReportedScope2 ? scope2Location : round2(ownFacilityEstimate),
+        activityUnit: hasOrgReportedScope2 ? "tCO2e" : "tCO2e (Scope 1+2 combined)",
+        attributionMethod: hasOrgReportedScope2 ? "DIRECT_REPORTED" : "FACILITY_SCOPE_SPLIT",
+        factorId: hasOrgReportedScope2 ? "org_reported_scope2_location" : "facility_scope12_split_40_60",
         factorVersion: FACTOR_MATRIX_VERSION,
-        factorValue: 1,
-        factorUnit: "tCO2e / tCO2e",
-        sourceCitation: "Organization-reported Scope 2 location-based inventory",
-        licenseId: "ORG-REPORTED",
-        provenanceStatus: "ORG_REPORTED",
-        pcafScore: 2,
+        factorValue: hasOrgReportedScope2 ? 1 : 0.6,
+        factorUnit: hasOrgReportedScope2 ? "tCO2e / tCO2e" : "share",
+        sourceCitation: hasOrgReportedScope2
+          ? "Organization-reported Scope 2 location-based inventory"
+          : "Estimated 60% Scope 2 share of own facilities’ combined emissions",
+        licenseId: hasOrgReportedScope2 ? "ORG-REPORTED" : "ORG-ESTIMATED",
+        provenanceStatus: hasOrgReportedScope2 ? "ORG_REPORTED" : "FACILITY_ESTIMATE",
+        pcafScore: hasOrgReportedScope2 ? 2 : 3,
         tco2e: scope2Location,
-        formulaTrace: `Reported Scope 2 (Location) = ${scope2Location} tCO2e`,
-        networkVerified: true,
+        formulaTrace: hasOrgReportedScope2
+          ? `Reported Scope 2 (Location) = ${scope2Location} tCO2e`
+          : `${round2(ownFacilityEstimate)} tCO2e × 0.60 = ${scope2Location} tCO2e`,
+        networkVerified: hasOrgReportedScope2,
       });
     }
 
@@ -1417,12 +1421,35 @@ export function evaluateEsgAndCompliance(
     flaggedLanes: cbamFlaggedLanes,
   };
 
+  const scope1Methodology: EsgSummary["scope1Methodology"] = hasOrgReportedScope1
+    ? "MEASURED_REPORTED"
+    : scope1 > 0
+      ? "FACILITY_ESTIMATED"
+      : "NOT_REPORTED";
+  const scope2LocationMethodology: EsgSummary["scope2LocationMethodology"] =
+    useSiteElectricityScope2
+      ? unmeteredLocTotal > 0
+        ? "METERED_AND_FACILITY_ESTIMATED"
+        : "METERED_ELECTRICITY"
+      : hasOrgReportedScope2
+        ? "MEASURED_REPORTED"
+        : scope2Location > 0
+          ? "FACILITY_ESTIMATED"
+          : "NOT_REPORTED";
+  const scope1Reported = scope1Methodology !== "NOT_REPORTED";
+  const scope2LocationReported = scope2LocationMethodology !== "NOT_REPORTED";
+  const scope2MarketReported = scope2Market !== null;
+  const scope2MarketMethodology: EsgSummary["scope2MarketMethodology"] =
+    scope2MarketReported
+      ? useSiteElectricityScope2 ? "METERED_ELECTRICITY" : "MEASURED_REPORTED"
+      : undefined;
+
   // --- 6. Multi-Region Compliance Readiness Checklist ---
   const complianceChecklist = evaluateComplianceChecklist({
     activeCompliancePacks,
-    scope1Reported: input.organization.scope1Tco2e !== null || ownFacilities.some((f) => finitePositive(f.estimatedScope12Tco2e)),
-    scope2LocationReported: scope2Location > 0 || input.organization.scope2Tco2e !== null,
-    scope2MarketReported: scope2Market !== null,
+    scope1Reported,
+    scope2LocationReported,
+    scope2MarketReported,
     hasUnsubstantiatedRenewable,
     unscaledReportedWarningCount,
     weightedPcafScore,
@@ -1485,6 +1512,12 @@ export function evaluateEsgAndCompliance(
     factorMatrixVersion: FACTOR_MATRIX_VERSION,
     scope2LocationTco2e: scope2Location,
     scope2MarketTco2e: scope2Market,
+    scope1Reported,
+    scope1Methodology,
+    scope2LocationReported,
+    scope2LocationMethodology,
+    scope2MarketReported,
+    scope2MarketMethodology,
     weightedPcafScore,
     pcafBreakdown,
     primaryDataSharePct,
@@ -1527,11 +1560,11 @@ function evaluateComplianceChecklist(ctx: ChecklistEvalContext): ComplianceCheck
     packId: "GLOBAL_GHG_ISSB",
     framework: "GHG Protocol / ISSB IFRS S2",
     legalStatus: "IN_FORCE",
-    title: "Scope 1 & Scope 2 Inventory Reported",
+    title: "Scope 1 & Scope 2 Inventory Available",
     status: ctx.scope1Reported && ctx.scope2LocationReported ? "PASSED" : "ACTION_NEEDED",
     summary:
       ctx.scope1Reported && ctx.scope2LocationReported
-        ? "Organization Scope 1 and Scope 2 location-based emissions are populated."
+        ? "Scope 1 and Scope 2 location-based values are available from reported or calculated data."
         : "Missing Scope 1 or Scope 2 baseline data for own operations.",
     remediationPrompt:
       ctx.scope1Reported && ctx.scope2LocationReported
@@ -1848,7 +1881,10 @@ function sanitizeCsvCell(raw: string | number | boolean | null | undefined): str
   return str;
 }
 
-export function formatEsgLedgerCsv(entries: readonly EsgLedgerEntry[]): string {
+export function formatEsgLedgerCsv(
+  entries: readonly EsgLedgerEntry[],
+  includesDemoData = false,
+): string {
   const headers = [
     "entryId",
     "scope",
@@ -1878,6 +1914,7 @@ export function formatEsgLedgerCsv(entries: readonly EsgLedgerEntry[]): string {
     "networkVerified",
   ];
 
+  if (includesDemoData) headers.push("reportDataBasis");
   const rows = entries.map((e) =>
     [
       e.entryId,
@@ -1906,6 +1943,7 @@ export function formatEsgLedgerCsv(entries: readonly EsgLedgerEntry[]): string {
       e.tco2e,
       e.formulaTrace,
       e.networkVerified,
+      ...(includesDemoData ? ["Includes demo sample data"] : []),
     ]
       .map(sanitizeCsvCell)
       .join(","),
