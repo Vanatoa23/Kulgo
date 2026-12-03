@@ -1,7 +1,50 @@
-import type { WorkspaceNetworkResponse } from "@kulgo/shared";
+import { createHash } from "node:crypto";
+import type { CreateFacilityInput, Product, WorkspaceNetworkResponse } from "@kulgo/shared";
 import { assertOrgId, type WorkspaceRepository } from "./repository.js";
 
 const DEMO_PRODUCT_SKU = "KUL-PX-01";
+
+const DEMO_FACILITY_NAMES = [
+  "Tallinn HQ & Assembly Plant",
+  "Tartu Distribution Warehouse",
+  "Tartu Precision Metalworks",
+  "Riga Baltic Polymers",
+  "Tampere Nordic Photonics",
+  "Hamburg Mechatronics GmbH",
+  "Shenzhen Pacific Magnetics",
+  "Helsinki Industrial Systems Oy",
+  "Munich Precision Robotics GmbH",
+] as const;
+
+function demoRecordId(orgId: string, key: string): string {
+  const hex = createHash("sha256")
+    .update(`estonia-product-x:${orgId}:${key}`)
+    .digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+export function isEstoniaDemoProduct(product: Product): boolean {
+  return product.sku === DEMO_PRODUCT_SKU ||
+    product.productId === demoRecordId(product.ownerOrgId, "product");
+}
+
+export function includesEstoniaDemoData(
+  orgId: string,
+  network: Pick<WorkspaceNetworkResponse, "products" | "facilities">,
+): boolean {
+  if (network.products.some(isEstoniaDemoProduct)) return true;
+
+  // Own facilities also appear in filtered reports for other products.
+  const demoFacilityIds = new Set(DEMO_FACILITY_NAMES.map((name) => demoRecordId(orgId, name)));
+  return network.facilities.some((facility) =>
+    demoFacilityIds.has(facility.facilityId) ||
+    // Recognize the original sample sites created before demo IDs were assigned.
+    (facility.isOwnFacility && facility.countryCode === "EE" && (
+      (facility.name === DEMO_FACILITY_NAMES[0] && facility.estimatedScope12Tco2e === 310) ||
+      (facility.name === DEMO_FACILITY_NAMES[1] && facility.estimatedScope12Tco2e === 85)
+    )),
+  );
+}
 
 /**
  * Idempotently seeds the Estonia "Product X" demo supply network for the
@@ -21,7 +64,7 @@ export async function seedEstoniaProductXDemo(
 
   const existingProducts = await repo.listProducts(safeOrgId);
   const alreadySeeded = existingProducts.some(
-    (p) => p.sku === DEMO_PRODUCT_SKU || p.name === "Product X",
+    (p) => isEstoniaDemoProduct(p) || p.name === "Product X",
   );
   if (alreadySeeded) {
     return repo.getNetwork(safeOrgId);
@@ -34,7 +77,7 @@ export async function seedEstoniaProductXDemo(
       "Precision industrial electronics assembly manufactured in Tallinn, Estonia.",
     annualRevenueEur: 8_000_000,
     grossMarginPct: 35,
-  });
+  }, demoRecordId(safeOrgId, "product"));
 
   const [
     materialA,
@@ -82,6 +125,12 @@ export async function seedEstoniaProductXDemo(
     }),
   ]);
 
+  const createDemoFacility = async (input: CreateFacilityInput) => {
+    const facilityId = demoRecordId(safeOrgId, input.name);
+    return await repo.getFacilityById(safeOrgId, facilityId) ??
+      repo.createFacility(safeOrgId, input, facilityId);
+  };
+
   const [
     tallinnHq,
     tartuWarehouse,
@@ -93,8 +142,8 @@ export async function seedEstoniaProductXDemo(
     helsinkiClient,
     munichClient,
   ] = await Promise.all([
-    repo.createFacility(safeOrgId, {
-      name: "Tallinn HQ & Assembly Plant",
+    createDemoFacility({
+      name: DEMO_FACILITY_NAMES[0],
       kind: "HQ",
       locationPrecision: "SITE_VERIFIED",
       countryCode: "EE",
@@ -107,8 +156,8 @@ export async function seedEstoniaProductXDemo(
       esgBadges: ["ISO 14001", "EU CSRD Ready"],
       estimatedScope12Tco2e: 310,
     }),
-    repo.createFacility(safeOrgId, {
-      name: "Tartu Distribution Warehouse",
+    createDemoFacility({
+      name: DEMO_FACILITY_NAMES[1],
       kind: "WAREHOUSE",
       locationPrecision: "SITE_VERIFIED",
       countryCode: "EE",
@@ -121,8 +170,8 @@ export async function seedEstoniaProductXDemo(
       esgBadges: ["ISO 14001"],
       estimatedScope12Tco2e: 85,
     }),
-    repo.createFacility(safeOrgId, {
-      name: "Tartu Precision Metalworks",
+    createDemoFacility({
+      name: DEMO_FACILITY_NAMES[2],
       kind: "FACTORY",
       locationPrecision: "SITE_VERIFIED",
       countryCode: "EE",
@@ -135,8 +184,8 @@ export async function seedEstoniaProductXDemo(
       esgBadges: ["ISO 14001"],
       estimatedScope12Tco2e: 420,
     }),
-    repo.createFacility(safeOrgId, {
-      name: "Riga Baltic Polymers",
+    createDemoFacility({
+      name: DEMO_FACILITY_NAMES[3],
       kind: "HQ",
       locationPrecision: "HQ_ESTIMATED",
       countryCode: "LV",
@@ -149,8 +198,8 @@ export async function seedEstoniaProductXDemo(
       esgBadges: [],
       estimatedScope12Tco2e: 680,
     }),
-    repo.createFacility(safeOrgId, {
-      name: "Tampere Nordic Photonics",
+    createDemoFacility({
+      name: DEMO_FACILITY_NAMES[4],
       kind: "FACTORY",
       locationPrecision: "SITE_VERIFIED",
       countryCode: "FI",
@@ -163,8 +212,8 @@ export async function seedEstoniaProductXDemo(
       esgBadges: ["ISO 14001", "RE100"],
       estimatedScope12Tco2e: 240,
     }),
-    repo.createFacility(safeOrgId, {
-      name: "Hamburg Mechatronics GmbH",
+    createDemoFacility({
+      name: DEMO_FACILITY_NAMES[5],
       kind: "HQ",
       locationPrecision: "HQ_ESTIMATED",
       countryCode: "DE",
@@ -177,8 +226,8 @@ export async function seedEstoniaProductXDemo(
       esgBadges: ["ISO 14001", "EcoVadis Silver"],
       estimatedScope12Tco2e: 510,
     }),
-    repo.createFacility(safeOrgId, {
-      name: "Shenzhen Pacific Magnetics",
+    createDemoFacility({
+      name: DEMO_FACILITY_NAMES[6],
       kind: "HQ",
       locationPrecision: "HQ_ESTIMATED",
       countryCode: "CN",
@@ -191,8 +240,8 @@ export async function seedEstoniaProductXDemo(
       esgBadges: [],
       estimatedScope12Tco2e: 1120,
     }),
-    repo.createFacility(safeOrgId, {
-      name: "Helsinki Industrial Systems Oy",
+    createDemoFacility({
+      name: DEMO_FACILITY_NAMES[7],
       kind: "CUSTOMER",
       locationPrecision: "SITE_VERIFIED",
       countryCode: "FI",
@@ -205,8 +254,8 @@ export async function seedEstoniaProductXDemo(
       esgBadges: ["ISO 14001"],
       estimatedScope12Tco2e: null,
     }),
-    repo.createFacility(safeOrgId, {
-      name: "Munich Precision Robotics GmbH",
+    createDemoFacility({
+      name: DEMO_FACILITY_NAMES[8],
       kind: "CUSTOMER",
       locationPrecision: "HQ_ESTIMATED",
       countryCode: "DE",

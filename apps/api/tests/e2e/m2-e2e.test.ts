@@ -59,7 +59,7 @@ describe("M2 E2E — Analytics Summary, RiskSignals, and Stateless What-If Simul
     expect(cnSignal?.kind).toBe("GEOPOLITICAL");
 
     // GET /api/v1/analytics/summary returns strict DTO with HHI, SPOF, contract expiry, RiskSignals, and ESG
-    const summaryRes = await app.request("/api/v1/analytics/summary", {
+    const summaryRes = await app.request("/api/v1/analytics/summary?includeDemoSignals=true", {
       headers: { Cookie: cookie },
     });
     expect(summaryRes.status).toBe(200);

@@ -321,6 +321,9 @@ export const RiskSignalLifecycleSchema = z.enum([
 ]);
 export type RiskSignalLifecycle = z.infer<typeof RiskSignalLifecycleSchema>;
 
+export const RiskSignalSourceSchema = z.enum(["DEMO", "MANUAL", "EXTERNAL"]);
+export type RiskSignalSource = z.infer<typeof RiskSignalSourceSchema>;
+
 export const RiskSignalSchema = z
   .object({
     signalId: z.string().min(1),
@@ -333,6 +336,7 @@ export const RiskSignalSchema = z
     affectedChokepoints: z.array(ChokepointCodeSchema).default([]),
     affectedSectors: z.array(z.string().max(100)).default([]),
     polygonWkt: z.string().min(1),
+    sourceType: RiskSignalSourceSchema.default("EXTERNAL"),
     sourceUrls: z.array(z.string().url()).default([]),
     evidenceQuotes: z.array(z.string().max(400)).optional(),
     publishedAt: z.string().datetime().nullable().default(null),
@@ -359,6 +363,7 @@ export const AlertNotificationPreferenceSchema = z
     webhookUrl: z.string().url().nullable().default(null),
     webhookSecretConfigured: z.boolean().default(false),
     allowAnonymizedTraining: z.boolean().default(true),
+    includeDemoSignals: z.boolean().default(false),
     updatedAt: z.string().datetime(),
   })
   .strict();
@@ -665,6 +670,7 @@ export type BulkImportFacilityRow = z.infer<typeof BulkImportFacilityRowSchema>;
 
 export const BulkImportLaneRowSchema = z.object({
   laneId: z.string().uuid().optional(),
+  refKey: z.string().trim().min(1).max(100).optional(),
   fromFacilityId: z.string().uuid().optional(),
   toFacilityId: z.string().uuid().optional(),
   fromFacilityRef: z.string().trim().min(1).max(160).optional(),
@@ -674,6 +680,8 @@ export const BulkImportLaneRowSchema = z.object({
   inputId: z.string().uuid().nullable().optional(),
   productId: z.string().uuid().nullable().optional(),
   productRef: z.string().trim().min(1).max(160).optional(),
+  productSku: z.string().trim().min(1).max(160).optional(),
+  productName: z.string().trim().min(1).max(160).optional(),
   materialCategory: z.string().trim().min(1).max(80),
   transportMode: TransportModeSchema.default("ROAD"),
   volumeSharePct: z.number().finite().min(0).max(100).default(100),
@@ -710,6 +718,7 @@ export const BulkImportJsonRequestSchema = z.object({
   xlsxBase64: z.string().min(1).max(3_000_000).optional(),
   allowDefaultOwnedSite: z.boolean().optional(),
   defaultOwnedSiteId: z.string().uuid().optional(),
+  dryRun: z.boolean().optional(),
 });
 export type BulkImportJsonRequest = z.infer<typeof BulkImportJsonRequestSchema>;
 
@@ -719,6 +728,10 @@ export const BulkImportErrorSchema = z
     entity: z.enum(["PRODUCT", "INPUT", "FACILITY", "LANE", "ROW"]),
     field: z.string().optional(),
     message: z.string().min(1),
+    retryFacilityIds: z.object({
+      from: z.string().uuid().optional(),
+      to: z.string().uuid().optional(),
+    }).optional(),
   })
   .strict();
 export type BulkImportError = z.infer<typeof BulkImportErrorSchema>;
@@ -727,6 +740,12 @@ export const BulkImportSummarySchema = z
   .object({
     createdFacilities: z.number().int().nonnegative(),
     createdLanes: z.number().int().nonnegative(),
+    updatedFacilities: z.number().int().nonnegative().default(0),
+    updatedLanes: z.number().int().nonnegative().default(0),
+    skippedFacilities: z.number().int().nonnegative().default(0),
+    skippedLanes: z.number().int().nonnegative().default(0),
+    rejectedRows: z.number().int().nonnegative().default(0),
+    dryRun: z.boolean().default(false),
     errors: z.array(BulkImportErrorSchema),
     createdSuppliers: z.number().int().nonnegative().optional(),
     createdOwnSites: z.number().int().nonnegative().optional(),
@@ -763,6 +782,7 @@ export type WorkspaceExportJson = z.infer<typeof WorkspaceExportJsonSchema>;
 
 export type BuyerExposureStatus =
   | "EXPOSED"
+  | "NO_LINKED_BOM_DATA"
   | "NO_LINKED_BUYER_DATA"
   | "NO_BUYERS_EXPOSED";
 
@@ -799,16 +819,18 @@ export interface DownstreamBuyerExposureResult {
 }
 
 /**
- * Traces disrupted upstream lanes/suppliers -> BOM SupplyInputs -> Products ->
- * explicitly linked outbound lanes (lane.productId === product.productId) ->
- * Downstream Buyers. Never assumes unmapped buyers are exposed; distinguishes
- * "NO_LINKED_BUYER_DATA" from "NO_BUYERS_EXPOSED".
+ * Traces disrupted upstream lanes/suppliers through BOM inputs to buyers on
+ * outbound lanes explicitly linked to the same product and inbound destination
+ * site. Never assumes unmapped buyers are exposed; distinguishes
+ * missing BOM and buyer links from complete traces with no exposure.
  */
 export function computeDownstreamBuyerExposure(params: {
   products: readonly Product[];
   inputs: readonly SupplyInput[];
   facilities: readonly Facility[];
   lanes: readonly SupplyLane[];
+  productId?: string | null;
+  inputId?: string | null;
   disruptedLaneIds?: ReadonlySet<string>;
   disruptedFacilityIds?: ReadonlySet<string>;
   /** When true (and no explicit disrupted IDs are passed), uses RED/YELLOW upstream lanes. */
@@ -822,42 +844,53 @@ export function computeDownstreamBuyerExposure(params: {
     disruptedLaneIds,
     disruptedFacilityIds,
     useActiveRiskLanes = false,
+    productId: selectedProductId,
+    inputId: selectedInputId,
   } = params;
 
   const productsById = new Map(products.map((p) => [p.productId, p]));
   const inputsById = new Map(inputs.map((i) => [i.inputId, i]));
   const facilitiesById = new Map(facilities.map((f) => [f.facilityId, f]));
 
-  const downstreamLanes = lanes.filter(
-    (l) =>
-      resolveLaneDirection(
-        l,
-        facilitiesById.get(l.fromFacilityId),
-        facilitiesById.get(l.toFacilityId),
-      ) === "DOWNSTREAM",
+  const isDownstream = (lane: SupplyLane) => resolveLaneDirection(
+    lane,
+    facilitiesById.get(lane.fromFacilityId),
+    facilitiesById.get(lane.toFacilityId),
+  ) === "DOWNSTREAM";
+  const downstreamLanes = lanes.filter(isDownstream);
+  const allLinkedDownstreamLanes = downstreamLanes.filter(
+    (lane) => lane.productId && productsById.has(lane.productId) && facilitiesById.has(lane.toFacilityId),
   );
-  const linkedDownstreamLanes = downstreamLanes.filter(
-    (l) => Boolean(l.productId && productsById.has(l.productId)),
-  );
-  const unlinkedDownstreamLanes =
-    downstreamLanes.length - linkedDownstreamLanes.length;
+  const linkedDownstreamLanes = selectedProductId
+    ? allLinkedDownstreamLanes.filter((lane) => lane.productId === selectedProductId)
+    : allLinkedDownstreamLanes;
+  const unlinkedDownstreamLanes = downstreamLanes.length - allLinkedDownstreamLanes.length;
 
-  const upstreamLanes = lanes.filter(
-    (l) =>
-      resolveLaneDirection(
-        l,
-        facilitiesById.get(l.fromFacilityId),
-        facilitiesById.get(l.toFacilityId),
-      ) !== "DOWNSTREAM",
-  );
+  const upstreamLanes = lanes.filter((lane) => !isDownstream(lane));
+  const upstreamProductId = (lane: SupplyLane) =>
+    lane.inputId ? inputsById.get(lane.inputId)?.productId : undefined;
+  const hasBomInScope = (!selectedProductId && upstreamLanes.length === 0) || upstreamLanes.some((lane) => {
+    const productId = upstreamProductId(lane);
+    return Boolean(
+      productId && productsById.has(productId) &&
+      (!selectedProductId || productId === selectedProductId) &&
+      (!selectedInputId || lane.inputId === selectedInputId),
+    );
+  });
 
   const affectedUpstreamLanes = upstreamLanes.filter((lane) => {
+    if (selectedInputId && lane.inputId !== selectedInputId) return false;
+    const productId = upstreamProductId(lane);
+    if (selectedProductId && productId !== selectedProductId) {
+      // Only a specifically disrupted, unmapped lane can have unknown scope.
+      return !productId && Boolean(disruptedLaneIds?.has(lane.laneId));
+    }
     if (disruptedLaneIds && disruptedLaneIds.has(lane.laneId)) return true;
     if (disruptedFacilityIds && disruptedFacilityIds.has(lane.fromFacilityId)) {
       return true;
     }
     if (
-      useActiveRiskLanes &&
+      useActiveRiskLanes && !disruptedLaneIds && !disruptedFacilityIds &&
       (lane.riskStatus === "RED" || lane.riskStatus === "YELLOW")
     ) {
       return true;
@@ -871,6 +904,7 @@ export function computeDownstreamBuyerExposure(params: {
       product: Product;
       inputNames: Set<string>;
       supplierNames: Set<string>;
+      inputsBySite: Map<string, Set<string>>;
     }
   >();
 
@@ -886,8 +920,12 @@ export function computeDownstreamBuyerExposure(params: {
       product,
       inputNames: new Set<string>(),
       supplierNames: new Set<string>(),
+      inputsBySite: new Map<string, Set<string>>(),
     };
     entry.inputNames.add(input.name);
+    const siteInputs = entry.inputsBySite.get(lane.toFacilityId) ?? new Set<string>();
+    siteInputs.add(input.name);
+    entry.inputsBySite.set(lane.toFacilityId, siteInputs);
     if (fromFac) {
       entry.supplierNames.add(fromFac.name);
     }
@@ -896,11 +934,19 @@ export function computeDownstreamBuyerExposure(params: {
 
   const exposedProducts: ExposedProductDetail[] = [];
   const exposedBuyers: ExposedBuyerDetail[] = [];
+  const missingBuyerLinks: string[] = [];
 
   for (const [productId, entry] of exposedProductMap.entries()) {
     const productOutboundLanes = linkedDownstreamLanes.filter(
-      (l) => l.productId === productId,
+      (lane) => lane.productId === productId && entry.inputsBySite.has(lane.fromFacilityId),
     );
+    const linkedSiteIds = new Set(productOutboundLanes.map((lane) => lane.fromFacilityId));
+    for (const siteId of entry.inputsBySite.keys()) {
+      if (!linkedSiteIds.has(siteId)) {
+        const site = facilitiesById.get(siteId);
+        missingBuyerLinks.push(site ? `${entry.product.name} at ${site.name}` : entry.product.name);
+      }
+    }
     exposedProducts.push({
       productId,
       productName: entry.product.name,
@@ -910,8 +956,8 @@ export function computeDownstreamBuyerExposure(params: {
       linkedOutboundLaneCount: productOutboundLanes.length,
     });
 
-    const inputSummary = Array.from(entry.inputNames).join(", ");
     for (const outLane of productOutboundLanes) {
+      const inputSummary = Array.from(entry.inputsBySite.get(outLane.fromFacilityId) ?? []).join(", ");
       const buyer = facilitiesById.get(outLane.toFacilityId);
       const fromSite = facilitiesById.get(outLane.fromFacilityId);
       if (!buyer) continue;
@@ -930,26 +976,39 @@ export function computeDownstreamBuyerExposure(params: {
     }
   }
 
+  const missingBomCount = affectedUpstreamLanes.filter((lane) => {
+    const productId = upstreamProductId(lane);
+    return !productId || !productsById.has(productId);
+  }).length;
+  const missingBuyerData =
+    missingBuyerLinks.length > 0 ||
+    ((Boolean(selectedProductId) || products.length > 0 || downstreamLanes.length > 0) &&
+      linkedDownstreamLanes.length === 0);
+
   let status: BuyerExposureStatus;
+  let assumptionNote: string;
   if (exposedBuyers.length > 0) {
     status = "EXPOSED";
-  } else if (
-    exposedProducts.length > 0 &&
-    exposedProducts.every((p) => p.linkedOutboundLaneCount === 0)
-  ) {
+    const missingBuyerNote = missingBuyerLinks.length > 0
+      ? ` Add buyer links for ${missingBuyerLinks.join(", ")}.`
+      : "";
+    const missingBomNote = missingBomCount > 0
+      ? ` ${missingBomCount} disrupted upstream lane(s) lack BOM links.`
+      : "";
+    assumptionNote = `Traced disrupted BOM inputs to ${exposedBuyers.length} explicitly linked buyer lane(s).${missingBuyerNote}${missingBomNote}`;
+  } else if (missingBomCount > 0 || !hasBomInScope) {
+    status = "NO_LINKED_BOM_DATA";
+    assumptionNote = "Link upstream lanes to BOM inputs and products to trace buyer exposure.";
+    if (missingBuyerData) assumptionNote += " Outbound buyer links are also missing.";
+  } else if (missingBuyerData) {
     status = "NO_LINKED_BUYER_DATA";
+    assumptionNote = missingBuyerLinks.length > 0
+      ? `Add buyer links for ${missingBuyerLinks.join(", ")} to trace buyer exposure.`
+      : "Link outbound buyer lanes to the relevant products to trace buyer exposure.";
   } else {
     status = "NO_BUYERS_EXPOSED";
+    assumptionNote = "No linked buyers are affected by the modeled disruption.";
   }
-
-  const assumptionNote =
-    status === "EXPOSED"
-      ? `Traced from disrupted upstream BOM inputs to ${exposedProducts.length} product(s) and ${exposedBuyers.length} explicitly linked buyer lane(s).${unlinkedDownstreamLanes > 0 ? ` ${unlinkedDownstreamLanes} unlinked outbound lane(s) are excluded until mapped to a product.` : ""}`
-      : status === "NO_LINKED_BUYER_DATA"
-        ? `${exposedProducts.length} product(s) depend on disrupted upstream inputs, but no outbound buyer lanes are linked to them yet (${linkedDownstreamLanes} of ${downstreamLanes.length} outbound lanes mapped workspace-wide).`
-        : downstreamLanes.length === 0
-          ? "No outbound buyer lanes are modeled in this workspace yet."
-          : `No linked buyers are affected by this disruption (${linkedDownstreamLanes} of ${downstreamLanes.length} outbound lanes mapped to products).`;
 
   return {
     status,
@@ -961,6 +1020,3 @@ export function computeDownstreamBuyerExposure(params: {
     assumptionNote,
   };
 }
-
-
-

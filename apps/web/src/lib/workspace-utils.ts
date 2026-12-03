@@ -1,5 +1,6 @@
 import {
   resolveFacilityRole,
+  resolveLaneDirection,
   type Facility,
   type FacilityRelationshipRole,
   type Product,
@@ -127,26 +128,17 @@ export function filterWorkspaceNetwork(
     ? new Set(visibleInputs.map((item) => item.inputId))
     : null;
 
+  const facilitiesById = new Map(network.facilities.map((facility) => [facility.facilityId, facility]));
   const filteredLanes = network.lanes.filter((lane) => {
-    if (inputId !== null) {
-      if (lane.inputId !== inputId) {
-        return false;
-      }
-      if (allowedInputIds !== null && !allowedInputIds.has(inputId)) {
-        return false;
-      }
-      return true;
+    if (productId && resolveLaneDirection(
+      lane,
+      facilitiesById.get(lane.fromFacilityId),
+      facilitiesById.get(lane.toFacilityId),
+    ) === "DOWNSTREAM") {
+      return inputId === null && lane.productId === productId;
     }
-    if (allowedInputIds !== null) {
-      if (lane.inputId && allowedInputIds.has(lane.inputId)) {
-        return true;
-      }
-      if (productId && lane.productId === productId) {
-        return true;
-      }
-      return false;
-    }
-    return true;
+    if (inputId !== null && lane.inputId !== inputId) return false;
+    return allowedInputIds === null || Boolean(lane.inputId && allowedInputIds.has(lane.inputId));
   });
 
   const isFiltering = productId !== null || inputId !== null;

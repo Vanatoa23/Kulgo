@@ -259,6 +259,11 @@ describe("Milestone 6 E2E — Org-Scoped Compliance Audit Log", () => {
       format: "json",
       createdFacilities: 1,
       createdLanes: 0,
+      updatedFacilities: 0,
+      updatedLanes: 0,
+      skippedFacilities: 0,
+      skippedLanes: 0,
+      rejectedRows: 0,
       errorCount: 0,
     });
 

@@ -110,6 +110,76 @@ function parseCommaList(raw: string): string[] {
   );
 }
 
+export function formatOrgNumericInput(
+  value: number | null | undefined,
+): string {
+  return value !== null && value !== undefined ? String(value) : "";
+}
+
+export interface OrgSettingsFormDraft {
+  scope1Text: string;
+  scope2Text: string;
+  scope2MarketText: string;
+  annualRevenueText: string;
+  targetMarkets: TargetMarket[];
+  enabledCompliancePacks: CompliancePackId[];
+  esgBadges: string[];
+  openToNewBuyers: boolean;
+  capabilitiesText: string;
+}
+
+/**
+ * Builds the PATCH /api/v1/auth/organization payload from SettingsPage form state.
+ * Only includes numeric baseline fields (`scope1Tco2e`, `scope2Tco2e`,
+ * `scope2MarketTco2e`, `annualRevenueEur`) when modified from the hydrated
+ * organization baseline so saving unrelated settings preserves existing values.
+ */
+export function buildOrgSettingsUpdatePayload(
+  organization: Pick<
+    Organization,
+    "scope1Tco2e" | "scope2Tco2e" | "scope2MarketTco2e" | "annualRevenueEur"
+  >,
+  draft: OrgSettingsFormDraft,
+): UpdateOrganizationProfileInput {
+  const parseNum = (raw: string): number | null => {
+    if (!raw.trim()) return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) {
+      throw new Error("Numeric values must be non-negative.");
+    }
+    return n;
+  };
+
+  const hydratedScope1 = formatOrgNumericInput(organization.scope1Tco2e);
+  const hydratedScope2 = formatOrgNumericInput(organization.scope2Tco2e);
+  const hydratedScope2Market = formatOrgNumericInput(
+    organization.scope2MarketTco2e,
+  );
+  const hydratedAnnualRevenue = formatOrgNumericInput(
+    organization.annualRevenueEur,
+  );
+
+  return {
+    ...(draft.scope1Text.trim() !== hydratedScope1
+      ? { scope1Tco2e: parseNum(draft.scope1Text) }
+      : {}),
+    ...(draft.scope2Text.trim() !== hydratedScope2
+      ? { scope2Tco2e: parseNum(draft.scope2Text) }
+      : {}),
+    ...(draft.scope2MarketText.trim() !== hydratedScope2Market
+      ? { scope2MarketTco2e: parseNum(draft.scope2MarketText) }
+      : {}),
+    ...(draft.annualRevenueText.trim() !== hydratedAnnualRevenue
+      ? { annualRevenueEur: parseNum(draft.annualRevenueText) }
+      : {}),
+    targetMarkets: draft.targetMarkets,
+    enabledCompliancePacks: draft.enabledCompliancePacks,
+    esgBadges: draft.esgBadges,
+    openToNewBuyers: draft.openToNewBuyers,
+    capabilities: parseCommaList(draft.capabilitiesText),
+  };
+}
+
 export function SettingsPage({
   currentUser,
   organization,
@@ -118,19 +188,40 @@ export function SettingsPage({
   const isOwner = currentUser.role === "OWNER";
   const [activeTab, setActiveTab] = useState<SettingsTab>("organization");
 
+  const hydratedScope1Text = formatOrgNumericInput(organization.scope1Tco2e);
+  const hydratedScope2Text = formatOrgNumericInput(organization.scope2Tco2e);
+  const hydratedScope2MarketText = formatOrgNumericInput(
+    organization.scope2MarketTco2e,
+  );
+  const hydratedAnnualRevenueText = formatOrgNumericInput(
+    organization.annualRevenueEur,
+  );
+
   // Organization & Markets state
-  const [scope1Text, setScope1Text] = useState("");
-  const [scope2Text, setScope2Text] = useState("");
-  const [scope2MarketText, setScope2MarketText] = useState("");
-  const [annualRevenueText, setAnnualRevenueText] = useState("");
-  const [targetMarkets, setTargetMarkets] = useState<TargetMarket[]>([]);
+  const [scope1Text, setScope1Text] = useState(hydratedScope1Text);
+  const [scope2Text, setScope2Text] = useState(hydratedScope2Text);
+  const [scope2MarketText, setScope2MarketText] = useState(
+    hydratedScope2MarketText,
+  );
+  const [annualRevenueText, setAnnualRevenueText] = useState(
+    hydratedAnnualRevenueText,
+  );
+  const [targetMarkets, setTargetMarkets] = useState<TargetMarket[]>(() => [
+    ...(organization.targetMarkets ?? []),
+  ]);
   const [enabledCompliancePacks, setEnabledCompliancePacks] = useState<
     CompliancePackId[]
-  >([]);
-  const [esgBadges, setEsgBadges] = useState<string[]>([]);
+  >(() => [...(organization.enabledCompliancePacks ?? [])]);
+  const [esgBadges, setEsgBadges] = useState<string[]>(() => [
+    ...organization.esgBadges,
+  ]);
   const [customBadge, setCustomBadge] = useState("");
-  const [openToNewBuyers, setOpenToNewBuyers] = useState(false);
-  const [capabilitiesText, setCapabilitiesText] = useState("");
+  const [openToNewBuyers, setOpenToNewBuyers] = useState(
+    organization.openToNewBuyers,
+  );
+  const [capabilitiesText, setCapabilitiesText] = useState(() =>
+    organization.capabilities.join(", "),
+  );
   const [savingOrg, setSavingOrg] = useState(false);
   const [orgError, setOrgError] = useState<string | null>(null);
   const [orgSaved, setOrgSaved] = useState(false);
@@ -164,28 +255,10 @@ export function SettingsPage({
   const [auditActionFilter, setAuditActionFilter] = useState<string>("ALL");
 
   useEffect(() => {
-    setScope1Text(
-      organization.scope1Tco2e !== null && organization.scope1Tco2e !== undefined
-        ? String(organization.scope1Tco2e)
-        : "",
-    );
-    setScope2Text(
-      organization.scope2Tco2e !== null && organization.scope2Tco2e !== undefined
-        ? String(organization.scope2Tco2e)
-        : "",
-    );
-    setScope2MarketText(
-      organization.scope2MarketTco2e !== null &&
-        organization.scope2MarketTco2e !== undefined
-        ? String(organization.scope2MarketTco2e)
-        : "",
-    );
-    setAnnualRevenueText(
-      organization.annualRevenueEur !== null &&
-        organization.annualRevenueEur !== undefined
-        ? String(organization.annualRevenueEur)
-        : "",
-    );
+    setScope1Text(formatOrgNumericInput(organization.scope1Tco2e));
+    setScope2Text(formatOrgNumericInput(organization.scope2Tco2e));
+    setScope2MarketText(formatOrgNumericInput(organization.scope2MarketTco2e));
+    setAnnualRevenueText(formatOrgNumericInput(organization.annualRevenueEur));
     setTargetMarkets([...(organization.targetMarkets ?? [])]);
     setEnabledCompliancePacks([...(organization.enabledCompliancePacks ?? [])]);
     setEsgBadges([...organization.esgBadges]);
@@ -254,25 +327,17 @@ export function SettingsPage({
     setOrgError(null);
     setOrgSaved(false);
     try {
-      const parseNum = (raw: string): number | null => {
-        if (!raw.trim()) return null;
-        const n = Number(raw);
-        if (!Number.isFinite(n) || n < 0) {
-          throw new Error("Numeric values must be non-negative.");
-        }
-        return n;
-      };
-      const payload: UpdateOrganizationProfileInput = {
-        scope1Tco2e: parseNum(scope1Text),
-        scope2Tco2e: parseNum(scope2Text),
-        scope2MarketTco2e: parseNum(scope2MarketText),
-        annualRevenueEur: parseNum(annualRevenueText),
+      const payload = buildOrgSettingsUpdatePayload(organization, {
+        scope1Text,
+        scope2Text,
+        scope2MarketText,
+        annualRevenueText,
         targetMarkets,
         enabledCompliancePacks,
         esgBadges,
         openToNewBuyers,
-        capabilities: parseCommaList(capabilitiesText),
-      };
+        capabilitiesText,
+      });
       const updated = await updateOrganizationProfile(payload);
       onUpdated(updated);
       setOrgSaved(true);

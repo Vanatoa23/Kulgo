@@ -557,7 +557,7 @@ describe("Sub-Project 5 — Product Catalogue, XLSX Onboarding, Alternatives & O
     });
     expect(memberCatPost.status).toBe(403);
 
-    // 2. Fresh empty workspace (0 own facilities!) imports suppliers.xlsx -> auto-creates HQ, lanes, and Contracts
+    // 2. Fresh empty workspace (0 own facilities!) confirms an approximate HQ before importing suppliers.xlsx and creating Contracts
     const emptyBuyer = await registerOrg(app, {
       email: "fresh@empty-buyer.ee",
       organizationName: "Fresh Buyer OÜ",
@@ -571,11 +571,10 @@ describe("Sub-Project 5 — Product Catalogue, XLSX Onboarding, Alternatives & O
     const impRes = await app.request("/api/v1/workspace/import", {
       method: "POST",
       headers: {
-        "Content-Type":
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Type": "application/json",
         Cookie: emptyBuyer.cookie,
       },
-      body: xlsxBuf,
+      body: JSON.stringify({ xlsxBase64: xlsxBuf.toString("base64"), allowDefaultOwnedSite: true }),
     });
     expect(impRes.status).toBe(200);
     const impSummary = (await impRes.json()) as {

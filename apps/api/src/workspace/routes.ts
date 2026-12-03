@@ -22,13 +22,18 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createRequireAuth, type AuthVariables } from "../auth/middleware.js";
 import type { AuthRepository } from "../auth/repository.js";
-import type { RiskSignalRepository } from "../analytics/risk-signals.js";
+import {
+  filterRiskSignalsByDemoOptIn,
+  type RiskSignalRepository,
+} from "../analytics/risk-signals.js";
+import type { AlertRepository } from "../intelligence/alert-repository.js";
 import type { OutreachService } from "../outreach/service.js";
 import type { CompanyRegistrySearchService } from "../registry/service.js";
 import {
   buildWorkspaceExportJson,
   BUYER_ONBOARDING_TEMPLATE_ROWS,
   executeBulkImport,
+  OwnedSiteImportError,
   NETWORK_ONBOARDING_TEMPLATE_ROWS,
   parseBulkImportCsv,
   parseBulkImportMatrix,
@@ -47,6 +52,7 @@ export interface WorkspaceRoutesDependencies {
   authRepo: AuthRepository;
   workspaceRepo: WorkspaceRepository;
   riskSignalRepo?: RiskSignalRepository;
+  alertRepo?: AlertRepository;
   outreachService?: OutreachService;
   registrySearch?: CompanyRegistrySearchService;
 }
@@ -56,10 +62,19 @@ const NetworkQuerySchema = z.object({
   inputId: z.string().uuid().optional(),
 });
 
+function parseOptionalBooleanQuery(raw: string | undefined): boolean | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "true" || normalized === "1") return true;
+  if (normalized === "false" || normalized === "0") return false;
+  return undefined;
+}
+
 export function createWorkspaceRoutes({
   authRepo,
   workspaceRepo,
   riskSignalRepo,
+  alertRepo,
   outreachService,
   registrySearch,
 }: WorkspaceRoutesDependencies): Hono<{ Variables: AuthVariables }> {
@@ -73,6 +88,9 @@ export function createWorkspaceRoutes({
     const orgId = c.get("auth").organization.orgId;
     const rawProductId = c.req.query("productId");
     const rawInputId = c.req.query("inputId");
+    const explicitIncludeDemo = parseOptionalBooleanQuery(
+      c.req.query("includeDemoSignals"),
+    );
 
     const parsedQuery = NetworkQuerySchema.safeParse({
       productId: rawProductId || undefined,
@@ -88,10 +106,16 @@ export function createWorkspaceRoutes({
       );
     }
 
-    const [network, riskSignals] = await Promise.all([
+    const [network, allRiskSignals, pref] = await Promise.all([
       workspaceRepo.getNetwork(orgId, parsedQuery.data),
       riskSignalRepo ? riskSignalRepo.listActive() : Promise.resolve([]),
+      explicitIncludeDemo === undefined && alertRepo
+        ? alertRepo.getNotificationPreference(orgId)
+        : Promise.resolve(null),
     ]);
+    const includeDemo =
+      explicitIncludeDemo ?? pref?.preference.includeDemoSignals ?? false;
+    const riskSignals = filterRiskSignalsByDemoOptIn(allRiskSignals, includeDemo);
     return c.json(
       WorkspaceNetworkResponseSchema.parse({ ...network, riskSignals }),
       200,
@@ -101,12 +125,11 @@ export function createWorkspaceRoutes({
   // --- Demo Seeder ---
   routes.post("/seed-demo", async (c) => {
     const orgId = c.get("auth").organization.orgId;
-    const [network, riskSignals] = await Promise.all([
+    const [network, allRiskSignals] = await Promise.all([
       seedEstoniaProductXDemo(workspaceRepo, orgId),
-      riskSignalRepo
-        ? riskSignalRepo.ensureDemoSignals()
-        : Promise.resolve([]),
+      riskSignalRepo?.listActive() ?? Promise.resolve([]),
     ]);
+    const riskSignals = filterRiskSignalsByDemoOptIn(allRiskSignals, true);
     return c.json(
       WorkspaceNetworkResponseSchema.parse({ ...network, riskSignals }),
       201,
@@ -197,6 +220,8 @@ export function createWorkspaceRoutes({
     const auth = c.get("auth");
     const orgId = auth.organization.orgId;
     const contentType = (c.req.header("content-type") ?? "").toLowerCase();
+    const dryRunQuery =
+      c.req.query("dryRun") === "true" || c.req.query("dryRun") === "1";
 
     const triggerOutreachHints = (
       hints: ReadonlyArray<{ supplierName: string; email: string }>,
@@ -220,18 +245,32 @@ export function createWorkspaceRoutes({
 
     const recordBulkImportAudit = async (
       format: "csv" | "json" | "xlsx",
-      summary: { createdFacilities: number; createdLanes: number; errors: unknown[] },
+      summary: {
+        createdFacilities: number;
+        createdLanes: number;
+        updatedFacilities: number;
+        updatedLanes: number;
+        skippedFacilities: number;
+        skippedLanes: number;
+        rejectedRows: number;
+        errors: unknown[];
+      },
     ) => {
       await authRepo.recordAuditEvent({
         orgId,
         actorUserId: auth.user.userId,
         actorEmail: auth.user.email,
         action: "BULK_IMPORT_EXECUTED",
-        summary: `Executed ${format.toUpperCase()} bulk import (${summary.createdFacilities} facilities, ${summary.createdLanes} lanes, ${summary.errors.length} errors)`,
+        summary: `Executed ${format.toUpperCase()} bulk import (${summary.createdFacilities} created / ${summary.updatedFacilities} updated / ${summary.skippedFacilities} skipped facilities; ${summary.createdLanes} created / ${summary.updatedLanes} updated / ${summary.skippedLanes} skipped lanes; ${summary.rejectedRows} rejected)`,
         metadata: {
           format,
           createdFacilities: summary.createdFacilities,
           createdLanes: summary.createdLanes,
+          updatedFacilities: summary.updatedFacilities,
+          updatedLanes: summary.updatedLanes,
+          skippedFacilities: summary.skippedFacilities,
+          skippedLanes: summary.skippedLanes,
+          rejectedRows: summary.rejectedRows,
           errorCount: summary.errors.length,
         },
       });
@@ -261,15 +300,20 @@ export function createWorkspaceRoutes({
         const summary = await executeBulkImport(workspaceRepo, orgId, {
           facilities: parsedXlsx.facilities,
           lanes: parsedXlsx.lanes,
+          products: parsedXlsx.products,
+          inputs: parsedXlsx.inputs,
           initialErrors: parsedXlsx.errors,
           onboardingContracts: parsedXlsx.onboardingContracts,
           orgDefaults: {
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
           },
+          dryRun: dryRunQuery,
         });
-        triggerOutreachHints(parsedXlsx.outreachHints);
-        await recordBulkImportAudit("xlsx", summary);
+        if (!dryRunQuery) {
+          triggerOutreachHints(parsedXlsx.outreachHints);
+          await recordBulkImportAudit("xlsx", summary);
+        }
         return c.json(summary, 200);
       }
 
@@ -285,15 +329,20 @@ export function createWorkspaceRoutes({
         const summary = await executeBulkImport(workspaceRepo, orgId, {
           facilities: parsedCsv.facilities,
           lanes: parsedCsv.lanes,
+          products: parsedCsv.products,
+          inputs: parsedCsv.inputs,
           initialErrors: parsedCsv.errors,
           onboardingContracts: parsedCsv.onboardingContracts,
           orgDefaults: {
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
           },
+          dryRun: dryRunQuery,
         });
-        triggerOutreachHints(parsedCsv.outreachHints);
-        await recordBulkImportAudit("csv", summary);
+        if (!dryRunQuery) {
+          triggerOutreachHints(parsedCsv.outreachHints);
+          await recordBulkImportAudit("csv", summary);
+        }
         return c.json(summary, 200);
       }
 
@@ -312,6 +361,8 @@ export function createWorkspaceRoutes({
         );
       }
 
+      const dryRun = dryRunQuery || Boolean(parsedBody.data.dryRun);
+
       if (parsedBody.data.xlsxBase64) {
         let matrix: string[][];
         try {
@@ -328,6 +379,8 @@ export function createWorkspaceRoutes({
         const summary = await executeBulkImport(workspaceRepo, orgId, {
           facilities: parsedXlsx.facilities,
           lanes: parsedXlsx.lanes,
+          products: parsedXlsx.products,
+          inputs: parsedXlsx.inputs,
           initialErrors: parsedXlsx.errors,
           onboardingContracts: parsedXlsx.onboardingContracts,
           allowDefaultOwnedSite: parsedBody.data.allowDefaultOwnedSite,
@@ -336,9 +389,12 @@ export function createWorkspaceRoutes({
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
           },
+          dryRun,
         });
-        triggerOutreachHints(parsedXlsx.outreachHints);
-        await recordBulkImportAudit("xlsx", summary);
+        if (!dryRun) {
+          triggerOutreachHints(parsedXlsx.outreachHints);
+          await recordBulkImportAudit("xlsx", summary);
+        }
         return c.json(summary, 200);
       }
 
@@ -347,6 +403,8 @@ export function createWorkspaceRoutes({
         const summary = await executeBulkImport(workspaceRepo, orgId, {
           facilities: parsedCsv.facilities,
           lanes: parsedCsv.lanes,
+          products: parsedCsv.products,
+          inputs: parsedCsv.inputs,
           initialErrors: parsedCsv.errors,
           onboardingContracts: parsedCsv.onboardingContracts,
           allowDefaultOwnedSite: parsedBody.data.allowDefaultOwnedSite,
@@ -355,9 +413,12 @@ export function createWorkspaceRoutes({
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
           },
+          dryRun,
         });
-        triggerOutreachHints(parsedCsv.outreachHints);
-        await recordBulkImportAudit("csv", summary);
+        if (!dryRun) {
+          triggerOutreachHints(parsedCsv.outreachHints);
+          await recordBulkImportAudit("csv", summary);
+        }
         return c.json(summary, 200);
       }
 
@@ -394,10 +455,16 @@ export function createWorkspaceRoutes({
           name: auth.organization.name,
           countryCode: auth.organization.countryCode,
         },
+        dryRun,
       });
-      await recordBulkImportAudit("json", summary);
+      if (!dryRun) {
+        await recordBulkImportAudit("json", summary);
+      }
       return c.json(summary, 200);
     } catch (err) {
+      if (err instanceof OwnedSiteImportError) {
+        return c.json({ error: err.message, details: { ownedSite: err.reason } }, 400);
+      }
       if (err instanceof WorkspaceValidationError) {
         return c.json({ error: err.message }, 400);
       }

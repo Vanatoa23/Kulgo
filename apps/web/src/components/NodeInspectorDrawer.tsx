@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { getFacilityAlternatives } from "../lib/api.js";
+import { formatGraphNodeBadge } from "../lib/labels.js";
 import { CountrySelect } from "./CountrySelect.js";
 import { LaneContractsDrawerSection } from "./LaneContractsDrawerSection.js";
 
@@ -1850,7 +1851,7 @@ export function NodeInspectorDrawer({
           <MapPin className="h-3 w-3" />
           <span>
             {facility.lat.toFixed(4)}, {facility.lng.toFixed(4)} (
-            {facility.locationPrecision})
+            {formatGraphNodeBadge(facility.locationPrecision)})
           </span>
         </div>
       </div>

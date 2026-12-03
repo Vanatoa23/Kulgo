@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 async function registerFreshWorkspace(page: Page, prefix: string) {
@@ -18,6 +19,64 @@ async function registerFreshWorkspace(page: Page, prefix: string) {
 
 test.describe("Issues #104, #105, #113 — First-Run Network Setup, Buyer Exposure & Logical Graph", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("previews owned-site selection and retries a corrected buyer CSV file", async ({ page }) => {
+    await registerFreshWorkspace(page, "buyer-file");
+    const catalogue = await page.request.post("/api/v1/workspace/products", {
+      data: { name: "Example Controller", sku: "CTRL-1" },
+    });
+    expect(catalogue.status()).toBe(201);
+    const { product } = await catalogue.json();
+    for (const name of ["East Dispatch", "West Dispatch"]) {
+      const response = await page.request.post("/api/v1/workspace/facilities", {
+        data: { name, kind: "WAREHOUSE", countryCode: "EE", lat: 59.4, lng: 24.7, isOwnFacility: true },
+      });
+      expect(response.status()).toBe(201);
+    }
+
+    await page.reload();
+    await page.getByTestId("hub-import-suppliers-btn").click();
+    const dialog = page.getByRole("dialog", { name: /Import, Export & CSRD Report/i });
+    const input = dialog.locator("input[type=file]");
+    const run = dialog.getByRole("button", { name: "Import into Workspace" });
+    await input.setInputFiles({
+      name: "buyers.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("buyer_name,country_code,product_sku,material_category\nExample Buyer,FI,UNKNOWN,Controllers"),
+    });
+    const select = dialog.getByLabel("Default owned site for imported routes");
+    await expect(select).toHaveValue("");
+    await expect(run).toBeDisabled();
+    await select.selectOption({ label: "West Dispatch (EE)" });
+    const westSiteId = await select.inputValue();
+    await expect(dialog.getByTestId("preview-reject-count")).toContainText("1 row");
+    await expect(dialog.getByText(/Product "UNKNOWN" was not found/)).toBeVisible();
+    const before = await (await page.request.get("/api/v1/workspace/network")).json();
+    expect(before.facilities).toHaveLength(2);
+    expect(before.lanes).toHaveLength(0);
+
+    await run.click();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      dialog.getByTestId("result-export-errors-btn").click(),
+    ]);
+    const retryCsv = (await readFile((await download.path())!, "utf8"))
+      .replace(",UNKNOWN,Controllers", ",CTRL-1,Controllers");
+    expect(retryCsv).toContain(westSiteId);
+    const retryFile = { name: "buyers-fixed.csv", mimeType: "text/csv", buffer: Buffer.from(retryCsv) };
+    await input.setInputFiles(retryFile);
+    await expect(dialog.getByTestId("preview-create-count")).toContainText("0 fac · 1 lanes");
+    await run.click();
+    await expect(dialog.getByTestId("result-create-count")).toContainText("0 fac · 1 lanes");
+    await input.setInputFiles(retryFile);
+    await expect(dialog.getByTestId("preview-skip-count")).toContainText("1 fac · 1 lanes");
+    await run.click();
+    await expect(dialog.getByTestId("result-skip-count")).toContainText("1 fac · 1 lanes");
+
+    const network = await (await page.request.get("/api/v1/workspace/network")).json();
+    expect(network.facilities).toHaveLength(3);
+    expect(network.lanes).toMatchObject([{ fromFacilityId: westSiteId, productId: product.productId }]);
+  });
 
   test("Issue #104: two-site bulk import with default-site confirmation, collapsed declarations, Inbound/Outbound toggle, and unblocked 1440x900 inspector", async ({
     page,
@@ -40,10 +99,15 @@ test.describe("Issues #104, #105, #113 — First-Run Network Setup, Buyer Exposu
         "Nordic AluWorks AB,SE,Aluminum,200",
       ].join("\n"),
     );
-    await expect(page.getByTestId("confirm-default-site-checkbox")).toBeVisible();
+    const confirmHq = page.getByTestId("confirm-default-site-checkbox");
+    await expect(confirmHq).toBeVisible();
     await expect(page.getByTestId("import-approx-location-notice")).toBeVisible();
     const runImportBtn = page.getByRole("button", { name: "Import into Workspace" });
     await expect(runImportBtn).toBeDisabled();
+    await confirmHq.check();
+    await expect(page.getByTestId("preview-create-count")).toContainText("2 fac · 1 lanes");
+    const beforeSample = await (await page.request.get("/api/v1/workspace/network")).json();
+    expect(beforeSample.facilities).toHaveLength(0);
 
     // 4. Load Two-Site Manufacturer Sample CSV (2 own sites, 2 suppliers, 2 buyers, 2 inbound + 2 outbound lanes)
     await page.getByTestId("load-sample-two-site-csv-btn").click();
@@ -264,6 +328,7 @@ test.describe("Issues #104, #105, #113 — First-Run Network Setup, Buyer Exposu
         toFacilityId: buyerStockholm.facilityId,
         direction: "DOWNSTREAM",
         productId: prodY.productId,
+        inputId: inputAlloy.inputId,
         materialCategory: "Sensor Module Y",
         transportMode: "SEA",
         volumeSharePct: 100,
@@ -333,6 +398,16 @@ test.describe("Issues #104, #105, #113 — First-Run Network Setup, Buyer Exposu
       .click();
     await expect(exposureCard).toContainText("Helsinki OEM");
     await expect(exposureCard).toContainText("Munich Robotics");
+    await expect(exposureCard).not.toContainText("Stockholm Retail");
+    await page.getByRole("button", { name: "Close What-If Simulator" }).click();
+
+    await page.getByLabel("Filter by product").selectOption({ label: "Sensor Module Y" });
+    await page.getByRole("button", { name: /What-If/i }).click();
+    await expect(exposureCard).toContainText("No buyers exposed");
+    await expect(exposureCard).not.toContainText("Industrial Pump X");
+    await page.getByRole("slider", { name: "Volume share" }).first().fill("50");
+    await expect(exposureCard).toContainText("Current Disruption Buyer Exposure");
+    await expect(exposureCard).toContainText("No buyers exposed");
     await expect(exposureCard).not.toContainText("Stockholm Retail");
     await page.getByRole("button", { name: "Close What-If Simulator" }).click();
 

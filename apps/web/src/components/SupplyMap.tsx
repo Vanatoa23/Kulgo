@@ -38,6 +38,11 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "../lib/theme.js";
 import {
+  extractUrlHostLabel,
+  formatRiskSignalSource,
+  formatUtcTimestamp,
+} from "../lib/labels.js";
+import {
   buildCorridorArcs,
   buildFacilityMarkers,
   buildRiskSignalPolygons,
@@ -795,8 +800,8 @@ export function SupplyMap({
       />
 
       {/* Top-Center Flow Direction Filter: [ Suppliers | Both | Clients ] */}
-      <div className="absolute top-3.5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 max-w-[calc(100%-2rem)]">
-        <div className="flex items-center gap-2">
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-max max-w-[calc(100%-1.5rem)]">
+        <div className="flex flex-wrap items-center justify-center gap-2 max-w-full">
           <div
             role="group"
             aria-label="Supply flow direction filter"
@@ -815,7 +820,7 @@ export function SupplyMap({
                 type="button"
                 data-testid={`map-flow-${opt.id}`}
                 onClick={() => setFlowFilter(opt.id)}
-                className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
                   flowFilter === opt.id
                     ? "bg-[#E6F4EF] text-[#046C4E] border border-[#B3DFD0] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700"
                     : "text-[#59656C] hover:text-[#11181C] dark:text-slate-400 dark:hover:text-slate-200 border border-transparent"
@@ -866,7 +871,11 @@ export function SupplyMap({
           const linkedForProduct = allDownstream.filter(
             (l) => l.productId === activeProductId,
           );
-          const linkedBuyerIds = new Set(linkedForProduct.map((l) => l.toFacilityId));
+          const visibleBuyerLanes = visibleLanes.filter((lane) => (
+            lane.productId === activeProductId &&
+            resolveLaneDirection(lane, fullFacMap.get(lane.fromFacilityId), fullFacMap.get(lane.toFacilityId)) === "DOWNSTREAM"
+          ));
+          const linkedBuyerIds = new Set(visibleBuyerLanes.map((lane) => lane.toFacilityId));
 
           if (linkedForProduct.length === 0) {
             return (
@@ -904,7 +913,7 @@ export function SupplyMap({
                 <Users className="h-3.5 w-3.5 shrink-0" />
                 <span>
                   {activeProduct.name}: showing {linkedBuyerIds.size} linked buyer
-                  {linkedBuyerIds.size === 1 ? "" : "s"} ({linkedForProduct.length} of{" "}
+                  {linkedBuyerIds.size === 1 ? "" : "s"} ({visibleBuyerLanes.length} of{" "}
                   {allDownstream.length} outbound lanes).
                 </span>
               </div>
@@ -917,7 +926,7 @@ export function SupplyMap({
 
       {/* Coordinate-Pick Mode Banner */}
       {mapMode !== "inspect" && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 rounded-xl border border-[#B3DFD0] bg-[#E6F4EF]/95 text-[#046C4E] dark:border-emerald-500/40 dark:bg-slate-950/90 dark:text-emerald-200 backdrop-blur-md px-4 py-2 text-xs shadow-xl">
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 rounded-xl border border-[#B3DFD0] bg-[#E6F4EF]/95 text-[#046C4E] dark:border-emerald-500/40 dark:bg-slate-950/90 dark:text-emerald-200 backdrop-blur-md px-4 py-2 text-xs shadow-xl max-w-[calc(100%-1.5rem)]">
           <Crosshair className="h-4 w-4 text-[#047857] dark:text-emerald-400 shrink-0" />
           <span>
             {mapMode === "refine-site"
@@ -927,7 +936,7 @@ export function SupplyMap({
           <button
             type="button"
             onClick={onCancelMapMode}
-            className="rounded-md bg-white hover:bg-[#F9FAF8] border border-[#C7CDC5] text-[#11181C] dark:border-transparent dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 px-2 py-1 transition cursor-pointer"
+            className="rounded-md bg-white hover:bg-[#F9FAF8] border border-[#C7CDC5] text-[#11181C] dark:border-transparent dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 px-2 py-1 transition cursor-pointer shrink-0"
           >
             Cancel
           </button>
@@ -936,7 +945,7 @@ export function SupplyMap({
 
       {/* Offline Basemap Notice */}
       {tileError && (
-        <div className="absolute top-16 left-4 z-10 max-w-sm rounded-lg border border-[#F2D59B] bg-[#FEF7E6]/95 text-[#9A5B00] dark:border-amber-500/30 dark:bg-slate-950/85 dark:text-amber-200 px-3 py-2 text-xs flex items-center gap-2 shadow-sm">
+        <div className="absolute top-16 left-3 sm:left-4 z-10 max-w-[calc(100%-1.5rem)] sm:max-w-sm rounded-lg border border-[#F2D59B] bg-[#FEF7E6]/95 text-[#9A5B00] dark:border-amber-500/30 dark:bg-slate-950/85 dark:text-amber-200 px-3 py-2 text-xs flex items-center gap-2 shadow-sm">
           <AlertTriangle className="h-4 w-4 shrink-0 text-[#9A5B00] dark:text-amber-400" />
           <span>{tileError}</span>
         </div>
@@ -946,7 +955,7 @@ export function SupplyMap({
       {inspectedLane && (
         <div
           data-testid="map-line-hud-card"
-          className="absolute top-4 right-14 z-20 w-84 max-w-[calc(100%-2rem)] rounded-2xl border border-[#E2E5E1] bg-white/95 text-[#11181C] dark:border-slate-700/90 dark:bg-slate-950/95 dark:text-slate-200 backdrop-blur-md p-4 text-xs shadow-2xl space-y-3"
+          className="absolute top-16 sm:top-4 right-3 left-3 sm:left-auto sm:right-14 z-20 sm:w-84 sm:max-w-[calc(100%-2rem)] rounded-2xl border border-[#E2E5E1] bg-white/95 text-[#11181C] dark:border-slate-700/90 dark:bg-slate-950/95 dark:text-slate-200 backdrop-blur-md p-4 text-xs shadow-2xl space-y-3"
         >
           {(() => {
             const fromFac = facilitiesById.get(inspectedLane.fromFacilityId);
@@ -1088,15 +1097,16 @@ export function SupplyMap({
                   </p>
                 )}
 
-                {dir !== "DOWNSTREAM" && products.length > 0 && (() => {
+                {dir !== "DOWNSTREAM" && (() => {
                   const laneExposure = computeDownstreamBuyerExposure({
                     products,
                     inputs,
                     facilities: allFacilities ?? facilities,
                     lanes: allLanes ?? lanes,
+                    productId: activeProductId,
                     disruptedLaneIds: new Set([inspectedLane.laneId]),
                   });
-                  if (laneExposure.exposedProducts.length === 0) return null;
+                  if (laneExposure.exposedProducts.length === 0 && laneExposure.status !== "NO_LINKED_BOM_DATA") return null;
                   return (
                     <div
                       data-testid="map-lane-buyer-exposure"
@@ -1108,12 +1118,11 @@ export function SupplyMap({
                           {laneExposure.linkedDownstreamLanes}/{laneExposure.totalDownstreamLanes} mapped
                         </span>
                       </div>
-                      <div className="text-[10px] text-[#59656C] dark:text-slate-400">
-                        Product(s):{" "}
-                        <strong className="text-[#11181C] dark:text-slate-200">
-                          {laneExposure.exposedProducts.map((p) => p.productName).join(", ")}
-                        </strong>
-                      </div>
+                      {laneExposure.exposedProducts.length > 0 && (
+                        <div className="text-[10px] text-[#59656C] dark:text-slate-400">
+                          {laneExposure.exposedProducts.map((product) => product.productName).join(", ")}
+                        </div>
+                      )}
                       {laneExposure.status === "EXPOSED" ? (
                         <div className="space-y-1">
                           {laneExposure.exposedBuyers.map((b) => (
@@ -1128,6 +1137,10 @@ export function SupplyMap({
                             </div>
                           ))}
                         </div>
+                      ) : laneExposure.status === "NO_LINKED_BOM_DATA" ? (
+                        <p className="text-[#9A5B00] dark:text-amber-300">
+                          No linked BOM data. {laneExposure.assumptionNote}
+                        </p>
                       ) : laneExposure.status === "NO_LINKED_BUYER_DATA" ? (
                         <div className="space-y-1 text-[10px] text-[#9A5B00] dark:text-amber-300">
                           <div>No linked buyer data for this product yet.</div>
@@ -1193,7 +1206,8 @@ export function SupplyMap({
                 {hover.datum.signal.title}
               </div>
               <div className="text-[11px] text-[#59656C] dark:text-slate-400">
-                {hover.datum.signal.severity} · {hover.datum.signal.kind.replace(/_/g, " ")}
+                {hover.datum.signal.severity} · {hover.datum.signal.kind.replace(/_/g, " ")} ·{" "}
+                {formatRiskSignalSource(hover.datum.signal.sourceType)}
               </div>
             </div>
           ) : (
@@ -1228,6 +1242,17 @@ export function SupplyMap({
                 >
                   {inspectedSignal.severity} · {inspectedSignal.kind.replace(/_/g, " ")}
                 </span>
+                <span
+                  className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap ${
+                    inspectedSignal.sourceType === "DEMO"
+                      ? "bg-purple-50 dark:bg-purple-500/15 text-purple-800 dark:text-purple-200 border-purple-200 dark:border-purple-500/35 border-dashed"
+                      : inspectedSignal.sourceType === "MANUAL"
+                        ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-500/35"
+                        : "bg-cyan-50 dark:bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border-cyan-200 dark:border-cyan-500/35"
+                  }`}
+                >
+                  {formatRiskSignalSource(inspectedSignal.sourceType)}
+                </span>
                 <span className="px-1.5 py-0.5 rounded bg-[#ECEEEB] text-[#11181C] dark:bg-slate-800 dark:text-slate-300 text-[10px]">
                   {inspectedSignal.verificationStatus}
                 </span>
@@ -1251,20 +1276,36 @@ export function SupplyMap({
             </p>
           )}
 
-          {inspectedSignal.sourceUrls.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-1 border-t border-[#E2E5E1] dark:border-slate-800">
-              {inspectedSignal.sourceUrls.slice(0, 3).map((url, idx) => (
-                <a
-                  key={url}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-[#047857] hover:text-[#065F46] dark:text-cyan-300 dark:hover:text-cyan-200 underline"
-                >
-                  Source {idx + 1}
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              ))}
+          {(inspectedSignal.sourceUrls.length > 0 ||
+            inspectedSignal.lastSeenAt ||
+            inspectedSignal.publishedAt) && (
+            <div className="space-y-1 pt-1 border-t border-[#E2E5E1] dark:border-slate-800">
+              {inspectedSignal.sourceUrls.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {inspectedSignal.sourceUrls.slice(0, 3).map((url, idx) => (
+                    <a
+                      key={url}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] text-[#047857] hover:text-[#065F46] dark:text-cyan-300 dark:hover:text-cyan-200 underline"
+                    >
+                      {extractUrlHostLabel(url, idx)}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ))}
+                </div>
+              )}
+              {formatUtcTimestamp(
+                inspectedSignal.lastSeenAt ?? inspectedSignal.publishedAt,
+              ) && (
+                <div className="text-[10px] font-mono text-[#59656C] dark:text-slate-400">
+                  {inspectedSignal.lastSeenAt ? "Last checked:" : "Observed:"}{" "}
+                  {formatUtcTimestamp(
+                    inspectedSignal.lastSeenAt ?? inspectedSignal.publishedAt,
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -1299,7 +1340,7 @@ export function SupplyMap({
       {/* Bottom-Left Unified Legend, Layer Controls & Route Inspector (zero-overlap stack) */}
       <div
         data-testid="map-bottom-dock"
-        className="absolute bottom-4 left-4 z-20 flex flex-col items-start gap-2 max-w-[calc(100%-2rem)]"
+        className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-auto z-20 flex flex-col items-start gap-2 max-w-full sm:max-w-[calc(100%-2rem)]"
       >
         {/* Institutional Cartographic Legend */}
         <div
@@ -1415,7 +1456,7 @@ export function SupplyMap({
 
         {/* Compact Route Inspector Selector (accessible keyboard/E2E way to inspect any visible arc) */}
         {visibleLanes.length > 0 && (
-          <div className="inline-flex items-center gap-2 rounded-lg border border-[#E2E5E1] bg-white/95 text-[#11181C] dark:border-slate-800 dark:bg-kulgo-surface/95 dark:text-slate-300 backdrop-blur-md px-3 py-1.5 text-[11px] shadow-lg w-fit max-w-full">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-[#E2E5E1] bg-white/95 text-[#11181C] dark:border-slate-800 dark:bg-kulgo-surface/95 dark:text-slate-300 backdrop-blur-md px-3 py-1.5 text-[11px] shadow-lg w-full sm:w-fit max-w-full">
             <span className="text-[#59656C] dark:text-slate-500 font-mono tabular-nums shrink-0">
               {visibleLanes.length} route{visibleLanes.length === 1 ? "" : "s"}:
             </span>
@@ -1427,7 +1468,7 @@ export function SupplyMap({
                 setLocalSelectedLaneId(id);
                 if (id) onSelectLane(id);
               }}
-              className="bg-transparent text-[#11181C] dark:text-slate-200 focus:outline-none cursor-pointer max-w-[260px] truncate"
+              className="bg-transparent text-[#11181C] dark:text-slate-200 focus:outline-none cursor-pointer min-w-0 flex-1 sm:flex-initial sm:max-w-[260px] truncate"
             >
               <option value="" className="bg-kulgo-surface text-kulgo-text-primary">
                 Select route to inspect...

@@ -136,6 +136,7 @@ export const KULGO_SCHEMA_STATEMENTS: readonly string[] = [
   "CREATE PROPERTY RiskSignal.affectedChokepoints IF NOT EXISTS LIST",
   "CREATE PROPERTY RiskSignal.affectedSectors IF NOT EXISTS LIST",
   "CREATE PROPERTY RiskSignal.polygonWkt IF NOT EXISTS STRING",
+  "CREATE PROPERTY RiskSignal.sourceType IF NOT EXISTS STRING",
   "CREATE PROPERTY RiskSignal.sourceUrls IF NOT EXISTS LIST",
   "CREATE PROPERTY RiskSignal.evidenceQuotes IF NOT EXISTS LIST",
   "CREATE PROPERTY RiskSignal.publishedAt IF NOT EXISTS STRING",
@@ -162,6 +163,7 @@ export const KULGO_SCHEMA_STATEMENTS: readonly string[] = [
   "CREATE PROPERTY AlertNotificationPreference.webhookUrl IF NOT EXISTS STRING",
   "CREATE PROPERTY AlertNotificationPreference.webhookSecret IF NOT EXISTS STRING",
   "CREATE PROPERTY AlertNotificationPreference.allowAnonymizedTraining IF NOT EXISTS BOOLEAN",
+  "CREATE PROPERTY AlertNotificationPreference.includeDemoSignals IF NOT EXISTS BOOLEAN",
   "CREATE PROPERTY AlertNotificationPreference.updatedAt IF NOT EXISTS STRING",
   "CREATE INDEX IF NOT EXISTS ON AlertNotificationPreference (orgId) UNIQUE",
 

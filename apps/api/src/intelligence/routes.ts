@@ -50,8 +50,17 @@ const UpdateNotificationPreferenceRequestSchema = z
       .optional(),
     webhookSecret: z.string().min(16).max(256).nullable().optional(),
     allowAnonymizedTraining: z.boolean().optional(),
+    includeDemoSignals: z.boolean().optional(),
   })
   .strict();
+
+function parseOptionalBooleanQuery(raw: string | undefined): boolean | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "true" || normalized === "1") return true;
+  if (normalized === "false" || normalized === "0") return false;
+  return undefined;
+}
 
 const LiveAlertFeedResponseSchema = z
   .object({
@@ -119,8 +128,13 @@ export function createAlertRoutes({
 
   routes.get("/feed", async (c) => {
     const orgId = c.get("auth").organization.orgId;
+    const includeDemoSignals = parseOptionalBooleanQuery(
+      c.req.query("includeDemoSignals"),
+    );
     const [feed, acknowledgements] = await Promise.all([
-      intelligenceRunner.evaluateOrgAlertFeed(orgId),
+      intelligenceRunner.evaluateOrgAlertFeed(orgId, undefined, {
+        includeDemoSignals,
+      }),
       alertRepo.listAlertAcks(orgId),
     ]);
 
@@ -278,6 +292,10 @@ export function createAlertRoutes({
       } finally {
         clearTimeout(timer);
       }
+    }
+
+    if (parsed.data.includeDemoSignals === true && riskSignalRepo) {
+      await riskSignalRepo.ensureDemoSignals();
     }
 
     const stored = await alertRepo.upsertNotificationPreference({

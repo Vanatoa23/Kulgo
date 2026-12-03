@@ -52,6 +52,7 @@ import {
   deleteProduct,
   deleteSupplyInput,
   getAlertFeed,
+  getAlertPreferences,
   getAnalyticsSummary,
   getMe,
   getNetwork,
@@ -60,13 +61,16 @@ import {
   logout,
   seedDemo,
   triggerAlertSweep,
+  updateAlertPreferences,
   updateFacility,
   updateLane,
   type LiveAlertFeedResponse,
 } from "./lib/api.js";
 import { createRequestGuard, type RequestTicket } from "./lib/request-guard";
 import {
+  countDemoMatchedAlerts,
   countUnreadMatchedAlerts,
+  PERIOD_WINDOW_PRESETS,
   resolvePeriodWindowBounds,
   type PeriodWindowPreset,
 } from "./lib/labels.js";
@@ -135,6 +139,9 @@ export function App() {
     readPageFromLocation(),
   );
   const [navCollapsed, setNavCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileNavToggleRef = useRef<HTMLButtonElement | null>(null);
+  const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
   const [alertsDrawerOpen, setAlertsDrawerOpen] = useState(false);
 
   // Map sub-view (Geo Map vs Logical Graph)
@@ -148,6 +155,14 @@ export function App() {
     () => resolvePeriodWindowBounds(periodWindowPreset),
     [periodWindowPreset],
   );
+  const financialWindow = useMemo(
+    () => ({
+      viewMode: financialViewMode,
+      windowStart: financialViewMode === "PERIOD_WINDOW" ? periodWindowBounds.windowStart : undefined,
+      windowEndExclusive: financialViewMode === "PERIOD_WINDOW" ? periodWindowBounds.windowEndExclusive : undefined,
+    }),
+    [financialViewMode, periodWindowBounds],
+  );
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [simulatorOpen, setSimulatorOpen] = useState(false);
@@ -158,6 +173,8 @@ export function App() {
   );
   const [loadingAlerts, setLoadingAlerts] = useState(false);
   const [sweepingAlerts, setSweepingAlerts] = useState(false);
+  const [includeDemoSignals, setIncludeDemoSignals] = useState(false);
+  const [togglingDemoSignals, setTogglingDemoSignals] = useState(false);
 
   // Partner Invites & Alternative Directory state
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -215,14 +232,36 @@ export function App() {
   const alertGuard = useMemo(() => createRequestGuard(), []);
   const declarationsGuard = useMemo(() => createRequestGuard(), []);
 
-  // Sync browser Back/Forward with activePage
+  const settingsNavigationGuard = useMemo(() => createRequestGuard(), []);
+  const [settingsHydrating, setSettingsHydrating] = useState(false);
+
+  const selectPage = useCallback((page: AppPage) => {
+    const navigationTicket = settingsNavigationGuard.begin();
+    setActivePage(page);
+    setSettingsHydrating(page === "settings");
+    if (page !== "settings") return;
+
+    const sessionTicket = sessionGuard.capture();
+    void getMe()
+      .then((fresh) => {
+        if (navigationTicket.isCurrent() && sessionTicket.isCurrent()) {
+          setSession(fresh);
+        }
+      })
+      .catch(() => {
+        // The current session profile is available if refresh fails.
+      })
+      .finally(() => {
+        if (navigationTicket.isCurrent()) setSettingsHydrating(false);
+      });
+  }, [sessionGuard, settingsNavigationGuard]);
+
+  // Sync browser Back/Forward with activePage.
   useEffect(() => {
-    const onPopState = () => {
-      setActivePage(readPageFromLocation());
-    };
+    const onPopState = () => selectPage(readPageFromLocation());
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+  }, [selectPage]);
 
   const navCollapsedBeforeInspectorRef = useRef<boolean | null>(null);
   const navCollapsedRef = useRef(navCollapsed);
@@ -256,10 +295,24 @@ export function App() {
     setNavCollapsed((v) => !v);
   }, []);
 
+  useEffect(() => {
+    if (!alertsDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setAlertsDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [alertsDrawerOpen]);
+
   const navigateToPage = useCallback((page: AppPage) => {
-    setActivePage(page);
+    setAlertsDrawerOpen(false);
+    if (page === activePage) return;
     writePageToLocation(page);
-  }, []);
+    selectPage(page);
+  }, [activePage, selectPage]);
 
   const loadWorkspaceNetwork = useCallback(
     async (shouldFit: boolean): Promise<boolean> => {
@@ -369,13 +422,7 @@ export function App() {
         const summary = await getAnalyticsSummary({
           productId: activeProductId ?? undefined,
           inputId: activeInputId ?? undefined,
-          viewMode: financialViewMode,
-          ...(financialViewMode === "PERIOD_WINDOW"
-            ? {
-                windowStart: periodWindowBounds.windowStart,
-                windowEndExclusive: periodWindowBounds.windowEndExclusive,
-              }
-            : {}),
+          ...financialWindow,
         });
         if (!active) return;
         setAnalytics(summary);
@@ -392,29 +439,81 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [session, network, activeProductId, activeInputId, financialViewMode, periodWindowBounds]);
+  }, [session, network, activeProductId, activeInputId, financialWindow]);
 
-  const refreshAlertFeed = useCallback(async () => {
-    const ticket = alertGuard.begin();
-    setLoadingAlerts(true);
-    try {
-      const feed = await getAlertFeed();
-      if (!ticket.isCurrent()) return;
-      setAlertFeed(feed);
-    } catch {
-      // Non-fatal
-    } finally {
-      if (ticket.isCurrent()) setLoadingAlerts(false);
-    }
-  }, [alertGuard]);
+  const refreshAlertFeed = useCallback(
+    async (explicitIncludeDemo?: boolean) => {
+      const ticket = alertGuard.begin();
+      setLoadingAlerts(true);
+      try {
+        const [feed, pref] = await Promise.all([
+          getAlertFeed(
+            explicitIncludeDemo !== undefined
+              ? { includeDemoSignals: explicitIncludeDemo }
+              : undefined,
+          ),
+          explicitIncludeDemo === undefined
+            ? getAlertPreferences().catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        if (!ticket.isCurrent()) return;
+        setAlertFeed(feed);
+        if (pref) {
+          setIncludeDemoSignals(pref.includeDemoSignals);
+        }
+      } catch {
+        // Non-fatal
+      } finally {
+        if (ticket.isCurrent()) setLoadingAlerts(false);
+      }
+    },
+    [alertGuard],
+  );
 
   useEffect(() => {
     if (!session) {
       setAlertFeed(null);
+      setIncludeDemoSignals(false);
       return;
     }
     void refreshAlertFeed();
   }, [session, network, refreshAlertFeed]);
+
+  const handleToggleDemoSignals = useCallback(
+    async (next: boolean) => {
+      const sessionTicket = sessionGuard.capture();
+      const prev = includeDemoSignals;
+      setIncludeDemoSignals(next);
+      setTogglingDemoSignals(true);
+      try {
+        if (session?.user.role === "OWNER") {
+          const updated = await updateAlertPreferences({
+            includeDemoSignals: next,
+          });
+          if (!sessionTicket.isCurrent()) return;
+          setIncludeDemoSignals(updated.includeDemoSignals);
+          await loadWorkspaceNetwork(false);
+          if (!sessionTicket.isCurrent()) return;
+          await refreshAlertFeed();
+        } else {
+          await refreshAlertFeed(next);
+        }
+      } catch (err) {
+        if (!sessionTicket.isCurrent()) return;
+        setIncludeDemoSignals(prev);
+        setBannerError(
+          err instanceof Error
+            ? err.message
+            : "Failed to update demo risk corridor preference.",
+        );
+      } finally {
+        if (sessionTicket.isCurrent()) {
+          setTogglingDemoSignals(false);
+        }
+      }
+    },
+    [session, includeDemoSignals, sessionGuard, loadWorkspaceNetwork, refreshAlertFeed],
+  );
 
   const handleAcknowledgeAlert = useCallback(
     async (
@@ -864,12 +963,15 @@ export function App() {
   return (
     <PendingContractSavesProvider key={`${session.organization.orgId}:${session.user.userId}`}>
     <div className="h-screen w-screen flex overflow-hidden bg-kulgo-canvas text-[#11181C] dark:bg-slate-950 dark:text-slate-100">
-      {/* Slim Persistent Left Icon-Rail */}
+      {/* Slim Persistent Left Icon-Rail (collapses to drawer below md) */}
       <AppShellNav
         activePage={activePage}
         onSelectPage={navigateToPage}
         collapsed={navCollapsed}
         onToggleCollapse={handleToggleNavCollapse}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={closeMobileNav}
+        returnFocusRef={mobileNavToggleRef}
         onOpenImportExport={() => setImportExportOpen(true)}
         onSeedDemo={() => void handleSeedDemo()}
         seedingDemo={seedingDemo}
@@ -900,6 +1002,9 @@ export function App() {
           onOpenAcceptInvite={() => setAcceptInviteOpen(true)}
           onLogout={() => void handleLogout()}
           loggingOut={loggingOut}
+          mobileNavOpen={mobileNavOpen}
+          onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
+          mobileNavToggleRef={mobileNavToggleRef}
         />
 
         {bannerError && (
@@ -1049,6 +1154,7 @@ export function App() {
                         userRole={session.user.role}
                         busy={busy}
                         initialLaneId={selectedLaneId}
+                        overlayBelowWide
                         onClose={() => setSelectedFacilityId(null)}
                         onViewOnMap={(facilityId) => {
                           setSelectedFacilityId(facilityId);
@@ -1121,22 +1227,20 @@ export function App() {
               loading={loadingAnalytics}
               organization={session.organization}
               facilities={network.facilities}
+              mappedRoutesCount={filtered.lanes.length}
               activeProductId={activeProductId}
               activeInputId={activeInputId}
               financialViewMode={financialViewMode}
               periodWindowLabel={periodWindowBounds.label}
-              windowStart={
-                financialViewMode === "PERIOD_WINDOW"
-                  ? periodWindowBounds.windowStart
-                  : undefined
+              periodWindowShortLabel={
+                PERIOD_WINDOW_PRESETS.find((p) => p.id === periodWindowPreset)
+                  ?.shortLabel
               }
-              windowEndExclusive={
-                financialViewMode === "PERIOD_WINDOW"
-                  ? periodWindowBounds.windowEndExclusive
-                  : undefined
-              }
+              windowStart={financialWindow.windowStart}
+              windowEndExclusive={financialWindow.windowEndExclusive}
               activeRedDisruptions={unreadRedCount}
               activeAmberDisruptions={unreadAmberCount}
+              demoMatchedDisruptions={countDemoMatchedAlerts(alertFeed)}
               onSelectFacility={(facilityId) => {
                 setSelectedFacilityId(facilityId);
                 navigateToPage("hub");
@@ -1153,20 +1257,25 @@ export function App() {
 
           {/* PAGE 4: User & Organization Settings */}
           {activePage === "settings" && (
-            <SettingsPage
-              currentUser={session.user}
-              organization={session.organization}
-              onUpdated={(updatedOrg) => {
-                setSession((prev) =>
-                  prev ? { ...prev, organization: updatedOrg } : prev,
-                );
-              }}
-            />
+            settingsHydrating ? (
+              <p role="status" className="p-4 text-sm">Loading organization settings…</p>
+            ) : (
+              <SettingsPage
+                currentUser={session.user}
+                organization={session.organization}
+                onUpdated={(updatedOrg) => {
+                  setSession((prev) =>
+                    prev ? { ...prev, organization: updatedOrg } : prev,
+                  );
+                }}
+              />
+            )
           )}
 
           {/* Live Alerts Slide-Over Drawer (triggered by TopContextBar Alert Bell) */}
           {alertsDrawerOpen && (
             <aside
+              data-testid="live-alerts-drawer"
               aria-label="Live disruption alerts"
               className="absolute top-0 right-0 bottom-0 w-full max-w-md z-30 border-l border-[#E2E5E1] bg-white/98 dark:border-slate-800 dark:bg-slate-950/98 shadow-2xl flex flex-col"
             >
@@ -1193,6 +1302,9 @@ export function App() {
                   lanes={network.lanes}
                   products={network.products}
                   inputs={network.inputs}
+                  includeDemoSignals={includeDemoSignals}
+                  togglingDemoSignals={togglingDemoSignals}
+                  onToggleDemoSignals={handleToggleDemoSignals}
                   onAcknowledge={handleAcknowledgeAlert}
                   onTriggerSweep={handleTriggerAlertSweep}
                   onOpenSettings={() => {
@@ -1290,6 +1402,7 @@ export function App() {
         facilities={network.facilities}
         activeProductId={activeProductId}
         activeInputId={activeInputId}
+        financialWindow={financialWindow}
         onClose={() => setImportExportOpen(false)}
         onImported={() => {
           void loadWorkspaceNetwork(true);

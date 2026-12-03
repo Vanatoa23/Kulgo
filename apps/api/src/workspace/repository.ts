@@ -90,7 +90,7 @@ function toAnnualTonnes(
   return null;
 }
 
-function computeLaneMetrics(params: {
+export function computeLaneMetrics(params: {
   from: Pick<Facility, "lat" | "lng">;
   to: Pick<Facility, "lat" | "lng">;
   transportMode: TransportMode;
@@ -131,6 +131,42 @@ function computeLaneMetrics(params: {
   return { distanceKm, estimatedLaneCo2e };
 }
 
+export function resolveUpdatedLaneMetrics(
+  existing: SupplyLane,
+  input: UpdateSupplyLaneInput,
+  from: Facility,
+  to: Facility,
+): ReturnType<typeof computeLaneMetrics> {
+  const endpointsChanged =
+    from.facilityId !== existing.fromFacilityId ||
+    to.facilityId !== existing.toFacilityId;
+  const transportMode = input.transportMode ?? existing.transportMode;
+  const annualVolume =
+    input.annualVolume === undefined ? existing.annualVolume : input.annualVolume;
+  const volumeUnit = input.volumeUnit ?? existing.volumeUnit;
+  const emissionsInputChanged =
+    endpointsChanged ||
+    transportMode !== existing.transportMode ||
+    annualVolume !== existing.annualVolume ||
+    volumeUnit !== existing.volumeUnit;
+
+  return computeLaneMetrics({
+    from,
+    to,
+    transportMode,
+    annualVolume,
+    volumeUnit,
+    explicitDistanceKm:
+      input.distanceKm === undefined && !endpointsChanged
+        ? existing.distanceKm
+        : input.distanceKm,
+    explicitEstimatedLaneCo2e:
+      input.estimatedLaneCo2e === undefined && !emissionsInputChanged
+        ? existing.estimatedLaneCo2e
+        : input.estimatedLaneCo2e,
+  });
+}
+
 function filterNetwork(
   network: WorkspaceNetworkResponse,
   filters?: NetworkFilters,
@@ -151,10 +187,17 @@ function filterNetwork(
   }
 
   const inputIds = new Set(inputs.map((i) => i.inputId));
-  const lanes = network.lanes.filter((l) => {
-    if (l.inputId !== null && inputIds.has(l.inputId)) return true;
-    if (productId && !inputId && l.productId === productId) return true;
-    return false;
+  const facilitiesById = new Map(network.facilities.map((facility) => [facility.facilityId, facility]));
+  const lanes = network.lanes.filter((lane) => {
+    const direction = resolveLaneDirection(
+      lane,
+      facilitiesById.get(lane.fromFacilityId),
+      facilitiesById.get(lane.toFacilityId),
+    );
+    if (direction === "DOWNSTREAM" && productId) {
+      return !inputId && lane.productId === productId;
+    }
+    return Boolean(lane.inputId && inputIds.has(lane.inputId));
   });
 
   const facilityIds = new Set<string>();
@@ -382,7 +425,7 @@ function mapSupplyInputRow(row: Record<string, unknown>): SupplyInput {
   });
 }
 
-function normalizeFacilityRoleAndOwn(input: {
+export function normalizeFacilityRoleAndOwn(input: {
   relationshipRole?: Facility["relationshipRole"];
   isOwnFacility?: boolean;
   kind?: Facility["kind"];
@@ -403,7 +446,7 @@ function normalizeFacilityRoleAndOwn(input: {
   };
 }
 
-function resolveUpdatedFacilityRoleAndOwn(
+export function resolveUpdatedFacilityRoleAndOwn(
   existing: Facility,
   input: UpdateFacilityInput,
   nextKind: Facility["kind"],
@@ -1768,10 +1811,6 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
       }
     }
 
-    const nextTransportMode =
-      input.transportMode !== undefined
-        ? input.transportMode
-        : existing.transportMode;
     const nextAnnualVolume =
       input.annualVolume !== undefined
         ? input.annualVolume
@@ -1782,31 +1821,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
     const endpointsChanged =
       nextFromId !== existing.fromFacilityId ||
       nextToId !== existing.toFacilityId;
-    const emissionsInputChanged =
-      endpointsChanged ||
-      nextTransportMode !== existing.transportMode ||
-      nextAnnualVolume !== existing.annualVolume ||
-      nextVolumeUnit !== existing.volumeUnit;
-
-    const metrics = computeLaneMetrics({
-      from: fromFacility,
-      to: toFacility,
-      transportMode: nextTransportMode,
-      annualVolume: nextAnnualVolume,
-      volumeUnit: nextVolumeUnit,
-      explicitDistanceKm:
-        input.distanceKm !== undefined
-          ? input.distanceKm
-          : endpointsChanged
-            ? undefined
-            : existing.distanceKm,
-      explicitEstimatedLaneCo2e:
-        input.estimatedLaneCo2e !== undefined
-          ? input.estimatedLaneCo2e
-          : emissionsInputChanged
-            ? undefined
-            : existing.estimatedLaneCo2e,
-    });
+    const metrics = resolveUpdatedLaneMetrics(existing, input, fromFacility, toFacility);
 
     const nextDirection =
       input.direction !== undefined
@@ -1828,7 +1843,7 @@ export class ArcadeDbWorkspaceRepository implements WorkspaceRepository {
         input.materialCategory !== undefined
           ? input.materialCategory
           : existing.materialCategory,
-      transportMode: nextTransportMode,
+      transportMode: input.transportMode ?? existing.transportMode,
       volumeSharePct:
         input.volumeSharePct !== undefined
           ? input.volumeSharePct
@@ -3652,10 +3667,6 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
       }
     }
 
-    const nextTransportMode =
-      input.transportMode !== undefined
-        ? input.transportMode
-        : existing.transportMode;
     const nextAnnualVolume =
       input.annualVolume !== undefined
         ? input.annualVolume
@@ -3666,31 +3677,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
     const endpointsChanged =
       nextFromId !== existing.fromFacilityId ||
       nextToId !== existing.toFacilityId;
-    const emissionsInputChanged =
-      endpointsChanged ||
-      nextTransportMode !== existing.transportMode ||
-      nextAnnualVolume !== existing.annualVolume ||
-      nextVolumeUnit !== existing.volumeUnit;
-
-    const metrics = computeLaneMetrics({
-      from: fromRecord.facility,
-      to: toRecord.facility,
-      transportMode: nextTransportMode,
-      annualVolume: nextAnnualVolume,
-      volumeUnit: nextVolumeUnit,
-      explicitDistanceKm:
-        input.distanceKm !== undefined
-          ? input.distanceKm
-          : endpointsChanged
-            ? undefined
-            : existing.distanceKm,
-      explicitEstimatedLaneCo2e:
-        input.estimatedLaneCo2e !== undefined
-          ? input.estimatedLaneCo2e
-          : emissionsInputChanged
-            ? undefined
-            : existing.estimatedLaneCo2e,
-    });
+    const metrics = resolveUpdatedLaneMetrics(existing, input, fromRecord.facility, toRecord.facility);
 
     const nextDirection =
       input.direction !== undefined
@@ -3713,7 +3700,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
         input.materialCategory !== undefined
           ? input.materialCategory
           : existing.materialCategory,
-      transportMode: nextTransportMode,
+      transportMode: input.transportMode ?? existing.transportMode,
       volumeSharePct:
         input.volumeSharePct !== undefined
           ? input.volumeSharePct

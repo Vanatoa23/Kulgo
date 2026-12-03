@@ -434,6 +434,11 @@ export function areSignalsSameEvent(
   if (existing.signalId === incoming.signalId) {
     return true;
   }
+  if (
+    (existing.sourceType === "DEMO") !== (incoming.sourceType === "DEMO")
+  ) {
+    return false;
+  }
   if (existing.kind !== incoming.kind) {
     return false;
   }

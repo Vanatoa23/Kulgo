@@ -208,7 +208,7 @@ export function WhatIfSimulatorDrawer({
     for (const lane of lanes) {
       const draft = drafts[lane.laneId];
       if (!draft) continue;
-      if (draft.disrupted || draft.volumeSharePct < lane.volumeSharePct) {
+      if (draft.disrupted) {
         simulatedDisruptedIds.add(lane.laneId);
       }
     }
@@ -220,12 +220,14 @@ export function WhatIfSimulatorDrawer({
         inputs,
         facilities,
         lanes: effectiveLanesForExposure,
+        productId: activeProductId,
+        inputId: activeInputId,
         ...(hasSimulatedDisruption
           ? { disruptedLaneIds: simulatedDisruptedIds }
           : { useActiveRiskLanes: true }),
       }),
     };
-  }, [lanes, drafts, products, inputs, facilities, effectiveLanesForExposure]);
+  }, [lanes, drafts, products, inputs, facilities, effectiveLanesForExposure, activeProductId, activeInputId]);
 
   // Run stateless simulation whenever laneChanges updates (debounced 220ms)
   useEffect(() => {
@@ -644,13 +646,13 @@ export function WhatIfSimulatorDrawer({
         )}
 
         {/* Downstream Product & Buyer Exposure Card (#105) */}
-        {products.length > 0 && (
+        {(products.length > 0 || lanes.length > 0) && (
           <div
             data-testid="whatif-buyer-exposure"
             className={`mt-2.5 rounded-xl border p-3 space-y-2 text-[11px] ${
               buyerExposure.data.status === "EXPOSED"
                 ? "border-[#F6C8C4] dark:border-red-500/35 bg-[#FDF2F2] dark:bg-red-950/20"
-                : buyerExposure.data.status === "NO_LINKED_BUYER_DATA"
+                : buyerExposure.data.status !== "NO_BUYERS_EXPOSED"
                   ? "border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-950/20"
                   : "border-[#B3DFD0] dark:border-emerald-500/30 bg-[#E6F4EF] dark:bg-emerald-950/15"
             }`}
@@ -663,8 +665,9 @@ export function WhatIfSimulatorDrawer({
                   : "Current Disruption Buyer Exposure"}
               </span>
               <span className="text-[10px] font-mono text-[#59656C] dark:text-slate-400">
-                Coverage: {buyerExposure.data.linkedDownstreamLanes}/
-                {buyerExposure.data.totalDownstreamLanes} outbound lanes linked
+                {activeProductId
+                  ? `${buyerExposure.data.linkedDownstreamLanes} outbound lanes linked to this product`
+                  : `${buyerExposure.data.linkedDownstreamLanes}/${buyerExposure.data.totalDownstreamLanes} outbound lanes linked`}
               </span>
             </div>
 
@@ -712,6 +715,10 @@ export function WhatIfSimulatorDrawer({
                   </li>
                 ))}
               </ul>
+            ) : buyerExposure.data.status === "NO_LINKED_BOM_DATA" ? (
+              <div data-testid="buyer-exposure-no-bom-data" className="text-[#9A5B00] dark:text-amber-200">
+                <strong>No linked BOM data.</strong> {buyerExposure.data.assumptionNote}
+              </div>
             ) : buyerExposure.data.status === "NO_LINKED_BUYER_DATA" ? (
               <div
                 data-testid="buyer-exposure-no-linked-data"
@@ -719,7 +726,7 @@ export function WhatIfSimulatorDrawer({
               >
                 <div className="flex items-center gap-1.5 font-semibold">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                  <span>No linked buyer data for exposed product(s)</span>
+                  <span>No linked buyer data</span>
                 </div>
                 <p className="text-[10px] leading-relaxed">
                   {buyerExposure.data.assumptionNote}
@@ -864,6 +871,7 @@ export function WhatIfSimulatorDrawer({
                   </div>
                   <input
                     type="range"
+                    aria-label="Volume share"
                     min={0}
                     max={100}
                     step={5}

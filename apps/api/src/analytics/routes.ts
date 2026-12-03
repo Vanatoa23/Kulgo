@@ -29,12 +29,18 @@ const IsoDateQuerySchema = z
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
   }, "Invalid calendar date");
 
+const OptionalBooleanQuerySchema = z
+  .enum(["true", "false", "1", "0"])
+  .transform((val) => val === "true" || val === "1")
+  .optional();
+
 const AnalyticsQueryBaseSchema = z.object({
   productId: z.string().uuid().optional(),
   inputId: z.string().uuid().optional(),
   viewMode: FinancialViewModeSchema.optional(),
   windowStart: IsoDateQuerySchema.optional(),
   windowEndExclusive: IsoDateQuerySchema.optional(),
+  includeDemoSignals: OptionalBooleanQuerySchema,
 });
 
 const validateWindowRange = (data: {
@@ -73,6 +79,7 @@ export function createAnalyticsRoutes({
     const rawViewMode = c.req.query("viewMode");
     const rawWindowStart = c.req.query("windowStart");
     const rawWindowEndExclusive = c.req.query("windowEndExclusive");
+    const rawIncludeDemoSignals = c.req.query("includeDemoSignals");
 
     const parsedQuery = AnalyticsQuerySchema.safeParse({
       productId: rawProductId || undefined,
@@ -80,6 +87,7 @@ export function createAnalyticsRoutes({
       viewMode: rawViewMode || undefined,
       windowStart: rawWindowStart || undefined,
       windowEndExclusive: rawWindowEndExclusive || undefined,
+      includeDemoSignals: rawIncludeDemoSignals || undefined,
     });
     if (!parsedQuery.success) {
       return c.json(
@@ -99,6 +107,7 @@ export function createAnalyticsRoutes({
       {
         windowStart: parsedQuery.data.windowStart,
         windowEndExclusive: parsedQuery.data.windowEndExclusive,
+        includeDemoSignals: parsedQuery.data.includeDemoSignals,
       },
     );
     return c.json(AnalyticsSummarySchema.parse(summary), 200);
@@ -113,6 +122,7 @@ export function createAnalyticsRoutes({
       viewMode: c.req.query("viewMode") || undefined,
       windowStart: c.req.query("windowStart") || undefined,
       windowEndExclusive: c.req.query("windowEndExclusive") || undefined,
+      includeDemoSignals: c.req.query("includeDemoSignals") || undefined,
       format: c.req.query("format") || undefined,
     });
     if (!parsedQuery.success) {
@@ -134,6 +144,7 @@ export function createAnalyticsRoutes({
         {
           windowStart: parsedQuery.data.windowStart,
           windowEndExclusive: parsedQuery.data.windowEndExclusive,
+          includeDemoSignals: parsedQuery.data.includeDemoSignals,
         },
       );
       const validated = EsgLedgerResponseSchema.parse(ledger);
@@ -154,7 +165,7 @@ export function createAnalyticsRoutes({
       });
 
       if (parsedQuery.data.format === "csv") {
-        const csv = formatEsgLedgerCsv(validated.entries);
+        const csv = formatEsgLedgerCsv(validated.entries, validated.includesDemoData);
         return new Response(csv, {
           status: 200,
           headers: {
@@ -182,6 +193,7 @@ export function createAnalyticsRoutes({
     const rawViewMode = c.req.query("viewMode");
     const rawWindowStart = c.req.query("windowStart");
     const rawWindowEndExclusive = c.req.query("windowEndExclusive");
+    const rawIncludeDemoSignals = c.req.query("includeDemoSignals");
 
     const parsedQuery = AnalyticsQuerySchema.safeParse({
       productId: rawProductId || undefined,
@@ -189,6 +201,7 @@ export function createAnalyticsRoutes({
       viewMode: rawViewMode || undefined,
       windowStart: rawWindowStart || undefined,
       windowEndExclusive: rawWindowEndExclusive || undefined,
+      includeDemoSignals: rawIncludeDemoSignals || undefined,
     });
     if (!parsedQuery.success) {
       return c.json(
@@ -209,6 +222,7 @@ export function createAnalyticsRoutes({
         {
           windowStart: parsedQuery.data.windowStart,
           windowEndExclusive: parsedQuery.data.windowEndExclusive,
+          includeDemoSignals: parsedQuery.data.includeDemoSignals,
         },
       );
       const validated = ExecutiveReportSchema.parse(report);

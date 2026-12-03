@@ -1,6 +1,11 @@
 import { commercialRegressionCases } from "./helpers/commercial-regressions.js";
 import { estimateLaneCo2eTonnes, haversineDistanceKm } from "@kulgo/engine";
-import { WorkspaceNetworkResponseSchema } from "@kulgo/shared";
+import {
+  AuthMeResponseSchema,
+  ExecutiveReportSchema,
+  UpdateOrganizationProfileResponseSchema,
+  WorkspaceNetworkResponseSchema,
+} from "@kulgo/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createApp, createTestApp } from "../src/app.js";
 import { InMemoryAuthRepository } from "../src/auth/repository.js";
@@ -279,6 +284,65 @@ describe("Workspace CRUD API & Demo Seeder (/api/v1/workspace)", () => {
     expect(deleteProductRes.status).toBe(200);
   });
 
+  it.each([
+    { scope1Tco2e: null, scope2Tco2e: null, scope2MarketTco2e: null, annualRevenueEur: null },
+    { scope1Tco2e: 0, scope2Tco2e: 0, scope2MarketTco2e: 0, annualRevenueEur: 0 },
+    { scope1Tco2e: 42, scope2Tco2e: 17, scope2MarketTco2e: 11, annualRevenueEur: 650_000 },
+  ])("keeps existing organization baselines when loading the demo and partly saving Settings (%j)", async (baseline) => {
+    const app = createTestApp();
+    const { cookie } = await registerAndGetCookie(app, "synthetic@example.test", "Synthetic Workspace");
+    const headers = { "Content-Type": "application/json", Cookie: cookie };
+    const patch = (body: object) => app.request("/api/v1/auth/organization", {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify(body),
+    });
+    expect((await patch(baseline)).status).toBe(200);
+
+    const seed = await app.request("/api/v1/workspace/seed-demo", { method: "POST", headers });
+    expect(seed.status).toBe(201);
+    const network = WorkspaceNetworkResponseSchema.parse(await seed.json());
+    const me = await app.request("/api/v1/auth/me", { headers });
+    expect(me.status).toBe(200);
+    expect(AuthMeResponseSchema.parse(await me.json()).organization).toMatchObject(baseline);
+
+    const partial = await patch({ targetMarkets: ["EU", "UK"], openToNewBuyers: true });
+    expect(partial.status).toBe(200);
+    expect(UpdateOrganizationProfileResponseSchema.parse(await partial.json()).organization)
+      .toMatchObject({ ...baseline, openToNewBuyers: true });
+
+    const report = await app.request(
+      `/api/v1/analytics/report?productId=${network.products[0]!.productId}`,
+      { headers },
+    );
+    expect(report.status).toBe(200);
+    const { analytics, organization } = ExecutiveReportSchema.parse(await report.json());
+    expect(organization).toMatchObject({
+      scope1Tco2e: baseline.scope1Tco2e,
+      scope2Tco2e: baseline.scope2Tco2e,
+    });
+    expect(analytics.esg).toMatchObject({
+      includesDemoData: true,
+      scope1Tco2e: baseline.scope1Tco2e ?? 158,
+      scope2LocationTco2e: baseline.scope2Tco2e ?? 237,
+      scope2MarketTco2e: baseline.scope2MarketTco2e,
+      scope1Methodology: baseline.scope1Tco2e === null ? "FACILITY_ESTIMATED" : "MEASURED_REPORTED",
+      scope2LocationMethodology: baseline.scope2Tco2e === null ? "FACILITY_ESTIMATED" : "MEASURED_REPORTED",
+    });
+    if (baseline.annualRevenueEur === null || baseline.annualRevenueEur === 0) {
+      expect(analytics.esg.carbonIntensityPerEurMillion).toBeNull();
+    } else {
+      expect(analytics.esg.carbonIntensityPerEurMillion).toBeCloseTo(
+        analytics.esg.totalTco2e / (baseline.annualRevenueEur / 1_000_000),
+        2,
+      );
+    }
+
+    const csv = await app.request("/api/v1/analytics/esg-ledger?format=csv", { headers });
+    expect(csv.status).toBe(200);
+    expect(await csv.text()).toContain("Includes demo sample data");
+  });
+
   it("seeds the Estonia Product X demo idempotently and supports network filtering by productId and inputId", async () => {
     const app = createTestApp();
     const { cookie } = await registerAndGetCookie(
@@ -414,6 +478,17 @@ describe("Workspace CRUD API & Demo Seeder (/api/v1/workspace)", () => {
     expect(filtered.lanes).toHaveLength(0);
     expect(filtered.facilities.some((f) => f.isOwnFacility)).toBe(true);
     expect(filtered.facilities.every((f) => f.isOwnFacility)).toBe(true);
+
+    const report = await app.request(
+      `/api/v1/analytics/report?productId=${emptyProduct.productId}`,
+      { headers: { Cookie: cookie } },
+    );
+    expect(report.status).toBe(200);
+    expect(ExecutiveReportSchema.parse(await report.json()).analytics.esg).toMatchObject({
+      includesDemoData: true,
+      scope1Methodology: "FACILITY_ESTIMATED",
+      scope2LocationMethodology: "FACILITY_ESTIMATED",
+    });
   });
 
   it("ArcadeDbWorkspaceRepository.updateLane preserves existing lane edge if insert fails and deleteFacility revokes pending invites & removes partner links", async () => {
@@ -872,12 +947,24 @@ describe("Workspace CRUD API & Demo Seeder (/api/v1/workspace)", () => {
       "csv-dst@tallinn-mfg.ee",
       "CSV Dest OU",
     );
+    const sourceExportRes = await app.request("/api/v1/workspace/export?format=json", {
+      headers: { Cookie: sourceCookie },
+    });
+    const { products } = await sourceExportRes.json() as { products: unknown[] };
+    const catalogueImport = await app.request("/api/v1/workspace/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: destCookie },
+      body: JSON.stringify({ products }),
+    });
+    expect(catalogueImport.status).toBe(200);
+
     const importRes = await app.request("/api/v1/workspace/import", {
       method: "POST",
       headers: { "Content-Type": "text/csv", Cookie: destCookie },
       body: csvText,
     });
     expect(importRes.status).toBe(200);
+    expect(await importRes.json()).toMatchObject({ errors: [] });
 
     const netRes = await app.request("/api/v1/workspace/network", {
       headers: { Cookie: destCookie },
@@ -886,9 +973,9 @@ describe("Workspace CRUD API & Demo Seeder (/api/v1/workspace)", () => {
     expect(
       restored.facilities.filter((f) => f.relationshipRole === "CLIENT").length,
     ).toBeGreaterThanOrEqual(2);
-    expect(
-      restored.lanes.filter((l) => l.direction === "DOWNSTREAM").length,
-    ).toBeGreaterThanOrEqual(2);
+    const deliveries = restored.lanes.filter((l) => l.direction === "DOWNSTREAM");
+    expect(deliveries.length).toBeGreaterThanOrEqual(2);
+    expect(deliveries.every((lane) => lane.productId === restored.products[0]?.productId)).toBe(true);
     expect(
       restored.lanes
         .filter((l) => l.direction === "UPSTREAM" && l.allocationSplitPct != null)

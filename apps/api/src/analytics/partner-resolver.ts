@@ -14,7 +14,7 @@ import type {
 import type { AuthRepository } from "../auth/repository.js";
 import type { InvitationRepository } from "../invites/repository.js";
 import type { WorkspaceRepository } from "../workspace/repository.js";
-import type { RiskSignalRepository } from "./risk-signals.js";
+import { filterRiskSignalsByDemoOptIn, type RiskSignalRepository } from "./risk-signals.js";
 
 export const MAX_TRAVERSAL_DEPTH = 4;
 
@@ -688,8 +688,10 @@ export function createPartnerHiddenSummaryResolver(
   return async (
     orgId: string,
     activeNetwork?: PartnerSummaryResolutionContext,
+    scopedRiskSignals?: readonly RiskSignal[],
   ) => {
-    const riskSignals = await riskSignalRepo.listActive();
+    const riskSignals = scopedRiskSignals ??
+      filterRiskSignalsByDemoOptIn(await riskSignalRepo.listActive(), false);
     const visited = new Set<string>([orgId]);
     return resolveForOrg(orgId, riskSignals, visited, 0, activeNetwork);
   };

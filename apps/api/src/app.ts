@@ -143,10 +143,12 @@ export function createApp({
     catalogueRepo,
     inviteRepo,
   }),
+  alertRepo = new ArcadeDbAlertRepository(db),
   analyticsRepo = new OrgScopedAnalyticsRepository({
     authRepo,
     workspaceRepo,
     riskSignalRepo,
+    alertRepo,
     resolvePartnerHiddenSummaries: createPartnerHiddenSummaryResolver({
       authRepo,
       workspaceRepo,
@@ -154,7 +156,6 @@ export function createApp({
       inviteRepo,
     }),
   }),
-  alertRepo = new ArcadeDbAlertRepository(db),
   registrySearch = createEeCompanyRegistrySearchService(
     config.EE_REGISTRY_SNAPSHOT_PATH,
   ),
@@ -296,6 +297,7 @@ export function createApp({
       authRepo,
       workspaceRepo,
       riskSignalRepo,
+      alertRepo,
       outreachService,
       registrySearch,
     }),
@@ -422,6 +424,7 @@ export function createTestApp(
     authRepo,
     workspaceRepo,
     riskSignalRepo,
+    alertRepo,
     resolvePartnerHiddenSummaries: createPartnerHiddenSummaryResolver({
       authRepo,
       workspaceRepo,

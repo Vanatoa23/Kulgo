@@ -467,6 +467,62 @@ describe("Issue #105: computeDownstreamBuyerExposure", () => {
     expect(result.assumptionNote).toContain("explicitly linked");
   });
 
+  const secondSite = FacilitySchema.parse({
+    ...facilities[0],
+    facilityId: "44444444-4444-4444-8444-444444444446",
+    name: "Tartu Assembly",
+  });
+
+  it("exposes only the buyer shipping the same SKU from the disrupted inbound lane's destination", () => {
+    const lanes = baseLanes.map((lane) => lane.laneId === laneOut2Id
+      ? { ...lane, fromFacilityId: secondSite.facilityId }
+      : lane);
+    const result = computeDownstreamBuyerExposure({
+      products, inputs, facilities: [...facilities, secondSite], lanes, productId: prodAId,
+      disruptedLaneIds: new Set([laneUpAId]),
+    });
+
+    expect(result.status).toBe("EXPOSED");
+    expect(result.linkedDownstreamLanes).toBe(2);
+    expect(result.exposedProducts[0]?.linkedOutboundLaneCount).toBe(1);
+    expect(result.exposedBuyers.map(({ laneId, fromSiteName }) => ({ laneId, fromSiteName })))
+      .toEqual([{ laneId: laneOut1Id, fromSiteName: "Tallinn Assembly" }]);
+  });
+
+  it("reports missing buyer links at the affected site even when another site ships the same SKU", () => {
+    const lanes = baseLanes.map((lane) => lane.laneId === laneUpAId
+      ? { ...lane, toFacilityId: secondSite.facilityId }
+      : lane);
+    const result = computeDownstreamBuyerExposure({
+      products, inputs, facilities: [...facilities, secondSite], lanes, productId: prodAId,
+      disruptedLaneIds: new Set([laneUpAId]),
+    });
+
+    expect(result).toMatchObject({
+      status: "NO_LINKED_BUYER_DATA",
+      linkedDownstreamLanes: 2,
+      exposedProducts: [{ productId: prodAId, linkedOutboundLaneCount: 0 }],
+      exposedBuyers: [],
+    });
+    expect(result.assumptionNote).toContain("Product Alpha at Tartu Assembly");
+  });
+
+  it("reports confirmed buyers and identifies affected sites still missing buyer links", () => {
+    const secondInbound = SupplyLaneSchema.parse({
+      ...baseLanes[0],
+      laneId: "55555555-5555-4555-8555-555555555556",
+      toFacilityId: secondSite.facilityId,
+    });
+    const result = computeDownstreamBuyerExposure({
+      products, inputs, facilities: [...facilities, secondSite], lanes: [...baseLanes, secondInbound],
+      disruptedFacilityIds: new Set([supAId]),
+    });
+
+    expect(result.status).toBe("EXPOSED");
+    expect(result.exposedBuyers.map((buyer) => buyer.laneId)).toEqual([laneOut1Id, laneOut2Id]);
+    expect(result.assumptionNote).toContain("Add buyer links for Product Alpha at Tartu Assembly");
+  });
+
   it("returns NO_LINKED_BUYER_DATA when an exposed product has no outbound lanes linked to it", () => {
     const unlinkedLanes = baseLanes.map((l) =>
       l.direction === "DOWNSTREAM" ? { ...l, productId: null } : l,
@@ -500,6 +556,33 @@ describe("Issue #105: computeDownstreamBuyerExposure", () => {
     expect(result.exposedProducts).toHaveLength(0);
     expect(result.exposedBuyers).toHaveLength(0);
   });
+
+  it("counts only explicit buyer links in the selected product and excludes unrelated risk", () => {
+    const lanes = baseLanes.map((lane) => lane.laneId === laneUpBId
+      ? { ...lane, riskStatus: "RED" as const }
+      : { ...lane, riskStatus: "GREEN" as const });
+    const result = computeDownstreamBuyerExposure({
+      products, inputs, facilities, lanes, productId: prodAId, useActiveRiskLanes: true,
+    });
+    expect(result).toMatchObject({
+      status: "NO_BUYERS_EXPOSED", linkedDownstreamLanes: 2, unlinkedDownstreamLanes: 0,
+      exposedProducts: [], exposedBuyers: [],
+    });
+  });
+
+  it("reports missing BOM independently of product-to-buyer links", () => {
+    const lanes = baseLanes.map((lane) => lane.laneId === laneUpAId
+      ? { ...lane, inputId: null }
+      : lane.laneId === laneOut1Id
+        ? { ...lane, inputId: inputAId, productId: null }
+        : lane);
+    const result = computeDownstreamBuyerExposure({
+      products, inputs, facilities, lanes, productId: prodAId,
+      disruptedLaneIds: new Set([laneUpAId]),
+    });
+    expect(result).toMatchObject({
+      status: "NO_LINKED_BOM_DATA", linkedDownstreamLanes: 1, unlinkedDownstreamLanes: 1,
+      exposedProducts: [], exposedBuyers: [],
+    });
+  });
 });
-
-

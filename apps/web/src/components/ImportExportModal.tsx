@@ -1,9 +1,11 @@
 import {
   resolveFacilityRole,
   type BulkImportSummary,
+  type BulkImportJsonRequest,
   type ExecutiveReport,
   type Facility,
   type Organization,
+  type FinancialViewMode,
 } from "@kulgo/shared";
 import {
   AlertTriangle,
@@ -20,14 +22,17 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
+  ApiError,
   bulkImportWorkspace,
   downloadAuthenticatedTemplate,
   exportWorkspaceCsv,
   exportWorkspaceJson,
   getExecutiveReport,
+  previewBulkImportWorkspace,
 } from "../lib/api.js";
+import { buildImportErrorsCsv } from "../lib/import-errors-csv.js";
 
 export interface ImportExportModalProps {
   open: boolean;
@@ -35,6 +40,11 @@ export interface ImportExportModalProps {
   facilities?: readonly Facility[];
   activeProductId: string | null;
   activeInputId: string | null;
+  financialWindow?: {
+    viewMode: FinancialViewMode;
+    windowStart?: string;
+    windowEndExclusive?: string;
+  };
   onClose: () => void;
   onImported: () => void;
   onOpenMap?: () => void;
@@ -442,6 +452,7 @@ export function ImportExportModal({
   facilities = [],
   activeProductId,
   activeInputId,
+  financialWindow,
   onClose,
   onImported,
   onOpenMap,
@@ -462,31 +473,30 @@ export function ImportExportModal({
   );
   const [importError, setImportError] = useState<string | null>(null);
 
+  const [serverPreview, setServerPreview] = useState<{
+    payload: BulkImportJsonRequest;
+    summary?: BulkImportSummary;
+    error?: unknown;
+  } | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
   const [exportingKind, setExportingKind] = useState<
     "json" | "csv" | "csrd" | null
   >(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [csrdPreview, setCsrdPreview] = useState<ExecutiveReport | null>(null);
+  const exposure = csrdPreview?.financialExposure;
+  const periodExposure = exposure?.viewMode === "PERIOD_WINDOW";
 
   const existingOwnSites = useMemo(
     () => facilities.filter((f) => resolveFacilityRole(f) === "OWN"),
     [facilities],
   );
 
-  useEffect(() => {
-    if (existingOwnSites.length > 0 && !selectedDefaultSiteId) {
-      setSelectedDefaultSiteId(existingOwnSites[0]!.facilityId);
-    }
-  }, [existingOwnSites, selectedDefaultSiteId]);
-
-  const resolvedDefaultSiteLabel = useMemo(() => {
-    const picked = existingOwnSites.find(
-      (f) => f.facilityId === selectedDefaultSiteId,
-    );
-    if (picked) return picked.name;
-    if (existingOwnSites[0]) return existingOwnSites[0].name;
-    return `${organization.name} HQ (new default · approximate)`;
-  }, [existingOwnSites, selectedDefaultSiteId, organization.name]);
+  const selectedSite = existingOwnSites.find((site) => site.facilityId === selectedDefaultSiteId);
+  const resolvedDefaultSiteLabel = selectedSite?.name ??
+    (existingOwnSites.length === 1 ? existingOwnSites[0]!.name :
+      existingOwnSites.length > 1 ? "Choose an owned site" : `${organization.name} HQ (approximate)`);
 
   const preview = useMemo<ParsedPreview | null>(() => {
     if (xlsxBase64 && fileName) {
@@ -504,24 +514,72 @@ export function ImportExportModal({
         approximateLocationCount: 0,
         approximateSiteNames: [],
         routeConnections: [],
-        usesDefaultOwnSite: existingOwnSites.length === 0,
+        usesDefaultOwnSite: false,
         defaultSiteRouteCount: 0,
       };
     }
     return buildInputPreview(rawInput, existingOwnSites, resolvedDefaultSiteLabel);
   }, [rawInput, xlsxBase64, fileName, existingOwnSites, resolvedDefaultSiteLabel]);
 
-  const needsDefaultSiteConfirmation = Boolean(
-    preview &&
-      preview.format !== "invalid" &&
-      preview.usesDefaultOwnSite &&
-      preview.ownSiteCount === 0,
-  );
+  const requestPayload = useMemo<BulkImportJsonRequest | null>(() => {
+    const trimmed = rawInput.trim();
+    const siteOptions = {
+      allowDefaultOwnedSite: confirmDefaultSite,
+      defaultOwnedSiteId: selectedDefaultSiteId || undefined,
+      dryRun: false,
+    };
+    if (xlsxBase64) return { xlsxBase64, ...siteOptions };
+    if (!trimmed || preview?.format === "invalid") return null;
+    if (trimmed.startsWith("{")) {
+      return { ...(JSON.parse(trimmed) as BulkImportJsonRequest), ...siteOptions };
+    }
+    return { csv: trimmed, ...siteOptions };
+  }, [rawInput, xlsxBase64, preview?.format, confirmDefaultSite, selectedDefaultSiteId]);
 
-  // Reset confirmation whenever input changes
+  const currentPreview = serverPreview?.payload === requestPayload ? serverPreview : null;
+  const previewSummary = currentPreview?.summary;
+  const previewFailure = currentPreview?.error;
+  const previewError = previewFailure instanceof Error ? previewFailure.message : null;
+  const ownedSiteReason = previewFailure instanceof ApiError
+    ? (previewFailure.details as { ownedSite?: string } | undefined)?.ownedSite
+    : undefined;
+  const needsDefaultSiteConfirmation =
+    ownedSiteReason === "CONFIRM_HQ" ||
+    Boolean(previewSummary?.autoCreatedDefaultSiteName) ||
+    (confirmDefaultSite && !currentPreview);
+  const showSiteSelector =
+    ownedSiteReason === "SELECT_SITE" || Boolean(selectedDefaultSiteId);
+  const previewLoading = Boolean(requestPayload && !currentPreview);
+
   useEffect(() => {
-    setConfirmDefaultSite(false);
-  }, [rawInput, xlsxBase64]);
+    if (!open || tab !== "import" || !requestPayload) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void previewBulkImportWorkspace(requestPayload).then(
+        (summary) => {
+          if (!cancelled) setServerPreview({ payload: requestPayload, summary });
+        },
+        (error: unknown) => {
+          if (!cancelled) setServerPreview({ payload: requestPayload, error });
+        },
+      );
+    }, xlsxBase64 ? 50 : 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, tab, requestPayload, xlsxBase64]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement;
+    closeButtonRef.current?.focus();
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [open]);
 
   // Escape key handler (must run unconditionally before early return)
   useEffect(() => {
@@ -541,6 +599,18 @@ export function ImportExportModal({
 
   const safeSlug = organization.slug.replace(/[^a-zA-Z0-9_-]/g, "");
 
+  const handleExportErrorsCsv = (errors: BulkImportSummary["errors"]) => {
+    if (errors.length === 0) return;
+    const sourceCsv =
+      !xlsxBase64 && preview?.format === "csv" ? rawInput : undefined;
+    const csv = buildImportErrorsCsv(errors, sourceCsv);
+    triggerBrowserDownload(
+      `kulgo-import-errors-${safeSlug}.csv`,
+      csv,
+      "text/csv;charset=utf-8",
+    );
+  };
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) {
@@ -550,6 +620,10 @@ export function ImportExportModal({
     setFileName(file.name);
     setImportResult(null);
     setImportError(null);
+    setConfirmDefaultSite(false);
+    setSelectedDefaultSiteId("");
+    setXlsxBase64(null);
+    setRawInput("");
     const reader = new FileReader();
     if (file.name.toLowerCase().endsWith(".xlsx")) {
       reader.onload = () => {
@@ -601,46 +675,13 @@ export function ImportExportModal({
   };
 
   const handleRunImport = async () => {
-    const trimmed = rawInput.trim();
-    if (!xlsxBase64 && !trimmed) {
-      setImportError("Upload a CSV/XLSX/JSON file or paste data to import.");
-      return;
-    }
-    if (needsDefaultSiteConfirmation && !confirmDefaultSite) {
-      setImportError(
-        "Please confirm how routes without an explicit owned site should be connected before importing.",
-      );
-      return;
-    }
-
+    if (!requestPayload || !previewSummary) return;
     setImporting(true);
     setImportError(null);
     setImportResult(null);
 
-    const siteOptions = {
-      allowDefaultOwnedSite:
-        existingOwnSites.length > 0 ||
-        (preview?.ownSiteCount ?? 0) > 0 ||
-        confirmDefaultSite,
-      ...(selectedDefaultSiteId
-        ? { defaultOwnedSiteId: selectedDefaultSiteId }
-        : {}),
-    };
-
     try {
-      let result: BulkImportSummary;
-      if (xlsxBase64) {
-        result = await bulkImportWorkspace({ xlsxBase64, ...siteOptions });
-      } else if (trimmed.startsWith("{")) {
-        const parsed = JSON.parse(trimmed) as {
-          facilities?: unknown[];
-          lanes?: unknown[];
-          csv?: string;
-        };
-        result = await bulkImportWorkspace({ ...parsed, ...siteOptions });
-      } else {
-        result = await bulkImportWorkspace({ csv: trimmed, ...siteOptions });
-      }
+      const result = await bulkImportWorkspace(requestPayload);
       setImportResult(result);
       onImported();
     } catch (err) {
@@ -697,6 +738,7 @@ export function ImportExportModal({
       const report = await getExecutiveReport({
         productId: activeProductId ?? undefined,
         inputId: activeInputId ?? undefined,
+        ...financialWindow,
       });
       setCsrdPreview(report);
       triggerBrowserDownload(
@@ -720,32 +762,33 @@ export function ImportExportModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-export-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-slate-950/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4"
     >
-      <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[92dvh] sm:max-h-[88vh] flex flex-col rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/35 flex items-center justify-center text-sky-800 dark:text-sky-400">
+        <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-3 sm:px-5 sm:py-4 border-b border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-8 w-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/35 flex items-center justify-center text-sky-800 dark:text-sky-400 shrink-0">
               <FileSpreadsheet className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="import-export-modal-title"
-                className="text-sm font-semibold text-[#11181C] dark:text-white"
+                className="text-sm font-semibold text-[#11181C] dark:text-white truncate"
               >
                 Import, Export &amp; CSRD Report
               </h2>
-              <p className="text-[11px] text-[#59656C] dark:text-slate-400">
+              <p className="text-[11px] text-[#59656C] dark:text-slate-400 truncate">
                 Bulk CSV/XLSX/JSON ingestion, network export, and anonymized
                 CSRD executive report
               </p>
             </div>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="rounded-lg p-1.5 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             aria-label="Close import and export modal"
           >
             <X className="h-4 w-4" />
@@ -753,11 +796,11 @@ export function ImportExportModal({
         </div>
 
         {/* Tabs */}
-        <div className="shrink-0 px-5 pt-3 border-b border-[#E2E5E1] dark:border-slate-800 flex items-center gap-2 bg-white dark:bg-slate-900/30">
+        <div className="shrink-0 px-3.5 sm:px-5 pt-3 border-b border-[#E2E5E1] dark:border-slate-800 flex items-center gap-2 overflow-x-auto bg-white dark:bg-slate-900/30">
           <button
             type="button"
             onClick={() => setTab("import")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               tab === "import"
                 ? "border-emerald-400 text-[#046C4E] dark:text-emerald-200"
                 : "border-transparent text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
@@ -769,7 +812,7 @@ export function ImportExportModal({
           <button
             type="button"
             onClick={() => setTab("export")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               tab === "export"
                 ? "border-emerald-400 text-[#046C4E] dark:text-emerald-200"
                 : "border-transparent text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
@@ -781,7 +824,7 @@ export function ImportExportModal({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
           {tab === "import" ? (
             <>
               {/* Documented Bulk Path + Declared vs Mapped Explanation */}
@@ -817,6 +860,8 @@ export function ImportExportModal({
                   onClick={() => {
                     setFileName("two-site-manufacturer-sample.csv");
                     setXlsxBase64(null);
+                    setConfirmDefaultSite(false);
+                    setSelectedDefaultSiteId("");
                     setRawInput(SAMPLE_TWO_SITE_CSV);
                     setImportResult(null);
                     setImportError(null);
@@ -930,6 +975,8 @@ export function ImportExportModal({
                 onChange={(e) => {
                   setXlsxBase64(null);
                   setRawInput(e.target.value);
+                  setConfirmDefaultSite(false);
+                  setSelectedDefaultSiteId("");
                   setImportResult(null);
                   setImportError(null);
                 }}
@@ -938,15 +985,18 @@ export function ImportExportModal({
                 className="w-full rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 p-3 font-mono text-[11px] text-[#11181C] dark:text-slate-200 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none"
               />
 
-              {/* Live Client-Side Site-Routing & Location Precision Preview */}
-              {preview && (
+              {/* Live Preview (Client-Side Format + Server-Side Dry-Run Breakdown) */}
+              {preview && !importResult && (
                 <div
                   data-testid="import-preview-panel"
                   className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[#11181C] dark:text-slate-200">
-                      Import Preview
+                    <span className="font-semibold text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+                      <span>Preview</span>
+                      {previewLoading && (
+                        <Loader2 className="h-3 w-3 animate-spin text-sky-600 dark:text-sky-400" />
+                      )}
                     </span>
                     <span
                       className={`font-mono text-[11px] px-2 py-0.5 rounded ${
@@ -959,7 +1009,9 @@ export function ImportExportModal({
                     </span>
                   </div>
                   {preview.error ? (
-                    <p className="text-xs text-[#B42318] dark:text-red-300">{preview.error}</p>
+                    <p className="text-xs text-[#B42318] dark:text-red-300">
+                      {preview.error}
+                    </p>
                   ) : (
                     <>
                       {(preview.ownSiteCount > 0 ||
@@ -1042,28 +1094,23 @@ export function ImportExportModal({
                         </div>
                       )}
 
-                      {/* Default Owned Site Assignment / Creation Confirmation */}
-                      {needsDefaultSiteConfirmation && (
+                      {(showSiteSelector || needsDefaultSiteConfirmation) && (
                         <div
                           data-testid="import-default-site-warning"
                           className="rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-[#FEF7E6] dark:bg-amber-950/35 p-3 space-y-2 text-[11px] text-[#9A5B00] dark:text-amber-200"
                         >
-                          <div className="flex items-start gap-2 font-semibold">
-                            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                            <span>
-                              {existingOwnSites.length === 0
-                                ? `Confirmation required: No owned site found — importing will create "${organization.name} HQ" at an approximate location (${organization.countryCode} centroid) and connect ${preview.defaultSiteRouteCount || "imported"} route(s) there.`
-                                : `Choose which owned site ${preview.defaultSiteRouteCount} unmapped route(s) should connect to:`}
-                            </span>
-                          </div>
-                          {existingOwnSites.length > 0 && (
+                          {showSiteSelector && (
                             <select
                               aria-label="Default owned site for imported routes"
                               data-testid="default-owned-site-select"
-                              value={selectedDefaultSiteId}
-                              onChange={(e) => setSelectedDefaultSiteId(e.target.value)}
+                              value={selectedSite?.facilityId ?? ""}
+                              onChange={(e) => {
+                                setSelectedDefaultSiteId(e.target.value);
+                                setConfirmDefaultSite(false);
+                              }}
                               className="w-full rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
                             >
+                              <option value="">Choose an owned site</option>
                               {existingOwnSites.map((site) => (
                                 <option key={site.facilityId} value={site.facilityId}>
                                   {site.name} ({site.countryCode})
@@ -1071,48 +1118,220 @@ export function ImportExportModal({
                               ))}
                             </select>
                           )}
-                          <label className="flex items-center gap-2 cursor-pointer font-medium">
-                            <input
-                              type="checkbox"
-                              data-testid="confirm-default-site-checkbox"
-                              checked={confirmDefaultSite}
-                              onChange={(e) => setConfirmDefaultSite(e.target.checked)}
-                              className="accent-amber-600"
-                            />
-                            <span>
-                              {existingOwnSites.length === 0
-                                ? `Confirm creating default site "${organization.name} HQ" (approximate location)`
-                                : `Confirm connecting unmapped routes to ${resolvedDefaultSiteLabel}`}
-                            </span>
-                          </label>
+                          {needsDefaultSiteConfirmation && (
+                            <label className="flex items-center gap-2 cursor-pointer font-medium">
+                              <input
+                                type="checkbox"
+                                data-testid="confirm-default-site-checkbox"
+                                checked={confirmDefaultSite}
+                                onChange={(e) => setConfirmDefaultSite(e.target.checked)}
+                                className="accent-amber-600"
+                              />
+                              <span>Confirm creating "{organization.name} HQ" at an approximate location</span>
+                            </label>
+                          )}
                         </div>
                       )}
+                      {previewError && (
+                        <p role="status" className="text-[11px] text-[#B42318] dark:text-red-300">
+                          {previewError}
+                        </p>
+                      )}
+                      {previewSummary && (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                            <div
+                              data-testid="preview-create-count"
+                              className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/30 bg-[#E6F4EF] dark:bg-emerald-500/10 p-2"
+                            >
+                              <span className="block text-[#046C4E] dark:text-emerald-300 font-semibold">
+                                Will create
+                              </span>
+                              <span className="font-mono text-[#11181C] dark:text-slate-100">
+                                {previewSummary.createdFacilities} fac ·{" "}
+                                {previewSummary.createdLanes} lanes
+                              </span>
+                            </div>
+                            <div
+                              data-testid="preview-update-count"
+                              className="rounded-lg border border-sky-200 dark:border-sky-500/30 bg-sky-50 dark:bg-sky-500/10 p-2"
+                            >
+                              <span className="block text-sky-800 dark:text-sky-300 font-semibold">
+                                Will update
+                              </span>
+                              <span className="font-mono text-[#11181C] dark:text-slate-100">
+                                {previewSummary.updatedFacilities} fac ·{" "}
+                                {previewSummary.updatedLanes} lanes
+                              </span>
+                            </div>
+                            <div
+                              data-testid="preview-skip-count"
+                              className="rounded-lg border border-[#E2E5E1] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-900 p-2"
+                            >
+                              <span className="block text-[#59656C] dark:text-slate-400 font-semibold">
+                                Will skip
+                              </span>
+                              <span className="font-mono text-[#11181C] dark:text-slate-200">
+                                {previewSummary.skippedFacilities} fac ·{" "}
+                                {previewSummary.skippedLanes} lanes
+                              </span>
+                            </div>
+                            <div
+                              data-testid="preview-reject-count"
+                              className={`rounded-lg border p-2 ${
+                                previewSummary.rejectedRows > 0
+                                  ? "border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-950/40"
+                                  : "border-[#E2E5E1] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-900"
+                              }`}
+                            >
+                              <span
+                                className={`block font-semibold ${
+                                  previewSummary.rejectedRows > 0
+                                    ? "text-[#9A5B00] dark:text-amber-300"
+                                    : "text-[#59656C] dark:text-slate-400"
+                                }`}
+                              >
+                                Will reject
+                              </span>
+                              <span className="font-mono text-[#11181C] dark:text-slate-100">
+                                {previewSummary.rejectedRows} row
+                                {previewSummary.rejectedRows === 1 ? "" : "s"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {previewSummary.errors.length > 0 && (
+                            <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/40 p-2.5 space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-300">
+                                  <AlertTriangle className="h-3.5 w-3.5" />
+                                  <span>
+                                    {previewSummary.errors.length} row
+                                    {previewSummary.errors.length === 1
+                                      ? ""
+                                      : "s"}{" "}
+                                    will be rejected:
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  data-testid="preview-export-errors-btn"
+                                  onClick={() =>
+                                    handleExportErrorsCsv(previewSummary.errors)
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#E5BE6A] dark:border-amber-500/40 bg-white dark:bg-slate-900 hover:bg-[#FFFDF6] dark:hover:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-[#9A5B00] dark:text-amber-200 cursor-pointer"
+                                >
+                                  <Download className="h-3 w-3" />
+                                  <span>Export Errors (CSV)</span>
+                                </button>
+                              </div>
+                              <ul className="space-y-0.5 text-[11px] text-[#9A5B00] dark:text-amber-200/90 font-mono max-h-24 overflow-y-auto break-words">
+                                {previewSummary.errors.map((err, idx) => (
+                                  <li key={`${err.row}-${idx}`}>
+                                    Row {err.row} ({err.entity}
+                                    {err.field ? `.${err.field}` : ""}):{" "}
+                                    {err.message}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <pre className="overflow-x-auto text-[10px] font-mono text-[#59656C] dark:text-slate-400 leading-relaxed">
+                        {preview.previewLines.join("\n")}
+                      </pre>
                     </>
                   )}
                 </div>
               )}
 
               {importError && (
-                <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 p-3 text-xs text-[#B42318] dark:text-red-200">
+                <div
+                  role="alert"
+                  className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 p-3 text-xs text-[#B42318] dark:text-red-200 break-words"
+                >
                   {importError}
                 </div>
               )}
 
               {importResult && (
                 <div
-                  data-testid="import-success-summary"
+                  data-testid="import-result-panel"
                   className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 p-3.5 space-y-2.5"
                 >
                   <div className="flex items-center gap-2 text-xs font-semibold text-[#046C4E] dark:text-emerald-200">
                     <CheckCircle2 className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                     <span>
-                      Imported {importResult.createdFacilities} facilit
+                      Import complete: {importResult.createdFacilities} facilit
                       {importResult.createdFacilities === 1 ? "y" : "ies"} and{" "}
                       {importResult.createdLanes} lane
-                      {importResult.createdLanes === 1 ? "" : "s"}
+                      {importResult.createdLanes === 1 ? "" : "s"} created
+                      {importResult.updatedFacilities +
+                        importResult.updatedLanes >
+                      0
+                        ? `, ${importResult.updatedFacilities + importResult.updatedLanes} updated`
+                        : ""}
+                      {importResult.skippedFacilities +
+                        importResult.skippedLanes >
+                      0
+                        ? `, ${importResult.skippedFacilities + importResult.skippedLanes} unchanged skipped`
+                        : ""}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                    <div
+                      data-testid="result-create-count"
+                      className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/30 bg-white/80 dark:bg-slate-950/60 p-2"
+                    >
+                      <span className="block text-[#046C4E] dark:text-emerald-300 font-semibold">
+                        Created
+                      </span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-100">
+                        {importResult.createdFacilities} fac ·{" "}
+                        {importResult.createdLanes} lanes
+                      </span>
+                    </div>
+                    <div
+                      data-testid="result-update-count"
+                      className="rounded-lg border border-sky-200 dark:border-sky-500/30 bg-white/80 dark:bg-slate-950/60 p-2"
+                    >
+                      <span className="block text-sky-800 dark:text-sky-300 font-semibold">
+                        Updated
+                      </span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-100">
+                        {importResult.updatedFacilities} fac ·{" "}
+                        {importResult.updatedLanes} lanes
+                      </span>
+                    </div>
+                    <div
+                      data-testid="result-skip-count"
+                      className="rounded-lg border border-[#E2E5E1] dark:border-slate-700 bg-white/80 dark:bg-slate-950/60 p-2"
+                    >
+                      <span className="block text-[#59656C] dark:text-slate-400 font-semibold">
+                        Skipped
+                      </span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-200">
+                        {importResult.skippedFacilities} fac ·{" "}
+                        {importResult.skippedLanes} lanes
+                      </span>
+                    </div>
+                    <div
+                      data-testid="result-reject-count"
+                      className="rounded-lg border border-[#E2E5E1] dark:border-slate-700 bg-white/80 dark:bg-slate-950/60 p-2"
+                    >
+                      <span className="block text-[#9A5B00] dark:text-amber-300 font-semibold">
+                        Rejected
+                      </span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-100">
+                        {importResult.rejectedRows} row
+                        {importResult.rejectedRows === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div data-testid="import-success-summary" className="flex flex-wrap items-center gap-1.5 text-[11px]">
                     {importResult.createdOwnSites != null && importResult.createdOwnSites > 0 && (
                       <span className="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 text-[#046C4E] dark:text-emerald-300 font-medium">
                         {importResult.createdOwnSites} owned site{importResult.createdOwnSites === 1 ? "" : "s"}
@@ -1166,15 +1385,29 @@ export function ImportExportModal({
                     )}
                   </div>
                   {importResult.errors.length > 0 && (
-                    <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/40 p-2.5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-300">
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        <span>
-                          {importResult.errors.length} row issue
-                          {importResult.errors.length === 1 ? "" : "s"} skipped:
-                        </span>
+                    <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/40 p-2.5 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-300">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {importResult.errors.length} row issue
+                            {importResult.errors.length === 1 ? "" : "s"}{" "}
+                            rejected:
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="result-export-errors-btn"
+                          onClick={() =>
+                            handleExportErrorsCsv(importResult.errors)
+                          }
+                          className="inline-flex items-center gap-1 rounded-md border border-[#E5BE6A] dark:border-amber-500/40 bg-white dark:bg-slate-900 hover:bg-[#FFFDF6] dark:hover:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-[#9A5B00] dark:text-amber-200 cursor-pointer"
+                        >
+                          <Download className="h-3 w-3" />
+                          <span>Export Errors (CSV)</span>
+                        </button>
                       </div>
-                      <ul className="space-y-0.5 text-[11px] text-[#9A5B00] dark:text-amber-200/90 font-mono max-h-28 overflow-y-auto">
+                      <ul className="space-y-0.5 text-[11px] text-[#9A5B00] dark:text-amber-200/90 font-mono max-h-28 overflow-y-auto break-words">
                         {importResult.errors.map((err, idx) => (
                           <li key={`${err.row}-${idx}`}>
                             Row {err.row} ({err.entity}
@@ -1187,7 +1420,7 @@ export function ImportExportModal({
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E5E1] dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E2E5E1] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={onClose}
@@ -1201,9 +1434,7 @@ export function ImportExportModal({
                   onClick={handleRunImport}
                   disabled={
                     importing ||
-                    (!xlsxBase64 && !rawInput.trim()) ||
-                    preview?.format === "invalid" ||
-                    (needsDefaultSiteConfirmation && !confirmDefaultSite)
+                    !previewSummary
                   }
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer"
                 >
@@ -1333,6 +1564,15 @@ export function ImportExportModal({
                       {csrdPreview.csrdDisclosures.totalReportedTco2e} tCO2e
                     </span>
                   </div>
+                  {csrdPreview.analytics.esg.includesDemoData && (
+                    <p className="text-xs">Demo data included. For illustration only.</p>
+                  )}
+                  {periodExposure && (
+                    <p className="text-xs">
+                      Scope 3 activity window {exposure.windowStart} to {exposure.windowEndExclusive} (end excluded).
+                      Combined footprint includes annual Scope 1 and 2.
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                     <div className="rounded-lg bg-[#F9FAF8] dark:bg-slate-950 border border-[#E2E5E1] dark:border-slate-800 p-2">
                       <span className="block text-[#59656C] dark:text-slate-500">Scope 1/2</span>
@@ -1372,22 +1612,22 @@ export function ImportExportModal({
                       </span>
                     </div>
                   </div>
-                  {csrdPreview.financialExposure && (
+                  {exposure && (
                     <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-500/5 p-2.5 text-[11px] flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[#9A5B00] dark:text-amber-200">
-                        Financial Exposure ({csrdPreview.financialExposure.confidenceBadge})
+                        Financial Exposure ({exposure.confidenceBadge})
                       </span>
                       <span className="font-mono text-[#11181C] dark:text-slate-200">
-                        Base EAL:{" "}
-                        {csrdPreview.financialExposure.baseEur !== null
-                          ? `€${Math.round(csrdPreview.financialExposure.baseEur).toLocaleString("en-US")}/yr`
+                        {periodExposure ? "Base period loss" : "Base EAL"}:{" "}
+                        {exposure.baseEur !== null
+                          ? `€${Math.round(exposure.baseEur).toLocaleString("en-US")}${periodExposure ? "" : "/yr"}`
                           : "Unpriced"}{" "}
                         · VaR p90:{" "}
-                        {csrdPreview.financialExposure.varP90Eur !== null
-                          ? `€${Math.round(csrdPreview.financialExposure.varP90Eur).toLocaleString("en-US")}`
+                        {exposure.varP90Eur !== null
+                          ? `€${Math.round(exposure.varP90Eur).toLocaleString("en-US")}`
                           : "—"}
-                        {csrdPreview.financialExposure.renewalCliffCount > 0
-                          ? ` · ${csrdPreview.financialExposure.renewalCliffCount} renewal cliff(s)`
+                        {exposure.renewalCliffCount > 0
+                          ? ` · ${exposure.renewalCliffCount} renewal cliff(s)`
                           : ""}
                       </span>
                     </div>
