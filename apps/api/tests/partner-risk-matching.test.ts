@@ -26,7 +26,7 @@ const signal = RiskSignalSchema.parse({ signalId: "private-event", title: "Disru
   polygonWkt: "POLYGON ((113 22, 115 22, 115 23, 113 23, 113 22))" });
 
 describe("hidden upstream risk matching (#38)", () => {
-  it.each(["climate plus lane sanctions", "polygon sanctions", "corridor sanctions", "unrelated event", "targeted Baltic sanctions"])("propagates %s without leaking private topology", async scenario => {
+  it.each(["climate plus lane sanctions", "polygon sanctions", "corridor sanctions", "unrelated event", "targeted Baltic sanctions", "explicit Baltic demo preview"])("propagates %s without leaking private topology", async scenario => {
     const authRepo = new InMemoryAuthRepository();
     const workspaceRepo = new InMemoryWorkspaceRepository();
     const riskSignalRepo = new InMemoryRiskSignalRepository([]);
@@ -40,6 +40,8 @@ describe("hidden upstream risk matching (#38)", () => {
     const buyer = WorkspaceNetworkResponseSchema.parse({ facilities: [own(1, buyerOrg), tier1], lanes: [buyerLane], products: [], inputs: [] });
     const upstream = scenario === "targeted Baltic sanctions"
       ? { ...secret, countryCode: "FI", lat: 60.2, lng: 24.9 }
+      : scenario === "explicit Baltic demo preview"
+        ? { ...secret, countryCode: "LV", lat: 56.9, lng: 24.1 }
       : secret;
     const partner = WorkspaceNetworkResponseSchema.parse({ facilities: [own(3, partnerOrg), upstream], lanes: [upstreamLane], products: [], inputs: [] });
     vi.spyOn(workspaceRepo, "getNetwork").mockImplementation(async org => org === buyerOrg ? buyer : partner);
@@ -54,9 +56,16 @@ describe("hidden upstream risk matching (#38)", () => {
       ...(scenario === "climate plus lane sanctions" ? { kind: "CLIMATE" as const, severity: "YELLOW" as const } : {}),
       ...(scenario === "corridor sanctions" ? { polygonWkt: "POLYGON EMPTY", affectedChokepoints: ["SUEZ_CANAL" as const] } : {}),
       ...(scenario === "unrelated event" ? { polygonWkt: "POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0))" } : {}),
-      ...(scenario === "targeted Baltic sanctions" ? DEMO_RISK_SIGNALS[0] : {}),
+      ...(scenario.endsWith("Baltic sanctions") || scenario === "explicit Baltic demo preview" ? DEMO_RISK_SIGNALS[0] : {}),
     });
-    const summary = AnalyticsSummarySchema.parse(await repo.getSummary(buyerOrg));
+    const defaultSummary = await repo.getSummary(buyerOrg);
+    if (scenario === "explicit Baltic demo preview") {
+      expect(defaultSummary.financialRisk?.baseEur).toBe(baseline.financialRisk?.baseEur);
+      expect(defaultSummary.alerts.filter((a) => a.category === "SECONDARY_SANCTION")).toEqual([]);
+    }
+    const summary = AnalyticsSummarySchema.parse(scenario === "explicit Baltic demo preview"
+      ? await repo.getSummary(buyerOrg, undefined, undefined, undefined, { includeDemoSignals: true })
+      : defaultSummary);
     const sanctions = summary.alerts.filter(a => a.category === "SECONDARY_SANCTION");
     if (scenario === "unrelated event" || scenario === "targeted Baltic sanctions") {
       expect(sanctions).toHaveLength(0);

@@ -443,7 +443,8 @@ describe("Issues #106, #111, #112: Signal provenance, demo exclusion, Period Win
 
     expect(periodHtml).toContain("Expected Period Loss");
     expect(periodHtml).not.toContain("Expected Annual Loss");
-    expect(periodHtml).toContain("Period Carbon Footprint");
+    expect(periodHtml).toContain("Combined Carbon Footprint");
+    expect(periodHtml).toContain("Scope 3 activity (Next 90d) · Scope 1+2 annual");
     expect(periodHtml).toContain("Base Loss:");
     expect(periodHtml).toContain("whitespace-nowrap");
     // Only 1 InfoTooltip button inside the Expected Period Loss card

@@ -1,3 +1,10 @@
+import {
+  AlertNotificationPreferenceSchema,
+  AnalyticsSummarySchema,
+  ExecutiveReportSchema,
+  RiskSignalSchema,
+  WorkspaceNetworkResponseSchema,
+} from "@kulgo/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../src/app.js";
 import { ArcadeDbRiskSignalRepository, DEMO_RISK_SIGNALS } from "../src/analytics/risk-signals.js";
@@ -61,6 +68,27 @@ describe("database risk signals", () => {
     expect(await repo.ensureDemoSignals()).toHaveLength(2);
   });
 
+  it("preserves external provenance for legacy feed records without URLs", async () => {
+    const db = database();
+    const { sourceType: _sourceType, ...legacy } = DEMO_RISK_SIGNALS[0]!;
+    const cases = [
+      { signalId: "gdacs-fl-synthetic", expected: "EXTERNAL" },
+      { signalId: "usgs-synthetic", expected: "EXTERNAL" },
+      { signalId: "portwatch-synthetic", expected: "EXTERNAL" },
+      { signalId: "meteoalarm-ee-synthetic", expected: "EXTERNAL" },
+      { signalId: "sig-s2-synthetic", expected: "EXTERNAL" },
+      { signalId: "legacy-linked", sourceUrls: ["https://example.com/notice"], expected: "EXTERNAL" },
+      { signalId: "legacy-manual", expected: "MANUAL" },
+      { signalId: legacy.signalId, expected: "DEMO" },
+    ];
+    for (const { expected: _expected, ...row } of cases) {
+      await db.command("sql", "CREATE VERTEX RiskSignal", { ...legacy, ...row });
+    }
+    const signals = await new ArcadeDbRiskSignalRepository(db).listActive();
+    expect(signals.map(({ signalId, sourceType }) => [signalId, sourceType]))
+      .toEqual(cases.map(({ signalId, expected }) => [signalId, expected]));
+  });
+
   it("does not dispatch demo alerts on empty or fully expired production feeds", async () => {
     const orgId = "11111111-1111-4111-8111-111111111111";
     const riskSignalRepo = new ArcadeDbRiskSignalRepository(database());
@@ -114,10 +142,57 @@ function extractCookie(res: Response): string {
 }
 
 describe("Issue #106 & #111 — Demo signal isolation, opt-in, export exclusion, and Period Window recalculation", () => {
+  it("allows explicit member preview on a fresh catalog without turning on the organization preference", async () => {
+    const app = createTestApp();
+    const post = (path: string, body: object, cookie?: string) =>
+      app.request(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+        body: JSON.stringify(body),
+      });
+    const owner = await post("/api/v1/auth/register", {
+      email: "owner-preview@example.com", password: "SyntheticPreviewOwner2026!",
+      organizationName: "Preview Workshop", countryCode: "EE", sector: "Electronics",
+    });
+    expect(owner.status).toBe(201);
+    const ownerCookie = extractCookie(owner);
+    const member = { email: "member-preview@example.com", password: "SyntheticPreviewMember2026!" };
+    expect((await post("/api/v1/auth/members", { ...member, role: "MEMBER" }, ownerCookie)).status)
+      .toBe(201);
+    const login = await post("/api/v1/auth/login", member);
+    expect(login.status).toBe(200);
+    const memberCookie = extractCookie(login);
+    const get = async (path: string, cookie = memberCookie) => {
+      const response = await app.request(`/api/v1/${path}`, { headers: { Cookie: cookie } });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const demoIds = DEMO_RISK_SIGNALS.map((signal) => signal.signalId);
+    const readFeedSignals = (feed: unknown) =>
+      RiskSignalSchema.array().parse((feed as { signals: unknown }).signals);
+    expect(WorkspaceNetworkResponseSchema.parse(await get("workspace/network")).riskSignals).toEqual([]);
+    const network = WorkspaceNetworkResponseSchema.parse(await get("workspace/network?includeDemoSignals=true"));
+    const summary = AnalyticsSummarySchema.parse(await get("analytics/summary?includeDemoSignals=true"));
+    const feed = readFeedSignals(await get("alerts/feed?includeDemoSignals=true"));
+    for (const signals of [network.riskSignals, summary.riskSignals, feed]) {
+      expect(signals.map((signal) => signal.signalId)).toEqual(demoIds);
+    }
+
+    const seed = await post("/api/v1/workspace/seed-demo", {}, memberCookie);
+    expect(seed.status).toBe(201);
+    expect(WorkspaceNetworkResponseSchema.parse(await seed.json()).riskSignals).toHaveLength(2);
+    const storedPreference = AlertNotificationPreferenceSchema.parse(await get("alerts/preferences", ownerCookie));
+    expect(storedPreference.includeDemoSignals).toBe(false);
+    expect(readFeedSignals(await get("alerts/feed", ownerCookie))).toEqual([]);
+    const report = ExecutiveReportSchema.parse(await get("analytics/report", ownerCookie));
+    expect(report.analytics.riskSignals).toEqual([]);
+    expect(report.analytics.esg.includesDemoData).toBe(true);
+  });
+
   it("never surfaces demo signals to fresh non-demo workspaces even after another org seeds demo, and excludes demo entries from operational exports by default", async () => {
     const app = createTestApp();
 
-    // Org 1 seeds demo workspace (which populates DEMO_RISK_SIGNALS in the shared repo)
+    // Org 1 seeds demo workspace.
     const demoReg = await app.request("/api/v1/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -208,7 +283,7 @@ describe("Issue #106 & #111 — Demo signal isolation, opt-in, export exclusion,
 
     // Operational executive report export STILL excludes demo signals by default even when opted in
     const defaultReport = (await (
-      await app.request("/api/v1/analytics/report", { headers: { Cookie: demoCookie } })
+      await app.request("/api/v1/analytics/report", { headers: { Cookie: freshCookie } })
     ).json()) as { analytics: { riskSignals: Array<{ sourceType: string }> } };
     expect(
       defaultReport.analytics.riskSignals.some((s) => s.sourceType === "DEMO"),
@@ -217,7 +292,7 @@ describe("Issue #106 & #111 — Demo signal isolation, opt-in, export exclusion,
     // Explicitly passing ?includeDemoSignals=true includes them in the export
     const optInReport = (await (
       await app.request("/api/v1/analytics/report?includeDemoSignals=true", {
-        headers: { Cookie: demoCookie },
+        headers: { Cookie: freshCookie },
       })
     ).json()) as { analytics: { riskSignals: Array<{ sourceType: string }> } };
     expect(

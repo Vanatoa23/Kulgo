@@ -165,7 +165,7 @@ export function createAnalyticsRoutes({
       });
 
       if (parsedQuery.data.format === "csv") {
-        const csv = formatEsgLedgerCsv(validated.entries);
+        const csv = formatEsgLedgerCsv(validated.entries, validated.includesDemoData);
         return new Response(csv, {
           status: 200,
           headers: {

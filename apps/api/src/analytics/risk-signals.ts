@@ -60,7 +60,12 @@ export function filterRiskSignalsByDemoOptIn(
   includeDemoSignals: boolean,
 ): RiskSignal[] {
   if (includeDemoSignals) {
-    return [...signals];
+    // Built-in samples are available to previews even on an empty catalog.
+    const storedIds = new Set(signals.map((signal) => signal.signalId));
+    return [
+      ...signals,
+      ...DEMO_RISK_SIGNALS.filter((signal) => !storedIds.has(signal.signalId)),
+    ];
   }
   return signals.filter((signal) => !isDemoRiskSignal(signal));
 }
@@ -92,14 +97,13 @@ function mapRiskSignalRow(row: Record<string, unknown>): RiskSignal {
     : undefined;
   const sourceUrls = Array.isArray(row.sourceUrls) ? row.sourceUrls : [];
   const rawSignalId = typeof row.signalId === "string" ? row.signalId : "";
+  const knownFeed = /^(gdacs|usgs|portwatch|meteoalarm|sig-s2)-/.test(rawSignalId);
   const inferredSourceType =
-    row.sourceType === "DEMO" ||
-    row.sourceType === "MANUAL" ||
-    row.sourceType === "EXTERNAL"
-      ? row.sourceType
-      : DEMO_RISK_SIGNAL_IDS.has(rawSignalId)
-        ? "DEMO"
-        : sourceUrls.length > 0
+    DEMO_RISK_SIGNAL_IDS.has(rawSignalId)
+      ? "DEMO"
+      : row.sourceType === "DEMO" || row.sourceType === "MANUAL" || row.sourceType === "EXTERNAL"
+        ? row.sourceType
+        : knownFeed || sourceUrls.length > 0 || (evidenceQuotes?.length ?? 0) > 0
           ? "EXTERNAL"
           : "MANUAL";
 

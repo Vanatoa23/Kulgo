@@ -152,6 +152,14 @@ export function App() {
     () => resolvePeriodWindowBounds(periodWindowPreset),
     [periodWindowPreset],
   );
+  const financialWindow = useMemo(
+    () => ({
+      viewMode: financialViewMode,
+      windowStart: financialViewMode === "PERIOD_WINDOW" ? periodWindowBounds.windowStart : undefined,
+      windowEndExclusive: financialViewMode === "PERIOD_WINDOW" ? periodWindowBounds.windowEndExclusive : undefined,
+    }),
+    [financialViewMode, periodWindowBounds],
+  );
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [simulatorOpen, setSimulatorOpen] = useState(false);
@@ -220,14 +228,36 @@ export function App() {
   const alertGuard = useMemo(() => createRequestGuard(), []);
   const declarationsGuard = useMemo(() => createRequestGuard(), []);
 
-  // Sync browser Back/Forward with activePage
+  const settingsNavigationGuard = useMemo(() => createRequestGuard(), []);
+  const [settingsHydrating, setSettingsHydrating] = useState(false);
+
+  const selectPage = useCallback((page: AppPage) => {
+    const navigationTicket = settingsNavigationGuard.begin();
+    setActivePage(page);
+    setSettingsHydrating(page === "settings");
+    if (page !== "settings") return;
+
+    const sessionTicket = sessionGuard.capture();
+    void getMe()
+      .then((fresh) => {
+        if (navigationTicket.isCurrent() && sessionTicket.isCurrent()) {
+          setSession(fresh);
+        }
+      })
+      .catch(() => {
+        // The current session profile is available if refresh fails.
+      })
+      .finally(() => {
+        if (navigationTicket.isCurrent()) setSettingsHydrating(false);
+      });
+  }, [sessionGuard, settingsNavigationGuard]);
+
+  // Sync browser Back/Forward with activePage.
   useEffect(() => {
-    const onPopState = () => {
-      setActivePage(readPageFromLocation());
-    };
+    const onPopState = () => selectPage(readPageFromLocation());
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+  }, [selectPage]);
 
   const navCollapsedBeforeInspectorRef = useRef<boolean | null>(null);
   const navCollapsedRef = useRef(navCollapsed);
@@ -275,9 +305,10 @@ export function App() {
 
   const navigateToPage = useCallback((page: AppPage) => {
     setAlertsDrawerOpen(false);
-    setActivePage(page);
+    if (page === activePage) return;
     writePageToLocation(page);
-  }, []);
+    selectPage(page);
+  }, [activePage, selectPage]);
 
   const loadWorkspaceNetwork = useCallback(
     async (shouldFit: boolean): Promise<boolean> => {
@@ -387,13 +418,7 @@ export function App() {
         const summary = await getAnalyticsSummary({
           productId: activeProductId ?? undefined,
           inputId: activeInputId ?? undefined,
-          viewMode: financialViewMode,
-          ...(financialViewMode === "PERIOD_WINDOW"
-            ? {
-                windowStart: periodWindowBounds.windowStart,
-                windowEndExclusive: periodWindowBounds.windowEndExclusive,
-              }
-            : {}),
+          ...financialWindow,
         });
         if (!active) return;
         setAnalytics(summary);
@@ -410,7 +435,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [session, network, activeProductId, activeInputId, financialViewMode, periodWindowBounds]);
+  }, [session, network, activeProductId, activeInputId, financialWindow]);
 
   const refreshAlertFeed = useCallback(
     async (explicitIncludeDemo?: boolean) => {
@@ -1182,16 +1207,8 @@ export function App() {
                 PERIOD_WINDOW_PRESETS.find((p) => p.id === periodWindowPreset)
                   ?.shortLabel
               }
-              windowStart={
-                financialViewMode === "PERIOD_WINDOW"
-                  ? periodWindowBounds.windowStart
-                  : undefined
-              }
-              windowEndExclusive={
-                financialViewMode === "PERIOD_WINDOW"
-                  ? periodWindowBounds.windowEndExclusive
-                  : undefined
-              }
+              windowStart={financialWindow.windowStart}
+              windowEndExclusive={financialWindow.windowEndExclusive}
               activeRedDisruptions={unreadRedCount}
               activeAmberDisruptions={unreadAmberCount}
               demoMatchedDisruptions={countDemoMatchedAlerts(alertFeed)}
@@ -1211,15 +1228,19 @@ export function App() {
 
           {/* PAGE 4: User & Organization Settings */}
           {activePage === "settings" && (
-            <SettingsPage
-              currentUser={session.user}
-              organization={session.organization}
-              onUpdated={(updatedOrg) => {
-                setSession((prev) =>
-                  prev ? { ...prev, organization: updatedOrg } : prev,
-                );
-              }}
-            />
+            settingsHydrating ? (
+              <p role="status" className="p-4 text-sm">Loading organization settings…</p>
+            ) : (
+              <SettingsPage
+                currentUser={session.user}
+                organization={session.organization}
+                onUpdated={(updatedOrg) => {
+                  setSession((prev) =>
+                    prev ? { ...prev, organization: updatedOrg } : prev,
+                  );
+                }}
+              />
+            )
           )}
 
           {/* Live Alerts Slide-Over Drawer (triggered by TopContextBar Alert Bell) */}
@@ -1345,6 +1366,7 @@ export function App() {
         organization={session.organization}
         activeProductId={activeProductId}
         activeInputId={activeInputId}
+        financialWindow={financialWindow}
         onClose={() => setImportExportOpen(false)}
         onImported={() => {
           void loadWorkspaceNetwork(true);

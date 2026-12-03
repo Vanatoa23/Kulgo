@@ -667,6 +667,7 @@ export type BulkImportFacilityRow = z.infer<typeof BulkImportFacilityRowSchema>;
 
 export const BulkImportLaneRowSchema = z.object({
   laneId: z.string().uuid().optional(),
+  refKey: z.string().trim().min(1).max(100).optional(),
   fromFacilityId: z.string().uuid().optional(),
   toFacilityId: z.string().uuid().optional(),
   fromFacilityRef: z.string().trim().min(1).max(160).optional(),
@@ -708,6 +709,7 @@ export const BulkImportJsonRequestSchema = z.object({
   lanes: z.array(z.unknown()).max(1000).optional(),
   csv: z.string().min(1).max(2_000_000).optional(),
   xlsxBase64: z.string().min(1).max(3_000_000).optional(),
+  dryRun: z.boolean().optional(),
 });
 export type BulkImportJsonRequest = z.infer<typeof BulkImportJsonRequestSchema>;
 
@@ -717,6 +719,10 @@ export const BulkImportErrorSchema = z
     entity: z.enum(["PRODUCT", "INPUT", "FACILITY", "LANE", "ROW"]),
     field: z.string().optional(),
     message: z.string().min(1),
+    retryFacilityIds: z.object({
+      from: z.string().uuid().optional(),
+      to: z.string().uuid().optional(),
+    }).optional(),
   })
   .strict();
 export type BulkImportError = z.infer<typeof BulkImportErrorSchema>;
@@ -725,6 +731,12 @@ export const BulkImportSummarySchema = z
   .object({
     createdFacilities: z.number().int().nonnegative(),
     createdLanes: z.number().int().nonnegative(),
+    updatedFacilities: z.number().int().nonnegative().default(0),
+    updatedLanes: z.number().int().nonnegative().default(0),
+    skippedFacilities: z.number().int().nonnegative().default(0),
+    skippedLanes: z.number().int().nonnegative().default(0),
+    rejectedRows: z.number().int().nonnegative().default(0),
+    dryRun: z.boolean().default(false),
     errors: z.array(BulkImportErrorSchema),
   })
   .strict();

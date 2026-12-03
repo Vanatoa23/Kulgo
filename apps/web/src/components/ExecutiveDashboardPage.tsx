@@ -25,7 +25,10 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { exportEsgLedgerCsv, getExecutiveReport } from "../lib/api.js";
-import { downloadEsgExecutiveSummaryPdf } from "../lib/esgPdfExport.js";
+import {
+  downloadEsgExecutiveSummaryPdf,
+  type PdfExportAudience,
+} from "../lib/esgPdfExport.js";
 import {
   formatAttributionMethod,
   formatCompliancePackLabel,
@@ -112,12 +115,16 @@ export function ExecutiveDashboardPage({
       : {}),
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = (audience: PdfExportAudience) => {
     setExportMenuOpen(false);
     if (!analytics) return;
     setExportError(null);
-    downloadEsgExecutiveSummaryPdf(organization, analytics);
-    setExportNotice("Board / Bank-Ready PDF Executive Summary downloaded.");
+    downloadEsgExecutiveSummaryPdf(organization, analytics, audience);
+    setExportNotice(
+      audience === "INTERNAL_NAMED"
+        ? "Internal (Named) ESG Executive Summary PDF downloaded."
+        : "External (Redacted) ESG Executive Summary PDF downloaded.",
+    );
   };
 
   const handleDownloadCsv = async () => {
@@ -276,21 +283,46 @@ export function ExecutiveDashboardPage({
                   data-testid="export-reports-menu"
                   className="absolute right-0 mt-2 w-72 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
                 >
+                  <div className="px-3 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#59656C] dark:text-slate-400">
+                    ESG Executive Summary PDF (Choose Audience)
+                  </div>
                   <button
                     type="button"
                     role="menuitem"
-                    disabled={!analytics}
-                    onClick={handleDownloadPdf}
+                    data-testid="export-pdf-internal-btn"
+                    disabled={!analytics || loading}
+                    onClick={() => handleDownloadPdf("INTERNAL_NAMED")}
+                    className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[#11181C] dark:text-slate-200 hover:bg-[#ECEEEB] dark:hover:bg-slate-800/80 disabled:opacity-40 cursor-pointer"
+                  >
+                    <FileText className="h-4 w-4 text-[#9A5B00] dark:text-amber-400 shrink-0" />
+                    <div>
+                      <div className="font-semibold">
+                        ESG Executive Summary PDF — Internal (Named)
+                      </div>
+                      <div className="text-[10px] text-[#59656C] dark:text-slate-400">
+                        Includes Tier-1 supplier names · Internal use only
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="export-pdf-external-btn"
+                    disabled={!analytics || loading}
+                    onClick={() => handleDownloadPdf("EXTERNAL_REDACTED")}
                     className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[#11181C] dark:text-slate-200 hover:bg-[#ECEEEB] dark:hover:bg-slate-800/80 disabled:opacity-40 cursor-pointer"
                   >
                     <FileText className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                     <div>
-                      <div className="font-semibold">Board / Bank-Ready PDF</div>
+                      <div className="font-semibold">
+                        ESG Executive Summary PDF — External (Redacted)
+                      </div>
                       <div className="text-[10px] text-[#59656C] dark:text-slate-400">
-                        Executive ESG &amp; Resilience Summary
+                        Tier-1 supplier names omitted · Safe for banks &amp; external sharing
                       </div>
                     </div>
                   </button>
+                  <div className="my-1 border-t border-[#E2E5E1] dark:border-slate-800" />
                   <button
                     type="button"
                     role="menuitem"
@@ -343,6 +375,11 @@ export function ExecutiveDashboardPage({
           </div>
         </div>
 
+        {analytics?.esg.includesDemoData && (
+          <p className="text-sm text-amber-800 dark:text-amber-200">
+            Includes sample scenario data. Use these results for illustration only.
+          </p>
+        )}
         {exportNotice && (
           <div className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 px-3.5 py-2 text-xs text-[#046C4E] dark:text-emerald-200 flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -476,7 +513,7 @@ export function ExecutiveDashboardPage({
               <span className="font-medium uppercase tracking-wider flex items-center gap-1.5 min-w-0">
                 <Leaf className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                 <span className="truncate">
-                  {isPeriodWindow ? "Period Carbon Footprint" : "Total Carbon Footprint"}
+                  {isPeriodWindow ? "Combined Carbon Footprint" : "Total Carbon Footprint"}
                 </span>
               </span>
               {esg?.weightedPcafScore != null && (
@@ -502,7 +539,7 @@ export function ExecutiveDashboardPage({
             </div>
             <div className="text-[11px] text-[#59656C] dark:text-slate-400">
               {isPeriodWindow
-                ? `Scope 3 pro-rated (${shortWindow}) · Scope 1+2 annual`
+                ? `Scope 3 activity (${shortWindow}) · Scope 1+2 annual`
                 : "Scope 1+2+3 (GHG Protocol Cat 1 & 4)"}
             </div>
           </div>
@@ -825,13 +862,13 @@ export function ExecutiveDashboardPage({
                   <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
                     <div className="text-[#59656C] dark:text-slate-400">Scope 1 (Direct)</div>
                     <div className="text-lg font-mono font-bold text-[#11181C] dark:text-white mt-1">
-                      {formatTco2e(esg.scope1Tco2e)}
+                      {esg.scope1Reported === false ? "Not reported" : formatTco2e(esg.scope1Tco2e)}
                     </div>
                   </div>
                   <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
                     <div className="text-[#59656C] dark:text-slate-400">Scope 2 (Location)</div>
                     <div className="text-lg font-mono font-bold text-[#11181C] dark:text-white mt-1">
-                      {formatTco2e(esg.scope2Tco2e)}
+                      {esg.scope2LocationReported === false ? "Not reported" : formatTco2e(esg.scope2Tco2e)}
                     </div>
                   </div>
                   <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">

@@ -1085,14 +1085,14 @@ describe("Alert Scoping (#92) & Period Window Pro-Rating (#89)", () => {
     expect(emptyFeed.laneMatches).toEqual([]);
     expect(emptyFeed.partnerRegionAlerts).toEqual([]);
 
-    // Now seed Estonia Product X demo and verify matching RED & YELLOW alerts surface
+    // Load the example network and explicitly preview matching RED and YELLOW alerts.
     const seedRes = await app.request("/api/v1/workspace/seed-demo", {
       method: "POST",
       headers: { Cookie: cookie },
     });
     expect(seedRes.status).toBe(201);
 
-    const demoFeedRes = await app.request("/api/v1/alerts/feed", {
+    const demoFeedRes = await app.request("/api/v1/alerts/feed?includeDemoSignals=true", {
       headers: { Cookie: cookie },
     });
     expect(demoFeedRes.status).toBe(200);
