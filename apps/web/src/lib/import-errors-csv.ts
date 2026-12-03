@@ -100,17 +100,19 @@ export function buildImportErrorsCsv(
 ): string {
   const sourceMatrix = sourceCsv ? parseCsvForErrorExport(sourceCsv) : [];
   const sourceHeaders = sourceMatrix.length >= 1 ? sourceMatrix[0]! : [];
-  const hasSourceColumns = sourceHeaders.length > 0;
-
   const errorHeaders = [
     "errorRow",
     "errorEntity",
     "errorField",
     "errorMessage",
   ];
-  const headers = hasSourceColumns
-    ? [...errorHeaders, ...sourceHeaders]
-    : errorHeaders;
+  const normalizeHeader = (header: string) => header.trim().toLowerCase().replace(/[\s_-]+/g, "");
+  const diagnosticKeys = new Set(errorHeaders.map(normalizeHeader));
+  const sourceColumns = sourceHeaders
+    .map((header, index) => ({ header, index, key: normalizeHeader(header) }))
+    .filter(({ key }) => !diagnosticKeys.has(key));
+  const sourceKeys = sourceColumns.map(({ key }) => key);
+  const headers = [...errorHeaders, ...sourceColumns.map(({ header }) => header)];
 
   const lines: string[] = [headers.map(escapeCsvCell).join(",")];
 
@@ -121,14 +123,23 @@ export function buildImportErrorsCsv(
       err.field ?? "",
       err.message,
     ];
-    if (hasSourceColumns) {
-      const sourceRow =
-        err.row >= 2 && err.row <= sourceMatrix.length
-          ? sourceMatrix[err.row - 1]!
-          : [];
-      for (let col = 0; col < sourceHeaders.length; col += 1) {
-        baseCells.push(sourceRow[col] ?? "");
+    if (sourceColumns.length > 0) {
+      const sourceRow = err.row >= 2 ? (sourceMatrix[err.row - 1] ?? []) : [];
+      const cells = sourceColumns.map(({ index }) => sourceRow[index] ?? "");
+      for (const endpoint of ["from", "to"] as const) {
+        const facilityId = err.retryFacilityIds?.[endpoint];
+        if (!facilityId) continue;
+
+        // Match the importer's precedence and leave unresolved cells editable.
+        for (const suffix of ["facilityid", "facilityref", "facility"]) {
+          const index = sourceKeys.lastIndexOf(endpoint + suffix);
+          if (index >= 0 && cells[index]?.trim()) {
+            cells[index] = facilityId;
+            break;
+          }
+        }
       }
+      baseCells.push(...cells);
     }
     lines.push(baseCells.map(escapeCsvCell).join(","));
   }

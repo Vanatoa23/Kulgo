@@ -714,6 +714,10 @@ export const BulkImportErrorSchema = z
     entity: z.enum(["PRODUCT", "INPUT", "FACILITY", "LANE", "ROW"]),
     field: z.string().optional(),
     message: z.string().min(1),
+    retryFacilityIds: z.object({
+      from: z.string().uuid().optional(),
+      to: z.string().uuid().optional(),
+    }).optional(),
   })
   .strict();
 export type BulkImportError = z.infer<typeof BulkImportErrorSchema>;

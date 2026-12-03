@@ -22,19 +22,14 @@ const PARTIAL_FAILURE_CSV = [
 
 const VALID_ONLY_CSV = [CSV_HEADER, ...BASE_ROWS].join("\n");
 
-const FIXED_FULL_CSV = [
-  CSV_HEADER,
-  ...BASE_ROWS,
-  "LANE,,,,,,,,,,,sup-se,hq-ee,Backup Gaskets,ROAD,100,80,TONNES,95000,GREEN",
-].join("\n");
-
 test.describe("Issue #103 — Idempotent CSV Import & Error Export Regression", () => {
-  test("partial-failure CSV import, error CSV export, unchanged retry preserves Dashboard metrics, and corrected resubmission adds only the fixed lane", async ({
+  test("retries the downloaded failed row alone and preserves metrics for unchanged rows", async ({
     page,
   }) => {
     const suffix = Date.now();
     const email = `e2e-csv-retry-${suffix}@estonia-mfg.ee`;
 
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:)/, (route) => route.abort());
     await page.goto("/");
 
     // 1. Register a fresh organization workspace
@@ -124,7 +119,7 @@ test.describe("Issue #103 — Idempotent CSV Import & Error Export Regression", 
       ]);
       return {
         network: (await netRes.json()) as {
-          facilities: unknown[];
+          facilities: Array<{ facilityId: string; name: string }>;
           lanes: unknown[];
         },
         analytics: (await analyticsRes.json()) as {
@@ -136,6 +131,10 @@ test.describe("Issue #103 — Idempotent CSV Import & Error Export Regression", 
     });
     expect(baseline.network.facilities).toHaveLength(3);
     expect(baseline.network.lanes).toHaveLength(4);
+    const hq = baseline.network.facilities.find((f) => f.name === "Tallinn Main Assembly")!;
+    const supplier = baseline.network.facilities.find((f) => f.name === "Gothenburg Polymer Works")!;
+    expect(exportedErrorCsv.trim().split("\n")).toHaveLength(2);
+    expect(exportedErrorCsv).toContain(`,unknown-supplier,${hq.facilityId},Backup Gaskets,`);
 
     // 4. Re-upload the same valid rows (bad row removed) -> 0 created, 0 updated, all skipped
     await page.getByTestId("nav-hub").click();
@@ -209,18 +208,26 @@ test.describe("Issue #103 — Idempotent CSV Import & Error Export Regression", 
       baseline.analytics.financialRisk?.baseEur,
     );
 
-    // 5. Fix the rejected row and resubmit the full CSV -> only 1 new lane created (total 5)
+    // Fix the unresolved endpoint in the downloaded file and upload only that file.
     await page.getByTestId("nav-hub").click();
     await page.getByTestId("hub-import-suppliers-btn").click();
     await expect(dialog).toBeVisible();
-    await dialog.locator("textarea").fill(FIXED_FULL_CSV);
+    const correctedErrorCsv = exportedErrorCsv.replace(
+      `,unknown-supplier,${hq.facilityId},`,
+      `,${supplier.facilityId},${hq.facilityId},`,
+    );
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: download.suggestedFilename(),
+      mimeType: "text/csv",
+      buffer: Buffer.from(correctedErrorCsv, "utf8"),
+    });
 
     await expect(dialog.getByTestId("preview-create-count")).toContainText(
       "0 fac · 1 lanes",
       { timeout: 10_000 },
     );
     await expect(dialog.getByTestId("preview-skip-count")).toContainText(
-      "3 fac · 4 lanes",
+      "0 fac · 0 lanes",
     );
     await expect(dialog.getByTestId("preview-reject-count")).toContainText(
       "0 rows",
@@ -234,7 +241,7 @@ test.describe("Issue #103 — Idempotent CSV Import & Error Export Regression", 
       { timeout: 10_000 },
     );
     await expect(dialog.getByTestId("result-skip-count")).toContainText(
-      "3 fac · 4 lanes",
+      "0 fac · 0 lanes",
     );
 
     const afterFix = await page.evaluate(async () => {
@@ -243,10 +250,14 @@ test.describe("Issue #103 — Idempotent CSV Import & Error Export Regression", 
       });
       return (await netRes.json()) as {
         facilities: unknown[];
-        lanes: unknown[];
+        lanes: Array<{ materialCategory: string; fromFacilityId: string; toFacilityId: string }>;
       };
     });
     expect(afterFix.facilities).toHaveLength(3);
     expect(afterFix.lanes).toHaveLength(5);
+    expect(afterFix.lanes.find((lane) => lane.materialCategory === "Backup Gaskets")).toMatchObject({
+      fromFacilityId: supplier.facilityId,
+      toFacilityId: hq.facilityId,
+    });
   });
 });

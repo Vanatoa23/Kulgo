@@ -9,6 +9,7 @@ import {
   resolveFacilityRole,
   resolveLaneDirection,
   type BulkImportError,
+  type BulkImportLaneRow,
   type BulkImportSummary,
   type CreateFacilityInput,
   type CreateSupplyLaneInput,
@@ -22,6 +23,10 @@ import {
   type WorkspaceNetworkResponse,
 } from "@kulgo/shared";
 import {
+  computeLaneMetrics,
+  normalizeFacilityRoleAndOwn,
+  resolveUpdatedFacilityRoleAndOwn,
+  resolveUpdatedLaneMetrics,
   WorkspaceValidationError,
   type WorkspaceRepository,
 } from "./repository.js";
@@ -500,18 +505,9 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
         record.fromfacilityref || record.fromfacility || undefined;
       const toRef = record.tofacilityref || record.tofacility || undefined;
       const pcfVerified = parseOptionalBoolean(record.pcfverified);
-      if (pcfVerified.error) {
-        errors.push({
-          row: rowNumber,
-          entity: "LANE",
-          field: "pcfVerified",
-          message: pcfVerified.error,
-        });
-        continue;
-      }
       const rawRefKey = record.refkey || "";
       const rawLane: Record<string, unknown> = {
-        laneId: UUID_RE.test(rawRefKey) ? rawRefKey : undefined,
+        laneId: record.laneid || (UUID_RE.test(rawRefKey) ? rawRefKey : undefined),
         refKey: rawRefKey && !UUID_RE.test(rawRefKey) ? rawRefKey : undefined,
         fromFacilityId: record.fromfacilityid || undefined,
         toFacilityId: record.tofacilityid || undefined,
@@ -602,8 +598,8 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
       if (economicAttributionRatio !== undefined) {
         rawLane.economicAttributionRatio = economicAttributionRatio;
       }
-      if (pcfVerified.value !== undefined) {
-        rawLane.pcfVerified = pcfVerified.value;
+      if (pcfVerified.error || pcfVerified.value !== undefined) {
+        rawLane.pcfVerified = pcfVerified.error ? record.pcfverified : pcfVerified.value;
       }
       if (headers.includes("distancekm")) {
         rawLane.distanceKm = parseOptionalNumber(record.distancekm) ?? null;
@@ -835,7 +831,11 @@ function buildLaneUpdatePatch(
   if (incoming.toFacilityId !== existing.toFacilityId) {
     patch.toFacilityId = incoming.toFacilityId;
   }
-  if (raw.direction !== undefined && resolvedDirection !== existingDirection) {
+  if (
+    patch.fromFacilityId !== undefined ||
+    patch.toFacilityId !== undefined ||
+    (raw.direction !== undefined && resolvedDirection !== existingDirection)
+  ) {
     patch.direction = resolvedDirection;
   }
   if (
@@ -1028,19 +1028,47 @@ function buildLaneUpdatePatch(
   return patch;
 }
 
+type BulkImportPayload = {
+  facilities: Array<{ rowNumber: number; raw: unknown }>;
+  lanes: Array<{ rowNumber: number; raw: unknown }>;
+  initialErrors?: BulkImportError[];
+  products?: Array<{ rowNumber: number; raw: unknown }>;
+  inputs?: Array<{ rowNumber: number; raw: unknown }>;
+  orgDefaults?: { name?: string; countryCode?: string };
+  onboardingContracts?: OnboardingContractItem[];
+  dryRun?: boolean;
+};
+
+// Hold the guard across the snapshot and writes within this repository instance.
+const importQueues = new WeakMap<WorkspaceRepository, Map<string, Promise<BulkImportSummary>>>();
+
 export async function executeBulkImport(
   workspaceRepo: WorkspaceRepository,
   orgId: string,
-  payload: {
-    facilities: Array<{ rowNumber: number; raw: unknown }>;
-    lanes: Array<{ rowNumber: number; raw: unknown }>;
-    initialErrors?: BulkImportError[];
-    products?: Array<{ rowNumber: number; raw: unknown }>;
-    inputs?: Array<{ rowNumber: number; raw: unknown }>;
-    orgDefaults?: { name?: string; countryCode?: string };
-    onboardingContracts?: OnboardingContractItem[];
-    dryRun?: boolean;
-  },
+  payload: BulkImportPayload,
+): Promise<BulkImportSummary> {
+  let queue = importQueues.get(workspaceRepo);
+  if (!queue) {
+    queue = new Map();
+    importQueues.set(workspaceRepo, queue);
+  }
+  const previous = queue.get(orgId);
+  const run = (async () => {
+    await previous?.catch(() => undefined);
+    return executeBulkImportUnlocked(workspaceRepo, orgId, payload);
+  })();
+  queue.set(orgId, run);
+  try {
+    return await run;
+  } finally {
+    if (queue.get(orgId) === run) queue.delete(orgId);
+  }
+}
+
+async function executeBulkImportUnlocked(
+  workspaceRepo: WorkspaceRepository,
+  orgId: string,
+  payload: BulkImportPayload,
 ): Promise<BulkImportSummary> {
   const dryRun = Boolean(payload.dryRun);
   const errors: BulkImportError[] = [...(payload.initialErrors ?? [])];
@@ -1101,6 +1129,7 @@ export async function executeBulkImport(
   // Load org's existing facilities strictly scoped to orgId so lanes can reference
   // either newly imported facilities (by refKey, facilityId, or name) or existing org facilities.
   const existingFacilities = await workspaceRepo.listFacilities(orgId);
+  const persistedFacilityIds = new Set(existingFacilities.map((f) => f.facilityId));
   const facilitiesById = new Map<string, Facility>();
   const existingByDedupeKey = new Map<string, string[]>();
   const refToFacilityId = new Map<string, string>();
@@ -1172,7 +1201,15 @@ export async function executeBulkImport(
         if (Object.keys(patch).length > 0) {
           try {
             const updated = dryRun
-              ? { ...existingFac, ...patch }
+              ? {
+                  ...existingFac,
+                  ...patch,
+                  ...resolveUpdatedFacilityRoleAndOwn(
+                    existingFac,
+                    patch,
+                    patch.kind ?? existingFac.kind,
+                  ),
+                }
               : ((await workspaceRepo.updateFacility(orgId, existingMatchId, patch)) ?? { ...existingFac, ...patch });
             facilitiesById.set(existingMatchId, updated);
             updatedFacilities += 1;
@@ -1214,8 +1251,7 @@ export async function executeBulkImport(
             regionCode: createInput.regionCode ?? null,
             lat: createInput.lat,
             lng: createInput.lng,
-            isOwnFacility: createInput.isOwnFacility,
-            relationshipRole: resolveFacilityRole(createInput),
+            ...normalizeFacilityRoleAndOwn(createInput),
             isPartnerVerified: false,
             sector: createInput.sector ?? null,
             esgBadges: createInput.esgBadges ?? [],
@@ -1230,6 +1266,7 @@ export async function executeBulkImport(
           }
         : await workspaceRepo.createFacility(orgId, createInput, stableId);
       createdFacilities += 1;
+      if (!dryRun) persistedFacilityIds.add(created.facilityId);
       facilitiesById.set(created.facilityId, created);
       if (!exportedId && !refKey) existingByDedupeKey.set(dedupeKey, [created.facilityId]);
       registerFacilityRef(created.facilityId, created.name, refKey);
@@ -1290,6 +1327,7 @@ export async function executeBulkImport(
         : await workspaceRepo.createFacility(orgId, hqInput);
       primaryOwnFacilityId = createdOwn.facilityId;
       createdFacilities += 1;
+      if (!dryRun) persistedFacilityIds.add(createdOwn.facilityId);
       facilitiesById.set(createdOwn.facilityId, createdOwn);
       registerFacilityRef(createdOwn.facilityId, createdOwn.name);
     } catch {
@@ -1305,14 +1343,15 @@ export async function executeBulkImport(
       return primaryOwnFacilityId;
     }
     if (explicitId) {
-      const direct = refToFacilityId.get(explicitId);
-      if (direct) return direct;
-      const lower = refToFacilityId.get(explicitId.toLowerCase());
-      if (lower) return lower;
-      return null;
+      return facilitiesById.get(explicitId.toLowerCase())?.facilityId
+        ?? refToFacilityId.get(explicitId)
+        ?? refToFacilityId.get(explicitId.toLowerCase())
+        ?? null;
     }
     if (ref) {
       const trimmed = ref.trim();
+      const byId = facilitiesById.get(trimmed.toLowerCase());
+      if (byId) return byId.facilityId;
       const byRef =
         refToFacilityId.get(trimmed) ??
         refToFacilityId.get(trimmed.toLowerCase());
@@ -1378,8 +1417,43 @@ export async function executeBulkImport(
   let updatedLanes = 0;
   let skippedLanes = 0;
   const knownInputIds = new Set(inputIds.values());
+  const retryFacilityIdsByRow = new Map<number, BulkImportError["retryFacilityIds"]>();
+  const firstUnkeyedInput = new Map<string, CreateSupplyLaneInput>();
+  const conflictingKeys = new Set<string>();
+  const preparedLanes: Array<{
+    rowNumber: number;
+    raw: Record<string, unknown>;
+    row: BulkImportLaneRow;
+    input: CreateSupplyLaneInput;
+    direction: LaneDirection;
+    naturalKey: string;
+  }> = [];
 
   for (const item of payload.lanes) {
+    const rawObj =
+      item.raw && typeof item.raw === "object"
+        ? (item.raw as Record<string, unknown>)
+        : {};
+    const fromFacilityId = resolveFacilityRef(
+      typeof rawObj.fromFacilityId === "string" ? rawObj.fromFacilityId : undefined,
+      typeof rawObj.fromFacilityRef === "string" ? rawObj.fromFacilityRef : undefined,
+    );
+    const toFacilityId = resolveFacilityRef(
+      typeof rawObj.toFacilityId === "string" ? rawObj.toFacilityId : undefined,
+      typeof rawObj.toFacilityRef === "string" ? rawObj.toFacilityRef : undefined,
+    );
+    const retryFacilityIds = {
+      from: fromFacilityId && persistedFacilityIds.has(fromFacilityId)
+        ? fromFacilityId
+        : undefined,
+      to: toFacilityId && persistedFacilityIds.has(toFacilityId)
+        ? toFacilityId
+        : undefined,
+    };
+    if (retryFacilityIds.from || retryFacilityIds.to) {
+      retryFacilityIdsByRow.set(item.rowNumber, retryFacilityIds);
+    }
+
     const parsed = BulkImportLaneRowSchema.safeParse(item.raw);
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
@@ -1387,25 +1461,14 @@ export async function executeBulkImport(
         row: item.rowNumber,
         entity: "LANE",
         field: firstIssue?.path.join(".") || undefined,
-        message: firstIssue?.message ?? "Invalid lane row",
+        message: firstIssue?.path[0] === "pcfVerified" && typeof rawObj.pcfVerified === "string"
+          ? (parseOptionalBoolean(rawObj.pcfVerified).error ?? firstIssue.message)
+          : (firstIssue?.message ?? "Invalid lane row"),
       });
       continue;
     }
 
-    const rawObj =
-      item.raw && typeof item.raw === "object"
-        ? (item.raw as Record<string, unknown>)
-        : {};
     const row = parsed.data;
-    const fromFacilityId = resolveFacilityRef(
-      row.fromFacilityId,
-      row.fromFacilityRef,
-    );
-    const toFacilityId = resolveFacilityRef(
-      row.toFacilityId,
-      row.toFacilityRef,
-    );
-
     if (!fromFacilityId) {
       const ambiguous = !row.fromFacilityId && row.fromFacilityRef && (nameToFacilityIds.get(row.fromFacilityRef.trim().toLowerCase())?.length ?? 0) > 1;
       errors.push({
@@ -1490,6 +1553,48 @@ export async function executeBulkImport(
       pcfVerified: row.pcfVerified,
     };
 
+    const naturalKey = laneNaturalKey({
+      ...createLaneInput,
+      direction: resolvedDirection,
+      inputId: resolvedInputId,
+    });
+    if (!row.laneId && !row.refKey) {
+      const first = firstUnkeyedInput.get(naturalKey);
+      if (!first) {
+        firstUnkeyedInput.set(naturalKey, createLaneInput);
+      } else if ((Object.keys(first) as Array<keyof CreateSupplyLaneInput>).some((field) => {
+        // Direction and normalized material are already part of the key.
+        if (field === "direction" || field === "materialCategory") return false;
+        if (field === "pcfVerified") {
+          return (first.pcfVerified ?? false) !== (createLaneInput.pcfVerified ?? false);
+        }
+        return !valuesEqual(first[field], createLaneInput[field]);
+      })) {
+        conflictingKeys.add(naturalKey);
+      }
+    }
+    preparedLanes.push({
+      rowNumber: item.rowNumber,
+      raw: rawObj,
+      row,
+      input: createLaneInput,
+      direction: resolvedDirection,
+      naturalKey,
+    });
+  }
+
+  for (const item of preparedLanes) {
+    const {
+      row,
+      input: createLaneInput,
+      raw: rawObj,
+      direction: resolvedDirection,
+      naturalKey,
+    } = item;
+    const { fromFacilityId, toFacilityId, inputId: resolvedInputId } = createLaneInput;
+    const from = facilitiesById.get(fromFacilityId)!;
+    const to = facilitiesById.get(toFacilityId)!;
+
     // Tier 1: Explicit laneId (UUID) or external refKey
     // Tier 2: Natural composite key (fromFacilityId, toFacilityId, direction, inputId, materialCategory, transportMode)
     const stableLaneId = row.laneId
@@ -1506,15 +1611,16 @@ export async function executeBulkImport(
     } else if (row.refKey && stableLaneId) {
       existingLane = existingLanesById.get(stableLaneId);
     } else {
-      const nKey = laneNaturalKey({
-        fromFacilityId,
-        toFacilityId,
-        direction: resolvedDirection,
-        inputId: resolvedInputId,
-        materialCategory: row.materialCategory,
-        transportMode: row.transportMode,
-      });
-      const naturalMatches = existingLanesByNaturalKey.get(nKey) ?? [];
+      if (conflictingKeys.has(naturalKey)) {
+        errors.push({
+          row: item.rowNumber,
+          entity: "LANE",
+          field: "refKey",
+          message: "Conflicting unkeyed lane rows share the same natural key; provide a distinct refKey for each lane",
+        });
+        continue;
+      }
+      const naturalMatches = existingLanesByNaturalKey.get(naturalKey) ?? [];
       if (naturalMatches.length > 1) {
         errors.push({
           row: item.rowNumber,
@@ -1541,10 +1647,29 @@ export async function executeBulkImport(
         resolvedDirection,
         existingDirection,
       );
+      if (!stableLaneId) {
+        // A natural-key match can confirm a retry, but cannot authorize an edit.
+        delete patch.materialCategory;
+        if (Object.keys(patch).length > 0) {
+          errors.push({
+            row: item.rowNumber,
+            entity: "LANE",
+            field: "refKey",
+            message: "An existing lane matches this natural key but has different values; use its laneId to update it or a distinct refKey to import a separate lane",
+          });
+        } else {
+          skippedLanes += 1;
+        }
+        continue;
+      }
       if (Object.keys(patch).length > 0) {
         try {
           const updatedLane: SupplyLane = dryRun
-            ? { ...existingLane, ...patch }
+            ? {
+                ...existingLane,
+                ...patch,
+                ...resolveUpdatedLaneMetrics(existingLane, patch, from, to),
+              }
             : ((await workspaceRepo.updateLane(
                 orgId,
                 existingLane.laneId,
@@ -1581,7 +1706,7 @@ export async function executeBulkImport(
             toFacilityId,
             direction: resolvedDirection,
             allocationSplitPct: row.allocationSplitPct ?? null,
-            inputId: resolvedInputId,
+            inputId: resolvedInputId ?? null,
             materialCategory: row.materialCategory,
             transportMode: row.transportMode,
             volumeSharePct: row.volumeSharePct,
@@ -1591,8 +1716,15 @@ export async function executeBulkImport(
             contractEndDate: row.contractEndDate ?? null,
             contractTerms: row.contractTerms ?? null,
             leadTimeDays: row.leadTimeDays ?? null,
-            distanceKm: row.distanceKm ?? null,
-            estimatedLaneCo2e: row.estimatedLaneCo2e ?? null,
+            ...computeLaneMetrics({
+              from,
+              to,
+              transportMode: row.transportMode,
+              annualVolume: row.annualVolume ?? null,
+              volumeUnit: row.volumeUnit,
+              explicitDistanceKm: row.distanceKm,
+              explicitEstimatedLaneCo2e: row.estimatedLaneCo2e,
+            }),
             riskStatus: row.riskStatus,
             riskReason: row.riskReason ?? null,
             safetyStockDays: row.safetyStockDays ?? null,
@@ -1614,11 +1746,10 @@ export async function executeBulkImport(
 
       // Create Level-1 ESTIMATE / FRAMEWORK commercial Contract + ContractLine when onboarding row provides volume or spend
       if (!dryRun && payload.onboardingContracts) {
-        const rawItem = item.raw as Record<string, unknown> | null;
         const matchingContract = payload.onboardingContracts.find(
           (c) =>
             c.rowNumber === item.rowNumber ||
-            (rawItem && c.fromFacilityRef === rawItem.fromFacilityRef),
+            c.fromFacilityRef === rawObj.fromFacilityRef,
         );
         if (
           matchingContract &&
@@ -1691,7 +1822,10 @@ export async function executeBulkImport(
     skippedLanes,
     rejectedRows: errors.length,
     dryRun,
-    errors,
+    errors: errors.sort((a, b) => a.row - b.row).map((error) => {
+      const retryFacilityIds = error.entity === "LANE" ? retryFacilityIdsByRow.get(error.row) : undefined;
+      return retryFacilityIds ? { ...error, retryFacilityIds } : error;
+    }),
   });
 }
 

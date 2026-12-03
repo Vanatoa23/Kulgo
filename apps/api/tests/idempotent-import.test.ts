@@ -4,6 +4,7 @@ import {
   WorkspaceNetworkResponseSchema,
 } from "@kulgo/shared";
 import { describe, expect, it } from "vitest";
+import { buildImportErrorsCsv } from "../../web/src/lib/import-errors-csv.js";
 import { createTestApp } from "../src/app.js";
 
 async function registerOrg(
@@ -43,7 +44,7 @@ function buildSyntheticCsv(options?: {
     "FACILITY,sup-fi,Helsinki Precision Metals,FACTORY,FI,60.1699,24.9384,false,Metals,EcoVadis Gold,140,,,,,,,,,",
     "FACILITY,sup-se,Gothenburg Polymer Works,FACTORY,SE,57.7089,11.9746,false,Chemicals,ISO 14001,110,,,,,,,,,",
     // Two distinct lanes sharing the same endpoints (sup-fi -> hq-ee): different material AND different mode
-    `LANE,,,,,,,,,,,sup-fi,hq-ee,Aluminum Housings,SEA,60,${options?.overrideFirstLaneVolume ?? 450},TONNES,620000,GREEN`,
+    `LANE,aluminum-sea,,,,,,,,,,sup-fi,hq-ee,Aluminum Housings,SEA,60,${options?.overrideFirstLaneVolume ?? 450},TONNES,620000,GREEN`,
     "LANE,,,,,,,,,,,sup-fi,hq-ee,Aluminum Housings,AIR,40,120,TONNES,280000,GREEN",
     "LANE,,,,,,,,,,,sup-fi,hq-ee,Copper Busbars,SEA,100,200,TONNES,340000,GREEN",
     "LANE,,,,,,,,,,,sup-se,hq-ee,Polymer Enclosures,ROAD,100,310,TONNES,410000,YELLOW",
@@ -63,6 +64,151 @@ function buildSyntheticCsv(options?: {
 }
 
 describe("Issue #103 — Idempotent CSV/JSON network imports & dry-run preview", () => {
+  async function importFixture() {
+    const app = createTestApp();
+    const { cookie } = await registerOrg(app, {
+      email: "import-fixture@example.com",
+      organizationName: "Import Fixture AS",
+    });
+    return {
+      async submit(body: string, dryRun = false) {
+        const response = await app.request(`/api/v1/workspace/import?dryRun=${dryRun}`, {
+          method: "POST",
+          headers: { "Content-Type": "text/csv", Cookie: cookie },
+          body,
+        });
+        expect(response.status).toBe(200);
+        return BulkImportSummarySchema.parse(await response.json());
+      },
+      async network() {
+        const response = await app.request("/api/v1/workspace/network", {
+          headers: { Cookie: cookie },
+        });
+        expect(response.status).toBe(200);
+        return WorkspaceNetworkResponseSchema.parse(await response.json());
+      },
+    };
+  }
+
+  const facilityRows = [
+    "FACILITY,hq-ee,Tallinn HQ,HQ,EE,59.4370,24.7536,true,,,,,,,,,,,,",
+    "FACILITY,sup-fi,Helsinki Mill,FACTORY,FI,60.1699,24.9384,false,,,,,,,,,,,,",
+  ];
+
+  it("retries only the exported CSV row after fixing its invalid value", async () => {
+    const { submit, network } = await importFixture();
+    const source = [
+      `${CSV_HEADER},pcfVerified`,
+      ...facilityRows,
+      "LANE,,,,,,,,,,,sup-fi,hq-ee,Steel Sheet,SEA,100,80,TONNES,10000,GREEN,maybe",
+    ].join("\n");
+
+    const original = await submit(source);
+    expect(original).toMatchObject({ createdFacilities: 2, createdLanes: 0, rejectedRows: 1 });
+    const { facilities } = await network();
+    const from = facilities.find((f) => f.name === "Helsinki Mill")!.facilityId;
+    const to = facilities.find((f) => f.name === "Tallinn HQ")!.facilityId;
+    expect(original.errors[0]).toMatchObject({
+      field: "pcfVerified",
+      retryFacilityIds: { from, to },
+    });
+
+    const exported = buildImportErrorsCsv(original.errors, source);
+    expect(exported.trim().split("\n")).toHaveLength(2);
+    expect(exported).toContain(`,${from},${to},Steel Sheet,`);
+    const stillInvalid = await submit(exported, true);
+    expect(stillInvalid).toMatchObject({ createdLanes: 0, rejectedRows: 1 });
+    expect(buildImportErrorsCsv(stillInvalid.errors, exported).split("\n")[0]).toBe(exported.split("\n")[0]);
+    const corrected = exported.replace(",GREEN,maybe", ",GREEN,true");
+    const preview = await submit(corrected, true);
+    expect(preview).toMatchObject({ createdFacilities: 0, createdLanes: 1, rejectedRows: 0 });
+    const committed = await submit(corrected);
+    expect(committed).toEqual({ ...preview, dryRun: false });
+    expect(await submit(corrected)).toMatchObject({ createdLanes: 0, skippedLanes: 1, rejectedRows: 0 });
+    expect((await network()).lanes).toMatchObject([
+      { fromFacilityId: from, toFacilityId: to, annualVolume: 80, pcfVerified: true },
+    ]);
+  });
+
+  it("rejects all conflicting unkeyed rows, including a changed match on a later import", async () => {
+    const { submit, network } = await importFixture();
+    const lane = "LANE,,,,,,,,,,,sup-fi,hq-ee,Steel Sheet,SEA,100,80,TONNES,10000,GREEN";
+    const alias = lane.replace("sup-fi,hq-ee,Steel Sheet", "Helsinki Mill,Tallinn HQ,steel  sheet");
+    const conflicting = alias.replace(",80,TONNES", ",90,TONNES");
+    const csv = (...rows: string[]) => [CSV_HEADER, ...facilityRows, ...rows].join("\n");
+
+    for (const [first, second] of [[lane, conflicting], [conflicting, lane]] as const) {
+      const preview = await submit(csv(first, second), true);
+      expect(preview).toMatchObject({ createdLanes: 0, updatedLanes: 0, rejectedRows: 2 });
+      expect(preview.errors.map((error) => error.row)).toEqual([4, 5]);
+      expect(await submit(csv(first, second))).toMatchObject({
+        createdLanes: 0, updatedLanes: 0, rejectedRows: 2,
+      });
+    }
+    expect((await network()).lanes).toEqual([]);
+    expect(await submit(csv(lane, alias))).toMatchObject({
+      createdLanes: 1, skippedLanes: 1, rejectedRows: 0,
+    });
+    const before = (await network()).lanes;
+    expect(await submit(csv(conflicting))).toMatchObject({
+      createdLanes: 0, updatedLanes: 0, rejectedRows: 1,
+    });
+    expect((await network()).lanes).toEqual(before);
+    const laneId = before[0]!.laneId;
+    expect(await submit([
+      `${CSV_HEADER},laneId`,
+      ...facilityRows,
+      `${conflicting},${laneId}`,
+    ].join("\n"))).toMatchObject({ createdLanes: 0, updatedLanes: 1, rejectedRows: 0 });
+    expect((await network()).lanes).toMatchObject([{ laneId, annualVolume: 90 }]);
+  });
+
+  it("reindexes keyed moves with the same direction in preview and commit", async () => {
+    const { submit, network } = await importFixture();
+    const header = `${CSV_HEADER},direction`;
+    const client = "FACILITY,client,Stockholm Client,CUSTOMER,SE,59.33,18.07,false";
+    const lane = (refKey: string, destination: string, material: string, direction = "") =>
+      `LANE,${refKey},,,,,,,,,,sup-fi,${destination},${material},SEA,100,80,TONNES,10000,GREEN,${direction}`;
+    const initial = [header, ...facilityRows, client, lane("keyed-1", "hq-ee", "Steel"), lane("keyed-2", "hq-ee", "Copper")].join("\n");
+    expect(await submit(initial)).toMatchObject({ createdLanes: 2, rejectedRows: 0 });
+
+    const move = [
+      header,
+      ...facilityRows,
+      client,
+      lane("keyed-1", "client", "Steel"),
+      lane("", "client", "Steel"),
+      lane("keyed-2", "client", "Copper", "UPSTREAM"),
+      lane("", "client", "Copper", "UPSTREAM"),
+    ].join("\n");
+    const preview = await submit(move, true);
+    expect(preview).toMatchObject({ createdLanes: 0, updatedLanes: 2, skippedLanes: 2, rejectedRows: 0 });
+    expect(await submit(move)).toEqual({ ...preview, dryRun: false });
+    const { lanes } = await network();
+    expect(lanes).toHaveLength(2);
+    expect(lanes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ materialCategory: "Steel", direction: "DOWNSTREAM" }),
+      expect.objectContaining({ materialCategory: "Copper", direction: "UPSTREAM" }),
+    ]));
+  });
+
+  it("serializes concurrent first uploads of the same CSV for one organization", async () => {
+    const { submit, network } = await importFixture();
+    const csv = [
+      CSV_HEADER,
+      ...facilityRows,
+      "LANE,,,,,,,,,,,sup-fi,hq-ee,Steel Sheet,SEA,100,80,TONNES,10000,GREEN",
+    ].join("\n");
+    const results = await Promise.all([submit(csv), submit(csv)]);
+    expect(results).toEqual(expect.arrayContaining([
+      expect.objectContaining({ createdFacilities: 2, createdLanes: 1, rejectedRows: 0 }),
+      expect.objectContaining({ skippedFacilities: 2, skippedLanes: 1, rejectedRows: 0 }),
+    ]));
+    const { facilities, lanes } = await network();
+    expect(facilities).toHaveLength(2);
+    expect(lanes).toHaveLength(1);
+  });
+
   it("never duplicates committed lanes or alters analytics metrics on partial-failure CSV retry", async () => {
     const app = createTestApp();
     const org = await registerOrg(app, {
