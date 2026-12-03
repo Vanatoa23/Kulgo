@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const CSV_HEADER =
   "recordType,refKey,name,kind,countryCode,lat,lng,isOwnFacility,sector,esgBadges,estimatedScope12Tco2e,fromFacility,toFacility,materialCategory,transportMode,volumeSharePct,annualVolume,volumeUnit,annualSpendEur,riskStatus";
@@ -22,32 +22,26 @@ const PARTIAL_FAILURE_CSV = [
 
 const VALID_ONLY_CSV = [CSV_HEADER, ...BASE_ROWS].join("\n");
 
+async function createWorkspace(page: Page) {
+  const suffix = Date.now();
+  const orgName = `Estonia CSV Retry ${suffix} AS`;
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:)/, (route) => route.abort());
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Create Workspace" }).click();
+  await page.locator("#auth-email").fill(`e2e-csv-retry-${suffix}@estonia-mfg.ee`);
+  await page.locator("#auth-password").fill("KulgoRetryTest2026!");
+  await page.locator("#auth-org-name").fill(orgName);
+  await page.locator("#auth-country").selectOption("EE");
+  await page.locator("#auth-sector").selectOption("Computer, Electronic & Optical Products");
+  await page.getByRole("button", { name: "Create Private Workspace" }).click();
+  await expect(page.getByText(orgName)).toBeVisible({ timeout: 15_000 });
+}
+
 test.describe("Issue #103 — Idempotent CSV Import & Error Export Regression", () => {
   test("retries the downloaded failed row alone and preserves metrics for unchanged rows", async ({
     page,
   }) => {
-    const suffix = Date.now();
-    const email = `e2e-csv-retry-${suffix}@estonia-mfg.ee`;
-
-    await page.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:)/, (route) => route.abort());
-    await page.goto("/");
-
-    // 1. Register a fresh organization workspace
-    await page.getByRole("tab", { name: "Create Workspace" }).click();
-    await page.locator("#auth-email").fill(email);
-    await page.locator("#auth-password").fill("KulgoRetryTest2026!");
-    await page.locator("#auth-org-name").fill("Estonia CSV Retry Mfg AS");
-    await page.locator("#auth-country").selectOption("EE");
-    await page
-      .locator("#auth-sector")
-      .selectOption("Computer, Electronic & Optical Products");
-    await page
-      .getByRole("button", { name: "Create Private Workspace" })
-      .click();
-
-    await expect(page.getByText("Estonia CSV Retry Mfg AS")).toBeVisible({
-      timeout: 15_000,
-    });
+    await createWorkspace(page);
 
     // 2. Open Bulk Import modal and paste partial-failure CSV
     await page.getByTestId("hub-import-suppliers-btn").click();
@@ -259,5 +253,69 @@ test.describe("Issue #103 — Idempotent CSV Import & Error Export Regression", 
       fromFacilityId: supplier.facilityId,
       toFacilityId: hq.facilityId,
     });
+  });
+
+  test("opens Import / Export from the 390px drawer and retries only the downloaded failed row", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await createWorkspace(page);
+
+    const toggle = page.getByTestId("mobile-nav-toggle");
+    const drawer = page.getByRole("dialog", { name: "Primary navigation" });
+    const dialog = page.getByRole("dialog", { name: /Import, Export & CSRD Report/i });
+    const importClose = dialog.getByRole("button", { name: "Close import and export modal" });
+    const submit = dialog.getByRole("button", { name: "Import into Workspace" });
+    await toggle.click();
+    await expect(drawer.getByTestId("mobile-nav-close")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(drawer.getByRole("button", { name: "Import / Export" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(drawer).toBeHidden();
+    await expect(importClose).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(toggle).toBeFocused();
+
+    await toggle.click();
+    await drawer.getByRole("button", { name: "Import / Export" }).click();
+    await dialog.locator("textarea").fill(PARTIAL_FAILURE_CSV);
+    await expect(dialog.getByTestId("preview-create-count")).toContainText("3 fac · 4 lanes");
+    await expect(dialog.getByTestId("preview-reject-count")).toContainText("1 row");
+    await expect(dialog.getByTestId("preview-export-errors-btn")).toBeVisible();
+    await submit.click();
+    await expect(dialog.getByTestId("result-create-count")).toContainText("3 fac · 4 lanes");
+    await expect(dialog.getByTestId("result-reject-count")).toContainText("1 row");
+
+    const exportErrors = dialog.getByRole("button", { name: "Export Errors (CSV)" });
+    await exportErrors.scrollIntoViewIfNeeded();
+    await expect(exportErrors).toBeInViewport({ ratio: 1 });
+    const downloadPromise = page.waitForEvent("download");
+    await exportErrors.click();
+    const download = await downloadPromise;
+    const failedRows = await readFile(await download.path(), "utf8");
+    expect(failedRows.trim().split("\n")).toHaveLength(2);
+    expect(failedRows).toContain("unknown-supplier");
+    expect(failedRows).toContain("Backup Gaskets");
+
+    const network = await page.evaluate(async () => {
+      const response = await fetch("/api/v1/workspace/network");
+      return (await response.json()) as {
+        facilities: Array<{ facilityId: string; name: string }>;
+        lanes: unknown[];
+      };
+    });
+    const supplier = network.facilities.find((facility) => facility.name === "Gothenburg Polymer Works")!;
+    const corrected = failedRows.replace(",unknown-supplier,", `,${supplier.facilityId},`);
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: download.suggestedFilename(),
+      mimeType: "text/csv",
+      buffer: Buffer.from(corrected, "utf8"),
+    });
+    await expect(dialog.getByTestId("preview-create-count")).toContainText("0 fac · 1 lanes");
+    await expect(dialog.getByTestId("preview-skip-count")).toContainText("0 fac · 0 lanes");
+    await expect(dialog.getByTestId("preview-reject-count")).toContainText("0 rows");
+    await submit.click();
+    await expect(dialog.getByTestId("result-create-count")).toContainText("0 fac · 1 lanes");
+    await expect(dialog.getByTestId("result-skip-count")).toContainText("0 fac · 0 lanes");
+    await expect(dialog.getByTestId("result-reject-count")).toContainText("0 rows");
   });
 });

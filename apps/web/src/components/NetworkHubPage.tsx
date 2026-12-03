@@ -422,7 +422,7 @@ export function NetworkHubPage({
   return (
     <div className="relative flex-1 flex min-h-0 overflow-hidden bg-kulgo-canvas">
       {/* Main 3-Column Flow Workspace */}
-      <div className="flex-1 min-w-0 overflow-y-auto p-5 space-y-5">
+      <div className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-5 space-y-4 sm:space-y-5">
         <datalist id="kulgo-hub-material-categories">
           {SUGGESTED_MATERIAL_CATEGORIES.map((cat) => (
             <option key={cat} value={cat} />
@@ -572,7 +572,7 @@ export function NetworkHubPage({
                 value={prodName}
                 onChange={(e) => setProdName(e.target.value)}
                 placeholder="Product name * (e.g., Product X)"
-                className="flex-1 min-w-[180px] rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
+                className="w-full sm:w-auto sm:flex-1 sm:min-w-[180px] rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
               />
               <input
                 type="text"
@@ -580,7 +580,7 @@ export function NetworkHubPage({
                 value={prodSku}
                 onChange={(e) => setProdSku(e.target.value)}
                 placeholder="SKU (optional)"
-                className="w-36 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
+                className="w-full sm:w-36 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
               />
               <button
                 type="submit"
@@ -678,7 +678,7 @@ export function NetworkHubPage({
               onSubmit={(e) => void handleQuickCreateInput(e)}
               className="pt-2 border-t border-[#E2E5E1] dark:border-slate-800/80 flex flex-wrap items-end gap-2"
             >
-              <div className="flex-1 min-w-[180px] space-y-1">
+              <div className="w-full sm:w-auto sm:flex-1 sm:min-w-[180px] space-y-1">
                 <label
                   htmlFor="hub-new-material-name"
                   className="block text-[10px] font-medium text-[#59656C] dark:text-slate-400"
@@ -696,7 +696,7 @@ export function NetworkHubPage({
                   className="w-full rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
                 />
               </div>
-              <div className="w-48 space-y-1">
+              <div className="w-full sm:w-48 space-y-1">
                 <label
                   htmlFor="hub-new-material-category"
                   className="block text-[10px] font-medium text-[#59656C] dark:text-slate-400"
@@ -716,7 +716,7 @@ export function NetworkHubPage({
                 />
               </div>
               {products.length > 0 && (
-                <div className="w-40 space-y-1">
+                <div className="w-full sm:w-40 space-y-1">
                   <label
                     htmlFor="hub-new-material-product"
                     className="block text-[10px] font-medium text-[#59656C] dark:text-slate-400"
