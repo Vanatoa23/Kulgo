@@ -1417,12 +1417,37 @@ export function evaluateEsgAndCompliance(
     flaggedLanes: cbamFlaggedLanes,
   };
 
+  const scope1Reported =
+    input.organization.scope1Tco2e !== null ||
+    ownFacilities.some((f) => finitePositive(f.estimatedScope12Tco2e));
+  const scope1Methodology: "MEASURED_REPORTED" | "FACILITY_ESTIMATED" | "NOT_REPORTED" =
+    input.organization.scope1Tco2e !== null &&
+    Number.isFinite(input.organization.scope1Tco2e)
+      ? "MEASURED_REPORTED"
+      : scope1 > 0
+        ? "FACILITY_ESTIMATED"
+        : "NOT_REPORTED";
+  const scope2LocationReported =
+    scope2Location > 0 || input.organization.scope2Tco2e !== null;
+  const scope2LocationMethodology:
+    | "MEASURED_REPORTED"
+    | "METERED_ELECTRICITY"
+    | "FACILITY_ESTIMATED"
+    | "NOT_REPORTED" = useSiteElectricityScope2
+    ? "METERED_ELECTRICITY"
+    : hasOrgReportedScope2
+      ? "MEASURED_REPORTED"
+      : scope2Location > 0
+        ? "FACILITY_ESTIMATED"
+        : "NOT_REPORTED";
+  const scope2MarketReported = scope2Market !== null;
+
   // --- 6. Multi-Region Compliance Readiness Checklist ---
   const complianceChecklist = evaluateComplianceChecklist({
     activeCompliancePacks,
-    scope1Reported: input.organization.scope1Tco2e !== null || ownFacilities.some((f) => finitePositive(f.estimatedScope12Tco2e)),
-    scope2LocationReported: scope2Location > 0 || input.organization.scope2Tco2e !== null,
-    scope2MarketReported: scope2Market !== null,
+    scope1Reported,
+    scope2LocationReported,
+    scope2MarketReported,
     hasUnsubstantiatedRenewable,
     unscaledReportedWarningCount,
     weightedPcafScore,
@@ -1485,6 +1510,11 @@ export function evaluateEsgAndCompliance(
     factorMatrixVersion: FACTOR_MATRIX_VERSION,
     scope2LocationTco2e: scope2Location,
     scope2MarketTco2e: scope2Market,
+    scope1Reported,
+    scope1Methodology,
+    scope2LocationReported,
+    scope2LocationMethodology,
+    scope2MarketReported,
     weightedPcafScore,
     pcafBreakdown,
     primaryDataSharePct,

@@ -160,13 +160,39 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
     expect(csvDownload.suggestedFilename()).toContain("kulgo-esg-ledger");
 
     await page.getByTestId("export-reports-btn").click();
-    const pdfDownloadPromise = page.waitForEvent("download");
-    await page.getByRole("menuitem", { name: /Board \/ Bank-Ready PDF/i }).click();
-    const pdfDownload = await pdfDownloadPromise;
-    expect(pdfDownload.suggestedFilename()).toContain(".pdf");
+    const externalPdfDownloadPromise = page.waitForEvent("download");
+    await page.getByTestId("export-pdf-external-btn").click();
+    const externalPdfDownload = await externalPdfDownloadPromise;
+    expect(externalPdfDownload.suggestedFilename()).toContain(
+      "external-redacted.pdf",
+    );
+
+    await page.getByTestId("export-reports-btn").click();
+    const internalPdfDownloadPromise = page.waitForEvent("download");
+    await page.getByTestId("export-pdf-internal-btn").click();
+    const internalPdfDownload = await internalPdfDownloadPromise;
+    expect(internalPdfDownload.suggestedFilename()).toContain(
+      "internal-named.pdf",
+    );
 
     // 6. Switch to Page 4 — Settings (Org ESG, Team RBAC & Audit Log)
     await page.getByTestId("nav-settings").click();
+    // Verify Estonia Product X demo ESG baselines hydrate on load (#110)
+    await expect(page.getByLabel(/Scope 1 Emissions/i)).toHaveValue("158");
+    await expect(page.getByLabel(/Scope 2 Emissions/i)).toHaveValue("237");
+    await expect(page.getByLabel(/Annual Revenue/i)).toHaveValue("8000000");
+
+    // Verify saving an unrelated setting preserves hydrated numeric baselines
+    await page.getByLabel(/EU \/ EEA/i).check();
+    await page.getByRole("button", { name: "Save Org Settings" }).click();
+    await expect(
+      page.getByText(/Organization ESG & directory settings saved/i),
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByLabel(/Scope 1 Emissions/i)).toHaveValue("158");
+    await expect(page.getByLabel(/Scope 2 Emissions/i)).toHaveValue("237");
+    await expect(page.getByLabel(/Annual Revenue/i)).toHaveValue("8000000");
+
+    // Now intentionally edit Scope 1 & Scope 2 and save
     await page.getByLabel(/Scope 1 Emissions/i).fill("350");
     await page.getByLabel(/Scope 2 Emissions/i).fill("125");
     await page.getByRole("button", { name: "Save Org Settings" }).click();
@@ -189,7 +215,9 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
     const auditList = page.getByRole("list", {
       name: "Compliance audit events",
     });
-    await expect(auditList.getByText("ORG_PROFILE_UPDATED")).toBeVisible({
+    await expect(
+      auditList.getByText("ORG_PROFILE_UPDATED").first(),
+    ).toBeVisible({
       timeout: 10_000,
     });
     await expect(auditList.getByText("MEMBER_ADDED")).toBeVisible();

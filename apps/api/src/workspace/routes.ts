@@ -98,12 +98,30 @@ export function createWorkspaceRoutes({
 
   // --- Demo Seeder ---
   routes.post("/seed-demo", async (c) => {
-    const orgId = c.get("auth").organization.orgId;
+    const org = c.get("auth").organization;
+    const orgId = org.orgId;
+    const baselinePatch: {
+      scope1Tco2e?: number;
+      scope2Tco2e?: number;
+      annualRevenueEur?: number;
+    } = {};
+    if (org.scope1Tco2e === null || org.scope1Tco2e === undefined) {
+      baselinePatch.scope1Tco2e = 158;
+    }
+    if (org.scope2Tco2e === null || org.scope2Tco2e === undefined) {
+      baselinePatch.scope2Tco2e = 237;
+    }
+    if (org.annualRevenueEur === null || org.annualRevenueEur === undefined) {
+      baselinePatch.annualRevenueEur = 8_000_000;
+    }
     const [network, riskSignals] = await Promise.all([
       seedEstoniaProductXDemo(workspaceRepo, orgId),
       riskSignalRepo
         ? riskSignalRepo.ensureDemoSignals()
         : Promise.resolve([]),
+      Object.keys(baselinePatch).length > 0
+        ? authRepo.updateOrganizationProfile(orgId, baselinePatch)
+        : Promise.resolve(null),
     ]);
     return c.json(
       WorkspaceNetworkResponseSchema.parse({ ...network, riskSignals }),

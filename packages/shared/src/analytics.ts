@@ -94,6 +94,20 @@ export const EsgSummarySchema = z
     factorMatrixVersion: z.string().min(1).optional(),
     scope2LocationTco2e: z.number().finite().nonnegative().optional(),
     scope2MarketTco2e: z.number().finite().nonnegative().nullable().optional(),
+    scope1Reported: z.boolean().optional(),
+    scope1Methodology: z
+      .enum(["MEASURED_REPORTED", "FACILITY_ESTIMATED", "NOT_REPORTED"])
+      .optional(),
+    scope2LocationReported: z.boolean().optional(),
+    scope2LocationMethodology: z
+      .enum([
+        "MEASURED_REPORTED",
+        "METERED_ELECTRICITY",
+        "FACILITY_ESTIMATED",
+        "NOT_REPORTED",
+      ])
+      .optional(),
+    scope2MarketReported: z.boolean().optional(),
     weightedPcafScore: z.number().finite().min(1).max(5).nullable().optional(),
     pcafBreakdown: z.array(PcafBucketSummarySchema).optional(),
     primaryDataSharePct: z.number().finite().min(0).max(100).optional(),

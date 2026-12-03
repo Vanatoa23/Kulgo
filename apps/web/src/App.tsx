@@ -258,7 +258,19 @@ export function App() {
   const navigateToPage = useCallback((page: AppPage) => {
     setActivePage(page);
     writePageToLocation(page);
-  }, []);
+    if (page === "settings") {
+      const ticket = sessionGuard.capture();
+      void getMe()
+        .then((fresh) => {
+          if (ticket.isCurrent()) {
+            setSession(fresh);
+          }
+        })
+        .catch(() => {
+          // Non-fatal: keep existing session state
+        });
+    }
+  }, [sessionGuard]);
 
   const loadWorkspaceNetwork = useCallback(
     async (shouldFit: boolean): Promise<boolean> => {
@@ -530,6 +542,16 @@ export function App() {
       setSelectedFacilityId(null);
       setSelectedLaneId(null);
       setFitTrigger((n) => n + 1);
+      // Refresh session organization so Settings hydrates any demo baseline values
+      void getMe()
+        .then((fresh) => {
+          if (sessionTicket.isCurrent()) {
+            setSession(fresh);
+          }
+        })
+        .catch(() => {
+          // Non-fatal: keep existing session state
+        });
     } catch (err) {
       setBannerError(
         err instanceof Error ? err.message : "Failed to load demo scenario.",

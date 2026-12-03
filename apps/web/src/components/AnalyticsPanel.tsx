@@ -22,7 +22,10 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { exportEsgLedgerCsv } from "../lib/api.js";
-import { downloadEsgExecutiveSummaryPdf } from "../lib/esgPdfExport.js";
+import {
+  downloadEsgExecutiveSummaryPdf,
+  type PdfExportAudience,
+} from "../lib/esgPdfExport.js";
 import {
   formatAttributionMethod,
   formatConfidenceBadge,
@@ -77,6 +80,7 @@ export function AnalyticsPanel({
 }: AnalyticsPanelProps) {
   const [exportingCsv, setExportingCsv] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [pdfMenuOpen, setPdfMenuOpen] = useState(false);
 
   const handleExportCsvLedger = async () => {
     setExportingCsv(true);
@@ -101,9 +105,10 @@ export function AnalyticsPanel({
     }
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = (audience: PdfExportAudience) => {
+    setPdfMenuOpen(false);
     if (!analytics || !organization) return;
-    downloadEsgExecutiveSummaryPdf(organization, analytics);
+    downloadEsgExecutiveSummaryPdf(organization, analytics, audience);
   };
 
   if (loading && !analytics) {
@@ -617,16 +622,54 @@ export function AnalyticsPanel({
             )}
             CSV Ledger
           </button>
-          <button
-            type="button"
-            disabled={!organization}
-            onClick={handleDownloadPdf}
-            data-testid="export-esg-pdf-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-500/20 disabled:opacity-50 cursor-pointer"
-          >
-            <FileText className="h-3 w-3" />
-            PDF Executive Summary
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              disabled={!organization}
+              onClick={() => setPdfMenuOpen((v) => !v)}
+              data-testid="export-esg-pdf-btn"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-500/20 disabled:opacity-50 cursor-pointer"
+            >
+              <FileText className="h-3 w-3" />
+              PDF Executive Summary
+            </button>
+            {pdfMenuOpen && (
+              <div
+                role="menu"
+                data-testid="export-esg-pdf-menu"
+                className="absolute right-0 mt-1.5 w-64 rounded-lg border border-[#E2E5E1] dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-xl z-20 text-[11px]"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="export-esg-pdf-internal-btn"
+                  onClick={() => handleDownloadPdf("INTERNAL_NAMED")}
+                  className="w-full rounded px-2.5 py-1.5 text-left hover:bg-[#ECEEEB] dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <div className="font-semibold text-[#11181C] dark:text-slate-100">
+                    Internal (Named)
+                  </div>
+                  <div className="text-[10px] text-[#59656C] dark:text-slate-400">
+                    Includes Tier-1 supplier names
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="export-esg-pdf-external-btn"
+                  onClick={() => handleDownloadPdf("EXTERNAL_REDACTED")}
+                  className="w-full rounded px-2.5 py-1.5 text-left hover:bg-[#ECEEEB] dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <div className="font-semibold text-[#046C4E] dark:text-emerald-300">
+                    External (Redacted)
+                  </div>
+                  <div className="text-[10px] text-[#59656C] dark:text-slate-400">
+                    Omits Tier-1 supplier names for bank sharing
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {exportError && (

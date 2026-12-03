@@ -350,6 +350,45 @@ describe("Workspace CRUD API & Demo Seeder (/api/v1/workspace)", () => {
     expect(network2.facilities).toHaveLength(network1.facilities.length);
     expect(network2.lanes).toHaveLength(network1.lanes.length);
 
+    // Demo seed populates org ESG baseline (matching own-facility 40/60 split & Product X revenue)
+    const meRes = await app.request("/api/v1/auth/me", {
+      headers: { Cookie: cookie },
+    });
+    expect(meRes.status).toBe(200);
+    const meBody = (await meRes.json()) as {
+      organization: {
+        scope1Tco2e: number | null;
+        scope2Tco2e: number | null;
+        annualRevenueEur: number | null;
+      };
+    };
+    expect(meBody.organization.scope1Tco2e).toBe(158);
+    expect(meBody.organization.scope2Tco2e).toBe(237);
+    expect(meBody.organization.annualRevenueEur).toBe(8_000_000);
+
+    // Partial update of unrelated settings preserves existing baseline values
+    const partialPatchRes = await app.request("/api/v1/auth/organization", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        targetMarkets: ["EU", "UK"],
+        openToNewBuyers: true,
+      }),
+    });
+    expect(partialPatchRes.status).toBe(200);
+    const partialBody = (await partialPatchRes.json()) as {
+      organization: {
+        scope1Tco2e: number | null;
+        scope2Tco2e: number | null;
+        annualRevenueEur: number | null;
+        openToNewBuyers: boolean;
+      };
+    };
+    expect(partialBody.organization.scope1Tco2e).toBe(158);
+    expect(partialBody.organization.scope2Tco2e).toBe(237);
+    expect(partialBody.organization.annualRevenueEur).toBe(8_000_000);
+    expect(partialBody.organization.openToNewBuyers).toBe(true);
+
     // Network filtering by inputId (Material C is dual-sourced: FI + DE -> Tallinn HQ)
     const materialC = network1.inputs.find((i) => i.name === "Material C");
     expect(materialC).toBeDefined();
