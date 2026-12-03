@@ -320,6 +320,9 @@ export const RiskSignalLifecycleSchema = z.enum([
 ]);
 export type RiskSignalLifecycle = z.infer<typeof RiskSignalLifecycleSchema>;
 
+export const RiskSignalSourceSchema = z.enum(["DEMO", "MANUAL", "EXTERNAL"]);
+export type RiskSignalSource = z.infer<typeof RiskSignalSourceSchema>;
+
 export const RiskSignalSchema = z
   .object({
     signalId: z.string().min(1),
@@ -332,6 +335,7 @@ export const RiskSignalSchema = z
     affectedChokepoints: z.array(ChokepointCodeSchema).default([]),
     affectedSectors: z.array(z.string().max(100)).default([]),
     polygonWkt: z.string().min(1),
+    sourceType: RiskSignalSourceSchema.default("EXTERNAL"),
     sourceUrls: z.array(z.string().url()).default([]),
     evidenceQuotes: z.array(z.string().max(400)).optional(),
     publishedAt: z.string().datetime().nullable().default(null),
@@ -358,6 +362,7 @@ export const AlertNotificationPreferenceSchema = z
     webhookUrl: z.string().url().nullable().default(null),
     webhookSecretConfigured: z.boolean().default(false),
     allowAnonymizedTraining: z.boolean().default(true),
+    includeDemoSignals: z.boolean().default(false),
     updatedAt: z.string().datetime(),
   })
   .strict();

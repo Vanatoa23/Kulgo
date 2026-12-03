@@ -901,15 +901,36 @@ describe("/api/v1/alerts HTTP routes", () => {
       reg.headers.get("set-cookie") ?? "",
     )![0];
 
+    // Fresh non-demo workspace starts with 0 silent demo signals
+    const initialFeedRes = await app.request("/api/v1/alerts/feed", {
+      headers: { Cookie: cookie },
+    });
+    expect(initialFeedRes.status).toBe(200);
+    const initialFeed = (await initialFeedRes.json()) as {
+      signals: Array<{ signalId: string; sourceType: string }>;
+      acknowledgements: unknown[];
+    };
+    expect(initialFeed.signals).toEqual([]);
+    expect(initialFeed.acknowledgements).toEqual([]);
+
+    // Explicit opt-in to demo risk corridors via preferences
+    const optInRes = await app.request("/api/v1/alerts/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ includeDemoSignals: true }),
+    });
+    expect(optInRes.status).toBe(200);
+
     const feedRes = await app.request("/api/v1/alerts/feed", {
       headers: { Cookie: cookie },
     });
     expect(feedRes.status).toBe(200);
     const feed = (await feedRes.json()) as {
-      signals: Array<{ signalId: string }>;
+      signals: Array<{ signalId: string; sourceType: string }>;
       acknowledgements: unknown[];
     };
     expect(feed.signals.length).toBeGreaterThanOrEqual(2);
+    expect(feed.signals.every((s) => s.sourceType === "DEMO")).toBe(true);
     expect(feed.acknowledgements).toEqual([]);
 
     // Acknowledge a signal

@@ -28,6 +28,7 @@ import { exportEsgLedgerCsv, getExecutiveReport } from "../lib/api.js";
 import { downloadEsgExecutiveSummaryPdf } from "../lib/esgPdfExport.js";
 import {
   formatAttributionMethod,
+  formatCompliancePackLabel,
   formatConfidenceBadge,
 } from "../lib/labels.js";
 import { InfoTooltip } from "./InfoTooltip.js";
@@ -39,14 +40,17 @@ export interface ExecutiveDashboardPageProps {
   loading: boolean;
   organization: Organization;
   facilities: readonly Facility[];
+  mappedRoutesCount?: number;
   activeProductId: string | null;
   activeInputId: string | null;
   financialViewMode: FinancialViewMode;
   periodWindowLabel?: string;
+  periodWindowShortLabel?: string;
   windowStart?: string;
   windowEndExclusive?: string;
   activeRedDisruptions: number;
   activeAmberDisruptions: number;
+  demoMatchedDisruptions?: number;
   onSelectFacility: (facilityId: string) => void;
   onOpenSimulator: () => void;
   onOpenDirectory: (capability?: string) => void;
@@ -75,14 +79,17 @@ export function ExecutiveDashboardPage({
   loading,
   organization,
   facilities,
+  mappedRoutesCount,
   activeProductId,
   activeInputId,
   financialViewMode,
   periodWindowLabel = "Pro-rated Period",
+  periodWindowShortLabel,
   windowStart,
   windowEndExclusive,
   activeRedDisruptions,
   activeAmberDisruptions,
+  demoMatchedDisruptions = 0,
   onSelectFacility,
   onOpenSimulator,
   onOpenDirectory,
@@ -179,24 +186,44 @@ export function ExecutiveDashboardPage({
   const fin = analytics?.financialRisk;
   const esg = analytics?.esg;
   const totalDisruptions = activeRedDisruptions + activeAmberDisruptions;
+  const isPeriodWindow = financialViewMode === "PERIOD_WINDOW";
+  const shortWindow = periodWindowShortLabel ?? periodWindowLabel.split(" (")[0] ?? "Period";
+
+  const inferredRoutesCount =
+    mappedRoutesCount ??
+    (fin ? fin.laneCommercials.length : (analytics?.hhiMetrics.length ?? 0));
+  const hasMappedRoutes = inferredRoutesCount > 0;
+  const hasFinancialBand =
+    hasMappedRoutes &&
+    fin != null &&
+    (fin.lowEur !== null || fin.highEur !== null || fin.baseEur !== null);
 
   // Overall HHI coverage indicator
   const overallHhi =
     analytics?.hhiMetrics.find((m) => m.dimension === "SUPPLIER") ??
     analytics?.hhiMetrics[0];
-  const coverageText =
-    overallHhi?.coveredLanesCount != null && overallHhi?.totalActiveLanesCount != null
+  const coverageText = !hasMappedRoutes
+    ? "No mapped routes yet — add routes to score resilience"
+    : overallHhi?.coveredLanesCount != null && overallHhi?.totalActiveLanesCount != null
       ? `Based on ${overallHhi.coveredLanesCount} of ${overallHhi.totalActiveLanesCount} active lanes`
       : analytics
         ? `${analytics.hhiMetrics.length} concentration scopes`
         : "No active lanes";
 
-  const statusBadgeClass =
-    analytics?.overallStatus === "RED"
+  const statusBadgeClass = !hasMappedRoutes
+    ? "bg-[#ECEEEB] dark:bg-slate-800 text-[#59656C] dark:text-slate-400 border-[#C7CDC5] dark:border-slate-700"
+    : analytics?.overallStatus === "RED"
       ? "bg-[#FDF2F2] dark:bg-red-500/15 text-[#B42318] dark:text-red-300 border-[#F6C8C4] dark:border-red-500/40"
       : analytics?.overallStatus === "YELLOW"
         ? "bg-[#FEF7E6] dark:bg-amber-500/15 text-[#9A5B00] dark:text-amber-300 border-[#F2D59B] dark:border-amber-500/40"
         : "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border-[#B3DFD0] dark:border-emerald-500/40";
+
+  const valuationBasisDescription =
+    fin?.confidenceBadge === "HYBRID"
+      ? "Hybrid basis combines verified contract pricing with modeled sector or lane baselines where contracts are incomplete."
+      : fin?.confidenceBadge === "CONTRACTED"
+        ? "Contracted basis is derived directly from active supplier contract pricing and terms."
+        : "Estimated basis is modeled from lane spend and sector baselines.";
 
   const tabs: ReadonlyArray<{ id: DashboardTab; label: string }> = [
     { id: "overview", label: "Overview" },
@@ -210,7 +237,7 @@ export function ExecutiveDashboardPage({
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header + Export Reports Dropdown */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-lg font-semibold tracking-tight text-[#11181C] dark:text-slate-100">
               Executive Dashboard
             </h1>
@@ -219,27 +246,28 @@ export function ExecutiveDashboardPage({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              data-testid="dashboard-simulator-btn"
               onClick={onOpenSimulator}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3 py-2 text-xs font-medium text-[#11181C] dark:text-slate-200 cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3 py-2 text-xs font-medium text-[#11181C] dark:text-slate-200 cursor-pointer transition"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#59656C] dark:text-slate-400" />
-              What-If Simulator
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#59656C] dark:text-slate-400 shrink-0" />
+              <span>What-If Simulator</span>
             </button>
 
             {/* Prominent Export Reports Dropdown */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-testid="export-reports-btn"
                 onClick={() => setExportMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-2 rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-3.5 py-2 text-xs font-semibold text-white dark:text-slate-950 shadow-sm cursor-pointer transition"
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-3.5 py-2 text-xs font-semibold text-white dark:text-slate-950 shadow-sm cursor-pointer transition"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 shrink-0" />
                 <span>{exportBusy ? "Exporting..." : "Export Reports"}</span>
-                <ChevronDown className="h-3.5 w-3.5" />
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
               </button>
 
               {exportMenuOpen && (
@@ -333,83 +361,130 @@ export function ExecutiveDashboardPage({
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
         >
           {/* 1. Resilience Score */}
-          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-[#59656C] dark:text-slate-400">
-              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
+          <div
+            data-testid="kpi-resilience"
+            className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#59656C] dark:text-slate-400">
+              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5 min-w-0">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                 Resilience Score
               </span>
               {analytics && (
                 <span
-                  className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded border ${statusBadgeClass}`}
+                  data-testid="kpi-resilience-status"
+                  className={`text-[10px] font-semibold uppercase whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded border ${statusBadgeClass}`}
                 >
-                  {analytics.overallStatus === "YELLOW"
-                    ? "AMBER"
-                    : analytics.overallStatus}
+                  {!hasMappedRoutes
+                    ? "UNMAPPED"
+                    : analytics.overallStatus === "YELLOW"
+                      ? "AMBER"
+                      : analytics.overallStatus}
                 </span>
               )}
             </div>
             <div className="text-2xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100">
-              {analytics ? `${analytics.resilienceScore}` : "—"}
-              <span className="text-xs font-normal text-[#59656C] dark:text-slate-500"> / 100</span>
+              {!analytics ? (
+                "—"
+              ) : !hasMappedRoutes ? (
+                <span className="text-lg font-sans font-semibold text-[#59656C] dark:text-slate-400">
+                  Not scored
+                </span>
+              ) : (
+                <>
+                  {analytics.resilienceScore}
+                  <span className="text-xs font-normal text-[#59656C] dark:text-slate-500"> / 100</span>
+                </>
+              )}
             </div>
             <div className="text-[11px] text-[#59656C] dark:text-slate-400">{coverageText}</div>
           </div>
 
-          {/* 2. Expected Annual Loss (EAL) */}
-          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-[#59656C] dark:text-slate-400">
-              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <Coins className="h-3.5 w-3.5 text-[#9A5B00] dark:text-amber-400" />
-                Expected Annual Loss
+          {/* 2. Expected Annual / Period Loss (EAL) */}
+          <div
+            data-testid="kpi-expected-loss"
+            className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#59656C] dark:text-slate-400">
+              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5 min-w-0">
+                <Coins className="h-3.5 w-3.5 text-[#9A5B00] dark:text-amber-400 shrink-0" />
+                <span className="truncate">
+                  {isPeriodWindow ? "Expected Period Loss" : "Expected Annual Loss"}
+                </span>
                 <InfoTooltip
-                  label="Expected Annual Loss (EAL)"
-                  description="Probability-weighted financial loss from supply disruptions across active lanes, factoring in contract spend, margin at risk, and recovery time."
+                  label={
+                    isPeriodWindow
+                      ? `Expected Period Loss (${shortWindow})`
+                      : "Expected Annual Loss (EAL)"
+                  }
+                  description={`Probability-weighted financial loss from supply disruptions across active lanes${isPeriodWindow ? `, pro-rated to ${periodWindowLabel}` : " (annualized)"}. ${valuationBasisDescription}`}
                   healthyRange="Lower is better; compare against buffer holding cost."
                 />
               </span>
-              {fin?.confidenceBadge && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300">
+              {hasFinancialBand && fin?.confidenceBadge && (
+                <span
+                  title={valuationBasisDescription}
+                  className="inline-flex items-center whitespace-nowrap shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300"
+                >
                   {formatConfidenceBadge(fin.confidenceBadge)}
-                  <InfoTooltip
-                    label={
-                      fin.confidenceBadge === "HYBRID"
-                        ? "Hybrid Valuation Basis"
-                        : `${formatConfidenceBadge(fin.confidenceBadge)} Valuation Basis`
-                    }
-                    description={
-                      fin.confidenceBadge === "HYBRID"
-                        ? "Combines verified contract pricing with modeled sector or lane baselines where contracts are incomplete."
-                        : fin.confidenceBadge === "CONTRACTED"
-                          ? "Derived directly from active supplier contract pricing and terms."
-                          : "Modeled from lane spend and sector baselines."
-                    }
-                    align="right"
-                  />
                 </span>
               )}
             </div>
-            <div className="text-xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100">
-              {fin
-                ? `${formatEurCompact(fin.lowEur)} – ${formatEurCompact(fin.highEur)}`
-                : "—"}
+            <div
+              data-testid="kpi-expected-loss-value"
+              className="text-xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100"
+            >
+              {hasFinancialBand && fin ? (
+                `${formatEurCompact(fin.lowEur)} – ${formatEurCompact(fin.highEur)}`
+              ) : (
+                <span className="text-lg font-sans font-semibold text-[#59656C] dark:text-slate-400">
+                  Not modeled
+                </span>
+              )}
             </div>
-            <div className="text-[11px] text-[#59656C] dark:text-slate-400 font-mono tabular-nums">
-              Base EAL: {fin ? formatEurCompact(fin.baseEur) : "—"} (
-              {financialViewMode === "RUN_RATE" ? "Annualized Run-Rate" : periodWindowLabel})
+            <div
+              data-testid="kpi-expected-loss-subtitle"
+              className="text-[11px] text-[#59656C] dark:text-slate-400 font-mono tabular-nums"
+            >
+              {hasFinancialBand && fin ? (
+                isPeriodWindow ? (
+                  <>
+                    Base Loss: {formatEurCompact(fin.baseEur)} ({shortWindow})
+                    {fin.annualizedBaseEalEur != null && (
+                      <> · Ann. {formatEurCompact(fin.annualizedBaseEalEur)}</>
+                    )}
+                  </>
+                ) : (
+                  <>Base EAL: {formatEurCompact(fin.baseEur)} (Annualized Run-Rate)</>
+                )
+              ) : (
+                <span className="font-sans">
+                  {!hasMappedRoutes
+                    ? "Map supply routes & spend to model loss"
+                    : fin?.missingInputsPrompt ?? "Add lane spend or product margin to model € loss"}
+                </span>
+              )}
             </div>
           </div>
 
           {/* 3. Total Carbon Footprint + PCAF */}
-          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-[#59656C] dark:text-slate-400">
-              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <Leaf className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400" />
-                Total Carbon Footprint
+          <div
+            data-testid="kpi-carbon"
+            className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#59656C] dark:text-slate-400">
+              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5 min-w-0">
+                <Leaf className="h-3.5 w-3.5 text-[#046C4E] dark:text-emerald-400 shrink-0" />
+                <span className="truncate">
+                  {isPeriodWindow ? "Period Carbon Footprint" : "Total Carbon Footprint"}
+                </span>
               </span>
               {esg?.weightedPcafScore != null && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[#E6F4EF] dark:bg-emerald-500/12 text-[#046C4E] dark:text-emerald-300 border border-[#B3DFD0] dark:border-emerald-500/30">
-                  PCAF {esg.weightedPcafScore.toFixed(1)}
+                <span
+                  data-testid="kpi-pcaf-badge"
+                  className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[#E6F4EF] dark:bg-emerald-500/12 text-[#046C4E] dark:text-emerald-300 border border-[#B3DFD0] dark:border-emerald-500/30"
+                >
+                  <span>PCAF {esg.weightedPcafScore.toFixed(1)}</span>
                   <InfoTooltip
                     label="PCAF Data Quality Score (1–5)"
                     description="Partnership for Carbon Accounting Financials score measuring emissions data precision from 1 (verified primary supplier data) to 5 (spend/sector estimates)."
@@ -419,27 +494,37 @@ export function ExecutiveDashboardPage({
                 </span>
               )}
             </div>
-            <div className="text-2xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100">
+            <div
+              data-testid="kpi-carbon-value"
+              className="text-2xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100"
+            >
               {esg ? formatTco2e(esg.totalTco2e) : "—"}
             </div>
             <div className="text-[11px] text-[#59656C] dark:text-slate-400">
-              Scope 1+2+3 (GHG Protocol Cat 1 &amp; 4)
+              {isPeriodWindow
+                ? `Scope 3 pro-rated (${shortWindow}) · Scope 1+2 annual`
+                : "Scope 1+2+3 (GHG Protocol Cat 1 & 4)"}
             </div>
           </div>
 
           {/* 4. Active Disruptions */}
-          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-[#59656C] dark:text-slate-400">
-              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldAlert className="h-3.5 w-3.5 text-[#B42318] dark:text-red-400" />
+          <div
+            data-testid="kpi-disruptions"
+            className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-4 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#59656C] dark:text-slate-400">
+              <span className="font-medium uppercase tracking-wider flex items-center gap-1.5 min-w-0">
+                <ShieldAlert className="h-3.5 w-3.5 text-[#B42318] dark:text-red-400 shrink-0" />
                 Active Disruptions
               </span>
-              <span className="text-[10px] font-mono uppercase text-[#59656C] dark:text-slate-500">Live</span>
+              <span className="text-[10px] font-mono uppercase text-[#59656C] dark:text-slate-500 whitespace-nowrap shrink-0">
+                Live
+              </span>
             </div>
             <div className="text-2xl font-bold font-mono tabular-nums text-[#11181C] dark:text-slate-100">
               {totalDisruptions}
             </div>
-            <div className="text-[11px] flex items-center gap-2 font-mono tabular-nums">
+            <div className="text-[11px] flex flex-wrap items-center gap-2 font-mono tabular-nums">
               <span className="text-[#B42318] dark:text-red-300">
                 {activeRedDisruptions} RED
               </span>
@@ -447,6 +532,11 @@ export function ExecutiveDashboardPage({
               <span className="text-[#9A5B00] dark:text-amber-300">
                 {activeAmberDisruptions} AMBER
               </span>
+              {demoMatchedDisruptions > 0 && (
+                <span className="text-[10px] font-sans px-1.5 py-0.5 rounded border border-dashed border-purple-200 dark:border-purple-500/35 bg-purple-50 dark:bg-purple-500/15 text-purple-800 dark:text-purple-200">
+                  +{demoMatchedDisruptions} Demo
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -457,23 +547,27 @@ export function ExecutiveDashboardPage({
           aria-label="Dashboard sections"
           className="flex flex-wrap gap-1.5 border-b border-[#E2E5E1] dark:border-slate-800 pb-3"
         >
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              data-testid={`dashboard-tab-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
-                activeTab === tab.id
-                  ? "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border border-[#B3DFD0] dark:border-emerald-500/35"
-                  : "text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200 hover:bg-[#F9FAF8] dark:hover:bg-slate-900 border border-transparent"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          {tabs.map((tab) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                data-active={isSelected ? "true" : "false"}
+                data-testid={`dashboard-tab-${tab.id}`}
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] dark:focus-visible:ring-emerald-400 ${
+                  isSelected
+                    ? "bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 border border-[#B3DFD0] dark:border-emerald-500/35"
+                    : "bg-transparent text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200 hover:bg-[#F9FAF8] dark:hover:bg-slate-900 border border-transparent"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         {!analytics ? (
@@ -561,45 +655,54 @@ export function ExecutiveDashboardPage({
                       healthyRange="Healthy: < 1,500 · Moderate: 1,500–2,500 · High: > 2,500"
                     />
                   </h2>
-                  <div className="space-y-2">
-                    {analytics.hhiMetrics.map((metric) => (
-                      <div
-                        key={metric.label}
-                        className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/75 p-3 flex items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-semibold text-[#11181C] dark:text-white truncate">
-                            {metric.label}
+                  {!hasMappedRoutes || analytics.hhiMetrics.length === 0 ? (
+                    <div
+                      data-testid="dashboard-empty-routes-notice"
+                      className="rounded-xl border border-dashed border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950/60 p-4 text-xs text-[#59656C] dark:text-slate-400"
+                    >
+                      No supply routes mapped yet. Add routes in the Network Hub to compute supplier concentration (HHI), resilience scoring, and financial exposure.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {analytics.hhiMetrics.map((metric) => (
+                        <div
+                          key={metric.label}
+                          className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/75 p-3 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#11181C] dark:text-white truncate">
+                              {metric.label}
+                            </div>
+                            <div className="text-[11px] text-[#59656C] dark:text-slate-400 flex items-center gap-2">
+                              <span>{metric.dimension}</span>
+                              {metric.coveragePct != null && (
+                                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300">
+                                  Coverage {Math.round(metric.coveragePct)}%
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          <div className="text-[11px] text-[#59656C] dark:text-slate-400 flex items-center gap-2">
-                            <span>{metric.dimension}</span>
-                            {metric.coveragePct != null && (
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300">
-                                Coverage {Math.round(metric.coveragePct)}%
-                              </span>
-                            )}
+                          <div className="text-right shrink-0">
+                            <div className="font-mono font-bold text-[#11181C] dark:text-white">
+                              HHI {metric.rawHhi.toLocaleString("en-US")}
+                            </div>
+                            <div
+                              className={`text-[10px] font-semibold ${
+                                metric.concentrationLevel === "HIGH" ||
+                                metric.concentrationLevel === "SINGLE_SOURCE"
+                                  ? "text-[#B42318] dark:text-red-300"
+                                  : metric.concentrationLevel === "MODERATE"
+                                    ? "text-[#9A5B00] dark:text-amber-300"
+                                    : "text-[#046C4E] dark:text-emerald-300"
+                              }`}
+                            >
+                              {metric.concentrationLevel.replace(/_/g, " ")}
+                            </div>
                           </div>
                         </div>
-                        <div className="text-right shrink-0">
-                          <div className="font-mono font-bold text-[#11181C] dark:text-white">
-                            HHI {metric.rawHhi.toLocaleString("en-US")}
-                          </div>
-                          <div
-                            className={`text-[10px] font-semibold ${
-                              metric.concentrationLevel === "HIGH" ||
-                              metric.concentrationLevel === "SINGLE_SOURCE"
-                                ? "text-[#B42318] dark:text-red-300"
-                                : metric.concentrationLevel === "MODERATE"
-                                  ? "text-[#9A5B00] dark:text-amber-300"
-                                  : "text-[#046C4E] dark:text-emerald-300"
-                            }`}
-                          >
-                            {metric.concentrationLevel.replace(/_/g, " ")}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </section>
               </div>
             )}
@@ -607,27 +710,39 @@ export function ExecutiveDashboardPage({
             {/* SUB-TAB 2: Financial Risk */}
             {activeTab === "financial" && (
               <div className="space-y-4">
-                {!fin ? (
+                {!fin || !hasMappedRoutes ? (
                   <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-5 text-xs text-[#59656C] dark:text-slate-400">
-                    Financial risk modeling requires active upstream lanes with spend or revenue context.
+                    Financial risk modeling requires active upstream routes with spend or revenue context.
                   </div>
                 ) : (
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                       <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-1">
                         <div className="text-[#59656C] dark:text-slate-400 flex items-center gap-1.5">
-                          <span>Expected Annual Loss (Low / Base / High)</span>
+                          <span>
+                            {isPeriodWindow
+                              ? `Expected Period Loss (${shortWindow} · Low / Base / High)`
+                              : "Expected Annual Loss (Low / Base / High)"}
+                          </span>
                           <InfoTooltip
-                            label="Expected Annual Loss (EAL)"
+                            label={isPeriodWindow ? "Expected Period Loss" : "Expected Annual Loss (EAL)"}
                             description="Probability-weighted disruption loss across your supply network under low, base, and high severity assumptions."
                           />
                         </div>
                         <div className="text-lg font-mono font-bold text-[#11181C] dark:text-white">
-                          {formatEurCompact(fin.lowEur)} /{" "}
-                          <span className="text-[#9A5B00] dark:text-amber-300">
-                            {formatEurCompact(fin.baseEur)}
-                          </span>{" "}
-                          / {formatEurCompact(fin.highEur)}
+                          {hasFinancialBand ? (
+                            <>
+                              {formatEurCompact(fin.lowEur)} /{" "}
+                              <span className="text-[#9A5B00] dark:text-amber-300">
+                                {formatEurCompact(fin.baseEur)}
+                              </span>{" "}
+                              / {formatEurCompact(fin.highEur)}
+                            </>
+                          ) : (
+                            <span className="text-sm font-sans font-semibold text-[#59656C] dark:text-slate-400">
+                              Not modeled
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-1">
@@ -639,11 +754,13 @@ export function ExecutiveDashboardPage({
                           />
                         </div>
                         <div className="text-lg font-mono font-bold text-[#B42318] dark:text-red-300">
-                          {formatEurCompact(fin.varP95Eur)}
+                          {fin.varP95Eur != null ? formatEurCompact(fin.varP95Eur) : "Not modeled"}
                         </div>
                       </div>
                       <div className="rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-1">
-                        <div className="text-[#59656C] dark:text-slate-400">Active Spend &amp; Renewal Cliffs</div>
+                        <div className="text-[#59656C] dark:text-slate-400">
+                          {isPeriodWindow ? `Window Spend (${shortWindow}) & Renewal Cliffs` : "Active Spend & Renewal Cliffs"}
+                        </div>
                         <div className="text-lg font-mono font-bold text-[#046C4E] dark:text-emerald-300">
                           {formatEurCompact(fin.totalActiveSpendEur)}
                           <span className="text-xs font-normal text-[#59656C] dark:text-slate-400 ml-2">
@@ -683,7 +800,7 @@ export function ExecutiveDashboardPage({
                               </div>
                               <div className="text-right font-mono">
                                 <div className="text-[#9A5B00] dark:text-amber-300 font-bold">
-                                  EAL {formatEurCompact(mat.baseEur)}
+                                  {isPeriodWindow ? "Loss" : "EAL"} {formatEurCompact(mat.baseEur)}
                                 </div>
                                 {mat.isRenewalCliff && (
                                   <div className="text-[10px] text-[#B42318] dark:text-red-300">
@@ -825,7 +942,7 @@ export function ExecutiveDashboardPage({
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300">
-                              {item.packId}
+                              {formatCompliancePackLabel(item.packId)}
                             </span>
                             <span className="font-semibold text-[#11181C] dark:text-white">
                               {item.framework}: {item.title}

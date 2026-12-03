@@ -38,8 +38,12 @@ import {
   type NetworkFilters,
   type WorkspaceRepository,
 } from "../workspace/repository.js";
+import type { AlertRepository } from "../intelligence/alert-repository.js";
 import type { PartnerSummaryResolutionContext } from "./partner-resolver.js";
-import type { RiskSignalRepository } from "./risk-signals.js";
+import {
+  filterRiskSignalsByDemoOptIn,
+  type RiskSignalRepository,
+} from "./risk-signals.js";
 
 function filterSourcingLanes(
   lanes: readonly SupplyLane[],
@@ -209,13 +213,19 @@ function buildHiddenFinancialRiskMap(
   return result.size > 0 ? result : undefined;
 }
 
+export interface AnalyticsWindowOptions {
+  windowStart?: string;
+  windowEndExclusive?: string;
+  includeDemoSignals?: boolean;
+}
+
 export interface AnalyticsRepository {
   getSummary(
     orgId: string,
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode?: FinancialViewMode,
-    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
+    windowOptions?: AnalyticsWindowOptions,
   ): Promise<AnalyticsSummary>;
 
   getExecutiveReport(
@@ -223,7 +233,7 @@ export interface AnalyticsRepository {
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode?: FinancialViewMode,
-    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
+    windowOptions?: AnalyticsWindowOptions,
   ): Promise<ExecutiveReport>;
 
   getEsgLedger(
@@ -231,7 +241,7 @@ export interface AnalyticsRepository {
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode?: FinancialViewMode,
-    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
+    windowOptions?: AnalyticsWindowOptions,
   ): Promise<EsgLedgerResponse>;
 
   simulate(
@@ -247,6 +257,7 @@ export interface OrgScopedAnalyticsRepositoryDeps {
   authRepo: AuthRepository;
   workspaceRepo: WorkspaceRepository;
   riskSignalRepo: RiskSignalRepository;
+  alertRepo?: AlertRepository;
   /**
    * Optional server-side hook for resolving anonymized hidden Tier-2+ partner
    * aggregates via VERIFIED_PARTNER_LINK. Strictly returns anonymized totals
@@ -268,6 +279,7 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
   private readonly authRepo: AuthRepository;
   private readonly workspaceRepo: WorkspaceRepository;
   private readonly riskSignalRepo: RiskSignalRepository;
+  private readonly alertRepo?: AlertRepository;
   private readonly resolvePartnerHiddenSummaries?: (
     orgId: string,
     activeNetwork?: PartnerSummaryResolutionContext,
@@ -277,6 +289,7 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     this.authRepo = deps.authRepo;
     this.workspaceRepo = deps.workspaceRepo;
     this.riskSignalRepo = deps.riskSignalRepo;
+    this.alertRepo = deps.alertRepo;
     this.resolvePartnerHiddenSummaries = deps.resolvePartnerHiddenSummaries;
   }
 
@@ -284,12 +297,31 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     return this.riskSignalRepo.listActive();
   }
 
+  private async resolveOrgRiskSignals(
+    orgId: string,
+    explicitIncludeDemo: boolean | undefined,
+    defaultToOrgPreference: boolean,
+  ): Promise<RiskSignal[]> {
+    const [allSignals, pref] = await Promise.all([
+      this.riskSignalRepo.listActive(),
+      explicitIncludeDemo === undefined && defaultToOrgPreference && this.alertRepo
+        ? this.alertRepo.getNotificationPreference(orgId)
+        : Promise.resolve(null),
+    ]);
+    const includeDemo =
+      explicitIncludeDemo ??
+      (defaultToOrgPreference
+        ? (pref?.preference.includeDemoSignals ?? false)
+        : false);
+    return filterRiskSignalsByDemoOptIn(allSignals, includeDemo);
+  }
+
   async getSummary(
     orgId: string,
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode: FinancialViewMode = "PERIOD_WINDOW",
-    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
+    windowOptions?: AnalyticsWindowOptions,
   ): Promise<AnalyticsSummary> {
     const safeOrgId = assertOrgId(orgId);
     const effectiveAsOfDate = asOfDate ?? new Date();
@@ -297,7 +329,11 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     const [organization, network, riskSignals] = await Promise.all([
       this.authRepo.findOrganizationById(safeOrgId),
       this.workspaceRepo.getNetwork(safeOrgId, filters),
-      this.riskSignalRepo.listActive(),
+      this.resolveOrgRiskSignals(
+        safeOrgId,
+        windowOptions?.includeDemoSignals,
+        true,
+      ),
     ]);
     const partnerHiddenSummaries = this.resolvePartnerHiddenSummaries
       ? await this.resolvePartnerHiddenSummaries(safeOrgId, network)
@@ -439,7 +475,7 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     filters?: NetworkFilters,
     asOfDate?: Date,
     viewMode: FinancialViewMode = "PERIOD_WINDOW",
-    windowOptions?: { windowStart?: string; windowEndExclusive?: string },
+    windowOptions?: AnalyticsWindowOptions,
   ): Promise<ExecutiveReport> {
     const safeOrgId = assertOrgId(orgId);
     const effectiveAsOfDate = asOfDate ?? new Date();
@@ -447,7 +483,12 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     const [organization, network, riskSignals] = await Promise.all([
       this.authRepo.findOrganizationById(safeOrgId),
       this.workspaceRepo.getNetwork(safeOrgId, filters),
-      this.riskSignalRepo.listActive(),
+      // Operational exports exclude demo risk signals by default unless explicitly opted in
+      this.resolveOrgRiskSignals(
+        safeOrgId,
+        windowOptions?.includeDemoSignals,
+        false,
+      ),
     ]);
     const partnerHiddenSummaries = this.resolvePartnerHiddenSummaries
       ? await this.resolvePartnerHiddenSummaries(safeOrgId, network)
@@ -649,7 +690,7 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     const [organization, network, riskSignals] = await Promise.all([
       this.authRepo.findOrganizationById(safeOrgId),
       this.workspaceRepo.getNetwork(safeOrgId, filters),
-      this.riskSignalRepo.listActive(),
+      this.resolveOrgRiskSignals(safeOrgId, undefined, true),
     ]);
 
     // Enforce strict org boundary: every simulated laneId must belong to this org's network

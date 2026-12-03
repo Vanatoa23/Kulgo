@@ -436,7 +436,12 @@ export async function deleteLane(laneId: string): Promise<{ ok: true }> {
 // --- Analytics & What-If Simulation ---
 
 export async function getAnalyticsSummary(
-  filters?: NetworkQueryFilters & { viewMode?: FinancialViewMode },
+  filters?: NetworkQueryFilters & {
+    viewMode?: FinancialViewMode;
+    windowStart?: string;
+    windowEndExclusive?: string;
+    includeDemoSignals?: boolean;
+  },
 ): Promise<AnalyticsSummary> {
   const params = new URLSearchParams();
   if (filters?.productId) {
@@ -447,6 +452,15 @@ export async function getAnalyticsSummary(
   }
   if (filters?.viewMode) {
     params.set("viewMode", filters.viewMode);
+  }
+  if (filters?.windowStart) {
+    params.set("windowStart", filters.windowStart);
+  }
+  if (filters?.windowEndExclusive) {
+    params.set("windowEndExclusive", filters.windowEndExclusive);
+  }
+  if (filters?.includeDemoSignals !== undefined) {
+    params.set("includeDemoSignals", String(filters.includeDemoSignals));
   }
   const query = params.toString();
   const path = query
@@ -872,10 +886,19 @@ export interface UpdateAlertPreferencesInput {
   emailRecipients?: string[];
   webhookUrl?: string | null;
   webhookSecret?: string | null;
+  includeDemoSignals?: boolean;
 }
 
-export async function getAlertFeed(): Promise<LiveAlertFeedResponse> {
-  return apiRequest("/api/v1/alerts/feed", { method: "GET" }, (payload) => {
+export async function getAlertFeed(options?: {
+  includeDemoSignals?: boolean;
+}): Promise<LiveAlertFeedResponse> {
+  const params = new URLSearchParams();
+  if (options?.includeDemoSignals !== undefined) {
+    params.set("includeDemoSignals", String(options.includeDemoSignals));
+  }
+  const query = params.toString();
+  const path = query ? `/api/v1/alerts/feed?${query}` : "/api/v1/alerts/feed";
+  return apiRequest(path, { method: "GET" }, (payload) => {
     if (typeof payload !== "object" || payload === null) {
       throw new ApiError(500, "Unexpected alert feed response format", payload);
     }

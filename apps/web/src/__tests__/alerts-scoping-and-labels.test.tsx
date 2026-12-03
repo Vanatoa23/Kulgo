@@ -50,9 +50,10 @@ const UNMATCHED_FEED: LiveAlertFeedResponse = {
       affectedChokepoints: ["BALTIC_SEA"],
       affectedSectors: [],
       polygonWkt: "POLYGON ((20.9 55.6, 28.3 55.6, 28.3 58.1, 20.9 58.1, 20.9 55.6))",
-      sourceUrls: [],
-      publishedAt: null,
-      lastSeenAt: null,
+      sourceType: "EXTERNAL",
+      sourceUrls: ["https://gdacs.org/alerts/1"],
+      publishedAt: "2026-12-03T10:00:00Z",
+      lastSeenAt: "2026-12-03T12:00:00Z",
       expiresAt: null,
       resolvedAt: null,
       dedupeKey: null,
@@ -72,6 +73,7 @@ const UNMATCHED_FEED: LiveAlertFeedResponse = {
       affectedChokepoints: ["MALACCA_STRAIT"],
       affectedSectors: [],
       polygonWkt: "POLYGON ((110.0 19.5, 122.5 19.5, 122.5 26.5, 110.0 26.5, 110.0 19.5))",
+      sourceType: "EXTERNAL",
       sourceUrls: [],
       publishedAt: null,
       lastSeenAt: null,
@@ -244,5 +246,212 @@ describe("Issue #95: Plain-English labels & accessible InfoTooltip", () => {
 
     expect(html).toContain('aria-label="About Herfindahl-Hirschman Index (HHI)"');
     expect(html).toContain('aria-expanded="false"');
+  });
+});
+
+describe("Issues #106, #111, #112: Signal provenance, demo exclusion, Period Window labels & Dashboard polish", () => {
+  it("excludes DEMO signals from operational unread totals by default and labels Demo/Manual/External sources", async () => {
+    const {
+      countDemoMatchedAlerts,
+      formatCompliancePackLabel,
+      formatRiskSignalSource,
+    } = await import("../lib/labels.js");
+
+    expect(formatCompliancePackLabel("GLOBAL_GHG_ISSB")).toBe("Global GHG + ISSB");
+    expect(formatCompliancePackLabel("EU")).toBe("EU Pack");
+    expect(formatRiskSignalSource("DEMO")).toBe("Demo");
+    expect(formatRiskSignalSource("MANUAL")).toBe("Manual");
+    expect(formatRiskSignalSource("EXTERNAL")).toBe("Live / External");
+
+    const demoAndExternalFeed: LiveAlertFeedResponse = {
+      signals: [
+        { ...UNMATCHED_FEED.signals[0]!, signalId: "demo-1", sourceType: "DEMO" },
+        { ...UNMATCHED_FEED.signals[1]!, signalId: "ext-1", sourceType: "EXTERNAL" },
+        { ...UNMATCHED_FEED.signals[1]!, signalId: "man-1", sourceType: "MANUAL" },
+      ],
+      facilityMatches: [
+        { facilityId: "f1", signalId: "demo-1", matchType: "COUNTRY", severity: "RED" },
+        { facilityId: "f2", signalId: "ext-1", matchType: "COUNTRY", severity: "YELLOW" },
+      ],
+      laneMatches: [],
+      partnerRegionAlerts: [],
+      acknowledgements: [],
+    };
+
+    // Operational unread count excludes DEMO by default
+    expect(countUnreadMatchedAlerts(demoAndExternalFeed)).toEqual({
+      unreadRedCount: 0,
+      unreadAmberCount: 1,
+    });
+    expect(countUnreadMatchedAlerts(demoAndExternalFeed, { includeDemo: true })).toEqual({
+      unreadRedCount: 1,
+      unreadAmberCount: 1,
+    });
+    expect(countDemoMatchedAlerts(demoAndExternalFeed)).toBe(1);
+
+    const html = renderToStaticMarkup(
+      createElement(LiveAlertsPanel, {
+        feed: demoAndExternalFeed,
+        loading: false,
+        sweeping: false,
+        userRole: "OWNER",
+        facilities: [],
+        lanes: [],
+        includeDemoSignals: true,
+        onToggleDemoSignals: vi.fn(),
+        onAcknowledge: vi.fn(),
+        onTriggerSweep: vi.fn(),
+        onOpenSettings: vi.fn(),
+        onSelectFacility: vi.fn(),
+        onSelectLane: vi.fn(),
+      }),
+    );
+
+    expect(html).toContain("Demo");
+    expect(html).toContain("Live / External");
+    expect(html).toContain("Manual");
+    expect(html).toContain("gdacs.org");
+    expect(html).toContain("Last checked: 2026-12-03 12:00 UTC");
+    expect(html).toContain('data-testid="toggle-demo-signals"');
+  });
+
+  it("renders honest 0-route empty state, Period Window titles, single EAL tooltip, and non-wrapping PCAF badge on ExecutiveDashboardPage", async () => {
+    const { ExecutiveDashboardPage } = await import("../components/ExecutiveDashboardPage.js");
+
+    const emptyAnalytics = {
+      resilienceScore: 100,
+      overallStatus: "GREEN" as const,
+      verifiedCoveragePct: 0,
+      confidence: "UNKNOWN" as const,
+      hhiMetrics: [],
+      alerts: [],
+      esg: {
+        scope1Tco2e: 0,
+        scope2Tco2e: 0,
+        upstreamScope3Tco2e: 0,
+        transportScope3Tco2e: 0,
+        totalTco2e: 0,
+        confidence: "UNKNOWN" as const,
+        verifiedCoveragePct: 0,
+        weightedPcafScore: 3.0,
+        complianceChecklist: [
+          {
+            ruleId: "rule-1",
+            packId: "GLOBAL_GHG_ISSB" as const,
+            framework: "GHG Protocol",
+            legalStatus: "IN_FORCE" as const,
+            title: "Scope 1/2/3 Inventory",
+            status: "ACTION_NEEDED" as const,
+            summary: "Add routes",
+            remediationPrompt: null,
+            affectedEntityIds: [],
+          },
+        ],
+      },
+      riskSignals: [],
+      financialRisk: {
+        benchmarkVersion: "2026.1",
+        viewMode: "RUN_RATE" as const,
+        asOfDate: "2026-12-03",
+        windowStart: "2026-12-03",
+        windowEndExclusive: "2027-12-03",
+        lowEur: null,
+        baseEur: null,
+        highEur: null,
+        annualizedBaseEalEur: null,
+        varP90Eur: null,
+        varP95Eur: null,
+        conditionalTailLossP90Eur: null,
+        totalActiveSpendEur: 0,
+        uncontractedMaterialCount: 0,
+        renewalCliffCount: 0,
+        lapsedLaneCount: 0,
+        holdoverLaneCount: 0,
+        confidenceBadge: "ESTIMATED" as const,
+        networkVerified: false,
+        isEstimatedProxy: true,
+        missingInputsPrompt: "Add routes",
+        missingReasons: [],
+        laneCommercials: [],
+        materials: [],
+        products: [],
+      },
+      computedAt: "2026-12-03T12:00:00Z",
+    };
+
+    const emptyHtml = renderToStaticMarkup(
+      createElement(ExecutiveDashboardPage, {
+        analytics: emptyAnalytics,
+        loading: false,
+        organization: DEMO_ORG,
+        facilities: [],
+        mappedRoutesCount: 0,
+        activeProductId: null,
+        activeInputId: null,
+        financialViewMode: "RUN_RATE",
+        activeRedDisruptions: 0,
+        activeAmberDisruptions: 0,
+        onSelectFacility: vi.fn(),
+        onOpenSimulator: vi.fn(),
+        onOpenDirectory: vi.fn(),
+        onOpenImportExport: vi.fn(),
+        onOpenSettings: vi.fn(),
+      }),
+    );
+
+    expect(emptyHtml).toContain("Not scored");
+    expect(emptyHtml).toContain("UNMAPPED");
+    expect(emptyHtml).toContain("Not modeled");
+    expect(emptyHtml).not.toContain("— – —");
+    expect(emptyHtml).toContain('data-testid="dashboard-empty-routes-notice"');
+
+    // Period Window mode updates titles, keeps PCAF badge whitespace-nowrap, and has only 1 tooltip button in EAL card
+    const periodAnalytics = {
+      ...emptyAnalytics,
+      financialRisk: {
+        ...emptyAnalytics.financialRisk,
+        viewMode: "PERIOD_WINDOW" as const,
+        lowEur: 25_000,
+        baseEur: 48_000,
+        highEur: 130_000,
+        annualizedBaseEalEur: 194_000,
+        confidenceBadge: "HYBRID" as const,
+      },
+    };
+
+    const periodHtml = renderToStaticMarkup(
+      createElement(ExecutiveDashboardPage, {
+        analytics: periodAnalytics,
+        loading: false,
+        organization: DEMO_ORG,
+        facilities: [],
+        mappedRoutesCount: 3,
+        activeProductId: null,
+        activeInputId: null,
+        financialViewMode: "PERIOD_WINDOW",
+        periodWindowLabel: "Next 90d (2026-12-03 – 2027-03-03)",
+        periodWindowShortLabel: "Next 90d",
+        activeRedDisruptions: 0,
+        activeAmberDisruptions: 0,
+        onSelectFacility: vi.fn(),
+        onOpenSimulator: vi.fn(),
+        onOpenDirectory: vi.fn(),
+        onOpenImportExport: vi.fn(),
+        onOpenSettings: vi.fn(),
+      }),
+    );
+
+    expect(periodHtml).toContain("Expected Period Loss");
+    expect(periodHtml).not.toContain("Expected Annual Loss");
+    expect(periodHtml).toContain("Period Carbon Footprint");
+    expect(periodHtml).toContain("Base Loss:");
+    expect(periodHtml).toContain("whitespace-nowrap");
+    // Only 1 InfoTooltip button inside the Expected Period Loss card
+    const ealCardMatch = /data-testid="kpi-expected-loss"[\s\S]*?data-testid="kpi-carbon"/.exec(
+      periodHtml,
+    );
+    expect(ealCardMatch).toBeTruthy();
+    const tooltipButtonsInEal = (ealCardMatch![0].match(/aria-label="About /g) ?? []).length;
+    expect(tooltipButtonsInEal).toBe(1);
   });
 });

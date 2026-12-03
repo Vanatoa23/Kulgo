@@ -21,7 +21,10 @@ import {
   MAX_TRAVERSAL_DEPTH,
   scopePartnerNetworkForReconciliation,
 } from "../analytics/partner-resolver.js";
-import type { RiskSignalRepository } from "../analytics/risk-signals.js";
+import {
+  filterRiskSignalsByDemoOptIn,
+  type RiskSignalRepository,
+} from "../analytics/risk-signals.js";
 import type { AuthRepository } from "../auth/repository.js";
 import type { InvitationRepository } from "../invites/repository.js";
 import type { WorkspaceRepository } from "../workspace/repository.js";
@@ -219,11 +222,16 @@ export class IntelligenceRunner {
   async evaluateOrgAlertFeed(
     orgId: string,
     nowIso = new Date().toISOString(),
+    options?: { includeDemoSignals?: boolean },
   ): Promise<OrgMatchedFeed> {
-    const [signals, network] = await Promise.all([
+    const [allSignals, network, pref] = await Promise.all([
       this.deps.riskSignalRepo.listActive(),
       this.deps.workspaceRepo.getNetwork(orgId),
+      this.deps.alertRepo.getNotificationPreference(orgId),
     ]);
+    const includeDemo =
+      options?.includeDemoSignals ?? pref.preference.includeDemoSignals;
+    const signals = filterRiskSignalsByDemoOptIn(allSignals, includeDemo);
 
     const facilitiesById = new Map(
       network.facilities.map((f) => [f.facilityId, f]),
@@ -241,7 +249,7 @@ export class IntelligenceRunner {
     );
 
     // Layer 3: collect coarse country/region/chokepoint metadata from verified
-    // partner networks strictly in memory — never expose partner IDs/names/coords.
+    // partner networks strictly in memory ï¿½ never expose partner IDs/names/coords.
     const partnerRegions: Array<{
       countryCode: string;
       regionCode: string | null;
@@ -613,7 +621,7 @@ export class IntelligenceRunner {
       const orgIds = options.orgIds ?? [];
       const bundles: OrgSignalMatchBundle[] = [];
       for (const orgId of orgIds) {
-        const feed = await this.evaluateOrgAlertFeed(orgId, startedAt);
+        const feed = await this.evaluateOrgAlertFeed(orgId, startedAt, { includeDemoSignals: false });
         for (const signal of feed.signals) {
           const facHits = feed.facilityMatches.filter(
             (m) => m.signalId === signal.signalId,

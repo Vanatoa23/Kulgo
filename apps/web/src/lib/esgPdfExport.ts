@@ -1,4 +1,5 @@
 import type { AnalyticsSummary, Organization } from "@kulgo/shared";
+import { formatCompliancePackLabel } from "./labels.js";
 
 /**
  * Escapes parentheses and backslashes for PDF literal string objects `( ... )`
@@ -68,7 +69,7 @@ export function buildEsgExecutiveSummaryPdfBytes(
     `Organization: ${organization.name} (${organization.countryCode}) | Sector: ${organization.sector}`,
   );
   pushBody(
-    `Generated: ${generatedAtIso.slice(0, 10)} | Factor Matrix: v${esg.factorMatrixVersion ?? "2026.1"} | Active Packs: ${(esg.activeCompliancePacks ?? ["GLOBAL_GHG_ISSB"]).join(", ")}`,
+    `Generated: ${generatedAtIso.slice(0, 10)} | Factor Matrix: v${esg.factorMatrixVersion ?? "2026.1"} | Active Packs: ${(esg.activeCompliancePacks ?? ["GLOBAL_GHG_ISSB"]).map(formatCompliancePackLabel).join(", ")}`,
   );
   lines.push({ text: "----------------------------------------------------------------------------------------", size: 9, gap: 14 });
 

@@ -52,6 +52,7 @@ import {
   deleteProduct,
   deleteSupplyInput,
   getAlertFeed,
+  getAlertPreferences,
   getAnalyticsSummary,
   getMe,
   getNetwork,
@@ -60,13 +61,16 @@ import {
   logout,
   seedDemo,
   triggerAlertSweep,
+  updateAlertPreferences,
   updateFacility,
   updateLane,
   type LiveAlertFeedResponse,
 } from "./lib/api.js";
 import { createRequestGuard, type RequestTicket } from "./lib/request-guard";
 import {
+  countDemoMatchedAlerts,
   countUnreadMatchedAlerts,
+  PERIOD_WINDOW_PRESETS,
   resolvePeriodWindowBounds,
   type PeriodWindowPreset,
 } from "./lib/labels.js";
@@ -158,6 +162,8 @@ export function App() {
   );
   const [loadingAlerts, setLoadingAlerts] = useState(false);
   const [sweepingAlerts, setSweepingAlerts] = useState(false);
+  const [includeDemoSignals, setIncludeDemoSignals] = useState(false);
+  const [togglingDemoSignals, setTogglingDemoSignals] = useState(false);
 
   // Partner Invites & Alternative Directory state
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -255,7 +261,20 @@ export function App() {
     setNavCollapsed((v) => !v);
   }, []);
 
+  useEffect(() => {
+    if (!alertsDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setAlertsDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [alertsDrawerOpen]);
+
   const navigateToPage = useCallback((page: AppPage) => {
+    setAlertsDrawerOpen(false);
     setActivePage(page);
     writePageToLocation(page);
   }, []);
@@ -393,27 +412,79 @@ export function App() {
     };
   }, [session, network, activeProductId, activeInputId, financialViewMode, periodWindowBounds]);
 
-  const refreshAlertFeed = useCallback(async () => {
-    const ticket = alertGuard.begin();
-    setLoadingAlerts(true);
-    try {
-      const feed = await getAlertFeed();
-      if (!ticket.isCurrent()) return;
-      setAlertFeed(feed);
-    } catch {
-      // Non-fatal
-    } finally {
-      if (ticket.isCurrent()) setLoadingAlerts(false);
-    }
-  }, [alertGuard]);
+  const refreshAlertFeed = useCallback(
+    async (explicitIncludeDemo?: boolean) => {
+      const ticket = alertGuard.begin();
+      setLoadingAlerts(true);
+      try {
+        const [feed, pref] = await Promise.all([
+          getAlertFeed(
+            explicitIncludeDemo !== undefined
+              ? { includeDemoSignals: explicitIncludeDemo }
+              : undefined,
+          ),
+          explicitIncludeDemo === undefined
+            ? getAlertPreferences().catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        if (!ticket.isCurrent()) return;
+        setAlertFeed(feed);
+        if (pref) {
+          setIncludeDemoSignals(pref.includeDemoSignals);
+        }
+      } catch {
+        // Non-fatal
+      } finally {
+        if (ticket.isCurrent()) setLoadingAlerts(false);
+      }
+    },
+    [alertGuard],
+  );
 
   useEffect(() => {
     if (!session) {
       setAlertFeed(null);
+      setIncludeDemoSignals(false);
       return;
     }
     void refreshAlertFeed();
   }, [session, network, refreshAlertFeed]);
+
+  const handleToggleDemoSignals = useCallback(
+    async (next: boolean) => {
+      const sessionTicket = sessionGuard.capture();
+      const prev = includeDemoSignals;
+      setIncludeDemoSignals(next);
+      setTogglingDemoSignals(true);
+      try {
+        if (session?.user.role === "OWNER") {
+          const updated = await updateAlertPreferences({
+            includeDemoSignals: next,
+          });
+          if (!sessionTicket.isCurrent()) return;
+          setIncludeDemoSignals(updated.includeDemoSignals);
+          await loadWorkspaceNetwork(false);
+          if (!sessionTicket.isCurrent()) return;
+          await refreshAlertFeed();
+        } else {
+          await refreshAlertFeed(next);
+        }
+      } catch (err) {
+        if (!sessionTicket.isCurrent()) return;
+        setIncludeDemoSignals(prev);
+        setBannerError(
+          err instanceof Error
+            ? err.message
+            : "Failed to update demo risk corridor preference.",
+        );
+      } finally {
+        if (sessionTicket.isCurrent()) {
+          setTogglingDemoSignals(false);
+        }
+      }
+    },
+    [session, includeDemoSignals, sessionGuard, loadWorkspaceNetwork, refreshAlertFeed],
+  );
 
   const handleAcknowledgeAlert = useCallback(
     async (
@@ -1102,10 +1173,15 @@ export function App() {
               loading={loadingAnalytics}
               organization={session.organization}
               facilities={network.facilities}
+              mappedRoutesCount={filtered.lanes.length}
               activeProductId={activeProductId}
               activeInputId={activeInputId}
               financialViewMode={financialViewMode}
               periodWindowLabel={periodWindowBounds.label}
+              periodWindowShortLabel={
+                PERIOD_WINDOW_PRESETS.find((p) => p.id === periodWindowPreset)
+                  ?.shortLabel
+              }
               windowStart={
                 financialViewMode === "PERIOD_WINDOW"
                   ? periodWindowBounds.windowStart
@@ -1118,6 +1194,7 @@ export function App() {
               }
               activeRedDisruptions={unreadRedCount}
               activeAmberDisruptions={unreadAmberCount}
+              demoMatchedDisruptions={countDemoMatchedAlerts(alertFeed)}
               onSelectFacility={(facilityId) => {
                 setSelectedFacilityId(facilityId);
                 navigateToPage("hub");
@@ -1148,6 +1225,7 @@ export function App() {
           {/* Live Alerts Slide-Over Drawer (triggered by TopContextBar Alert Bell) */}
           {alertsDrawerOpen && (
             <aside
+              data-testid="live-alerts-drawer"
               aria-label="Live disruption alerts"
               className="absolute top-0 right-0 bottom-0 w-full max-w-md z-30 border-l border-[#E2E5E1] bg-white/98 dark:border-slate-800 dark:bg-slate-950/98 shadow-2xl flex flex-col"
             >
@@ -1172,6 +1250,9 @@ export function App() {
                   userRole={session.user.role}
                   facilities={network.facilities}
                   lanes={network.lanes}
+                  includeDemoSignals={includeDemoSignals}
+                  togglingDemoSignals={togglingDemoSignals}
+                  onToggleDemoSignals={handleToggleDemoSignals}
                   onAcknowledge={handleAcknowledgeAlert}
                   onTriggerSweep={handleTriggerAlertSweep}
                   onOpenSettings={() => {

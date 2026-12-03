@@ -1,7 +1,9 @@
 import type {
+  CompliancePackId,
   EsgLedgerAttributionMethod,
   FinancialConfidenceBadge,
   LocationPrecision,
+  RiskSignalSource,
   Scope3AttributionMethod,
 } from "@kulgo/shared";
 import type { LiveAlertFeedResponse } from "./api.js";
@@ -25,6 +27,57 @@ export function formatGraphNodeBadge(badge: string): string {
   if (badge === "SITE_VERIFIED") return "Verified Site";
   if (badge === "NETWORK-VERIFIED") return "Network-Verified";
   return badge;
+}
+
+const COMPLIANCE_PACK_LABELS: Record<CompliancePackId, string> = {
+  GLOBAL_GHG_ISSB: "Global GHG + ISSB",
+  EU: "EU Pack",
+  UK: "UK Pack",
+  US: "US Pack",
+  APAC: "APAC Pack",
+  AFRICA: "Africa Pack",
+};
+
+export function formatCompliancePackLabel(
+  packId: CompliancePackId | string,
+): string {
+  return (
+    COMPLIANCE_PACK_LABELS[packId as CompliancePackId] ??
+    packId.replace(/_/g, " ")
+  );
+}
+
+const RISK_SIGNAL_SOURCE_LABELS: Record<RiskSignalSource, string> = {
+  DEMO: "Demo",
+  MANUAL: "Manual",
+  EXTERNAL: "Live / External",
+};
+
+export function formatRiskSignalSource(
+  sourceType: RiskSignalSource | string | undefined,
+): string {
+  if (!sourceType) return "Live / External";
+  return (
+    RISK_SIGNAL_SOURCE_LABELS[sourceType as RiskSignalSource] ??
+    sourceType.replace(/_/g, " ")
+  );
+}
+
+export function formatUtcTimestamp(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return null;
+  const d = new Date(parsed);
+  return `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+export function extractUrlHostLabel(url: string, fallbackIndex: number): string {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./i, "");
+    return host || `Source ${fallbackIndex + 1}`;
+  } catch {
+    return `Source ${fallbackIndex + 1}`;
+  }
 }
 
 const ATTRIBUTION_METHOD_LABELS: Record<
@@ -83,22 +136,40 @@ export function getMatchedSignalIds(
 /**
  * Counts unread (unacknowledged/unmuted) RED and YELLOW alerts that actually
  * intersect the organization's mapped network. Unmatched global watchlist
- * signals are excluded so empty or unaffected workspaces start with 0 unread.
+ * signals are excluded, and DEMO signals are excluded from operational totals
+ * by default unless `includeDemo` is explicitly set to `true`.
  */
 export function countUnreadMatchedAlerts(
   feed: LiveAlertFeedResponse | null | undefined,
+  options?: { includeDemo?: boolean },
 ): { unreadRedCount: number; unreadAmberCount: number } {
   if (!feed) return { unreadRedCount: 0, unreadAmberCount: 0 };
+  const includeDemo = options?.includeDemo ?? false;
   const matchedIds = getMatchedSignalIds(feed);
   const ackedIds = new Set(feed.acknowledgements.map((a) => a.signalId));
   let unreadRedCount = 0;
   let unreadAmberCount = 0;
   for (const s of feed.signals) {
     if (!matchedIds.has(s.signalId) || ackedIds.has(s.signalId)) continue;
+    if (!includeDemo && s.sourceType === "DEMO") continue;
     if (s.severity === "RED") unreadRedCount += 1;
     else if (s.severity === "YELLOW") unreadAmberCount += 1;
   }
   return { unreadRedCount, unreadAmberCount };
+}
+
+/**
+ * Counts matched DEMO signals separately so the UI can surface sample demo
+ * coverage without inflating operational totals.
+ */
+export function countDemoMatchedAlerts(
+  feed: LiveAlertFeedResponse | null | undefined,
+): number {
+  if (!feed) return 0;
+  const matchedIds = getMatchedSignalIds(feed);
+  return feed.signals.filter(
+    (s) => s.sourceType === "DEMO" && matchedIds.has(s.signalId),
+  ).length;
 }
 
 export type PeriodWindowPreset = "90D" | "QTD" | "YTD" | "12M";
