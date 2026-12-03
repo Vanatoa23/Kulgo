@@ -15,14 +15,16 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   bulkImportWorkspace,
   downloadAuthenticatedTemplate,
   exportWorkspaceCsv,
   exportWorkspaceJson,
   getExecutiveReport,
+  previewBulkImportWorkspace,
 } from "../lib/api.js";
+import { buildImportErrorsCsv } from "../lib/import-errors-csv.js";
 
 export interface ImportExportModalProps {
   open: boolean;
@@ -148,6 +150,12 @@ export function ImportExportModal({
   );
   const [importError, setImportError] = useState<string | null>(null);
 
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewSummary, setPreviewSummary] =
+    useState<BulkImportSummary | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const previewReqSeq = useRef(0);
+
   const [exportingKind, setExportingKind] = useState<
     "json" | "csv" | "csrd" | null
   >(null);
@@ -167,6 +175,72 @@ export function ImportExportModal({
     return buildInputPreview(rawInput);
   }, [rawInput, xlsxBase64, fileName]);
 
+  // Debounced server-side dry-run preview so customers see exact created/updated/skipped/rejected counts before committing
+  useEffect(() => {
+    if (!open || tab !== "import") {
+      return;
+    }
+    const trimmed = rawInput.trim();
+    if (!xlsxBase64 && !trimmed) {
+      setPreviewSummary(null);
+      setPreviewError(null);
+      setPreviewLoading(false);
+      return;
+    }
+    if (preview?.format === "invalid") {
+      setPreviewSummary(null);
+      setPreviewError(null);
+      setPreviewLoading(false);
+      return;
+    }
+
+    const reqId = ++previewReqSeq.current;
+    setPreviewLoading(true);
+    setPreviewError(null);
+
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          let summary: BulkImportSummary;
+          if (xlsxBase64) {
+            summary = await previewBulkImportWorkspace({ xlsxBase64 });
+          } else if (trimmed.startsWith("{")) {
+            const parsed = JSON.parse(trimmed) as {
+              products?: unknown[];
+              inputs?: unknown[];
+              exportVersion?: "1.0";
+              facilities?: unknown[];
+              lanes?: unknown[];
+              csv?: string;
+            };
+            summary = await previewBulkImportWorkspace(parsed);
+          } else {
+            summary = await previewBulkImportWorkspace({ csv: trimmed });
+          }
+          if (previewReqSeq.current === reqId) {
+            setPreviewSummary(summary);
+            setPreviewError(null);
+          }
+        } catch (err) {
+          if (previewReqSeq.current === reqId) {
+            setPreviewSummary(null);
+            setPreviewError(
+              err instanceof Error ? err.message : "Failed to preview import.",
+            );
+          }
+        } finally {
+          if (previewReqSeq.current === reqId) {
+            setPreviewLoading(false);
+          }
+        }
+      })();
+    }, xlsxBase64 ? 50 : 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [open, tab, rawInput, xlsxBase64, preview?.format]);
+
   // Escape key handler (must run unconditionally before early return)
   useEffect(() => {
     if (!open) return;
@@ -184,6 +258,18 @@ export function ImportExportModal({
   }
 
   const safeSlug = organization.slug.replace(/[^a-zA-Z0-9_-]/g, "");
+
+  const handleExportErrorsCsv = (errors: BulkImportSummary["errors"]) => {
+    if (errors.length === 0) return;
+    const sourceCsv =
+      !xlsxBase64 && preview?.format === "csv" ? rawInput : undefined;
+    const csv = buildImportErrorsCsv(errors, sourceCsv);
+    triggerBrowserDownload(
+      `kulgo-import-errors-${safeSlug}.csv`,
+      csv,
+      "text/csv;charset=utf-8",
+    );
+  };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -492,12 +578,18 @@ export function ImportExportModal({
                 className="w-full rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 p-3 font-mono text-[11px] text-[#11181C] dark:text-slate-200 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none"
               />
 
-              {/* Live Client-Side Preview */}
-              {preview && (
-                <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#11181C] dark:text-slate-200">
-                      Preview
+              {/* Live Preview (Client-Side Format + Server-Side Dry-Run Breakdown) */}
+              {preview && !importResult && (
+                <div
+                  data-testid="import-preview-panel"
+                  className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-[#11181C] dark:text-slate-200 flex items-center gap-1.5">
+                      <span>Preview</span>
+                      {previewLoading && (
+                        <Loader2 className="h-3 w-3 animate-spin text-sky-600 dark:text-sky-400" />
+                      )}
                     </span>
                     <span
                       className={`font-mono text-[11px] px-2 py-0.5 rounded ${
@@ -510,11 +602,121 @@ export function ImportExportModal({
                     </span>
                   </div>
                   {preview.error ? (
-                    <p className="text-xs text-[#B42318] dark:text-red-300">{preview.error}</p>
+                    <p className="text-xs text-[#B42318] dark:text-red-300">
+                      {preview.error}
+                    </p>
                   ) : (
-                    <pre className="overflow-x-auto text-[10px] font-mono text-[#59656C] dark:text-slate-400 leading-relaxed">
-                      {preview.previewLines.join("\n")}
-                    </pre>
+                    <>
+                      {previewError && (
+                        <p className="text-[11px] text-[#B42318] dark:text-red-300">
+                          {previewError}
+                        </p>
+                      )}
+                      {previewSummary && (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                            <div
+                              data-testid="preview-create-count"
+                              className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/30 bg-[#E6F4EF] dark:bg-emerald-500/10 p-2"
+                            >
+                              <span className="block text-[#046C4E] dark:text-emerald-300 font-semibold">
+                                Will create
+                              </span>
+                              <span className="font-mono text-[#11181C] dark:text-slate-100">
+                                {previewSummary.createdFacilities} fac ·{" "}
+                                {previewSummary.createdLanes} lanes
+                              </span>
+                            </div>
+                            <div
+                              data-testid="preview-update-count"
+                              className="rounded-lg border border-sky-200 dark:border-sky-500/30 bg-sky-50 dark:bg-sky-500/10 p-2"
+                            >
+                              <span className="block text-sky-800 dark:text-sky-300 font-semibold">
+                                Will update
+                              </span>
+                              <span className="font-mono text-[#11181C] dark:text-slate-100">
+                                {previewSummary.updatedFacilities} fac ·{" "}
+                                {previewSummary.updatedLanes} lanes
+                              </span>
+                            </div>
+                            <div
+                              data-testid="preview-skip-count"
+                              className="rounded-lg border border-[#E2E5E1] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-900 p-2"
+                            >
+                              <span className="block text-[#59656C] dark:text-slate-400 font-semibold">
+                                Will skip
+                              </span>
+                              <span className="font-mono text-[#11181C] dark:text-slate-200">
+                                {previewSummary.skippedFacilities} fac ·{" "}
+                                {previewSummary.skippedLanes} lanes
+                              </span>
+                            </div>
+                            <div
+                              data-testid="preview-reject-count"
+                              className={`rounded-lg border p-2 ${
+                                previewSummary.rejectedRows > 0
+                                  ? "border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-950/40"
+                                  : "border-[#E2E5E1] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-900"
+                              }`}
+                            >
+                              <span
+                                className={`block font-semibold ${
+                                  previewSummary.rejectedRows > 0
+                                    ? "text-[#9A5B00] dark:text-amber-300"
+                                    : "text-[#59656C] dark:text-slate-400"
+                                }`}
+                              >
+                                Will reject
+                              </span>
+                              <span className="font-mono text-[#11181C] dark:text-slate-100">
+                                {previewSummary.rejectedRows} row
+                                {previewSummary.rejectedRows === 1 ? "" : "s"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {previewSummary.errors.length > 0 && (
+                            <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/40 p-2.5 space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-300">
+                                  <AlertTriangle className="h-3.5 w-3.5" />
+                                  <span>
+                                    {previewSummary.errors.length} row
+                                    {previewSummary.errors.length === 1
+                                      ? ""
+                                      : "s"}{" "}
+                                    will be rejected:
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  data-testid="preview-export-errors-btn"
+                                  onClick={() =>
+                                    handleExportErrorsCsv(previewSummary.errors)
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#E5BE6A] dark:border-amber-500/40 bg-white dark:bg-slate-900 hover:bg-[#FFFDF6] dark:hover:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-[#9A5B00] dark:text-amber-200 cursor-pointer"
+                                >
+                                  <Download className="h-3 w-3" />
+                                  <span>Export Errors (CSV)</span>
+                                </button>
+                              </div>
+                              <ul className="space-y-0.5 text-[11px] text-[#9A5B00] dark:text-amber-200/90 font-mono max-h-24 overflow-y-auto">
+                                {previewSummary.errors.map((err, idx) => (
+                                  <li key={`${err.row}-${idx}`}>
+                                    Row {err.row} ({err.entity}
+                                    {err.field ? `.${err.field}` : ""}):{" "}
+                                    {err.message}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <pre className="overflow-x-auto text-[10px] font-mono text-[#59656C] dark:text-slate-400 leading-relaxed">
+                        {preview.previewLines.join("\n")}
+                      </pre>
+                    </>
                   )}
                 </div>
               )}
@@ -526,24 +728,103 @@ export function ImportExportModal({
               )}
 
               {importResult && (
-                <div className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 p-3.5 space-y-2">
+                <div
+                  data-testid="import-result-panel"
+                  className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 p-3.5 space-y-2.5"
+                >
                   <div className="flex items-center gap-2 text-xs font-semibold text-[#046C4E] dark:text-emerald-200">
                     <CheckCircle2 className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                     <span>
-                      Imported {importResult.createdFacilities} facilit
+                      Import complete: {importResult.createdFacilities} facilit
                       {importResult.createdFacilities === 1 ? "y" : "ies"} and{" "}
                       {importResult.createdLanes} lane
-                      {importResult.createdLanes === 1 ? "" : "s"}
+                      {importResult.createdLanes === 1 ? "" : "s"} created
+                      {importResult.updatedFacilities +
+                        importResult.updatedLanes >
+                      0
+                        ? `, ${importResult.updatedFacilities + importResult.updatedLanes} updated`
+                        : ""}
+                      {importResult.skippedFacilities +
+                        importResult.skippedLanes >
+                      0
+                        ? `, ${importResult.skippedFacilities + importResult.skippedLanes} unchanged skipped`
+                        : ""}
                     </span>
                   </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                    <div
+                      data-testid="result-create-count"
+                      className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/30 bg-white/80 dark:bg-slate-950/60 p-2"
+                    >
+                      <span className="block text-[#046C4E] dark:text-emerald-300 font-semibold">
+                        Created
+                      </span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-100">
+                        {importResult.createdFacilities} fac ·{" "}
+                        {importResult.createdLanes} lanes
+                      </span>
+                    </div>
+                    <div
+                      data-testid="result-update-count"
+                      className="rounded-lg border border-sky-200 dark:border-sky-500/30 bg-white/80 dark:bg-slate-950/60 p-2"
+                    >
+                      <span className="block text-sky-800 dark:text-sky-300 font-semibold">
+                        Updated
+                      </span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-100">
+                        {importResult.updatedFacilities} fac ·{" "}
+                        {importResult.updatedLanes} lanes
+                      </span>
+                    </div>
+                    <div
+                      data-testid="result-skip-count"
+                      className="rounded-lg border border-[#E2E5E1] dark:border-slate-700 bg-white/80 dark:bg-slate-950/60 p-2"
+                    >
+                      <span className="block text-[#59656C] dark:text-slate-400 font-semibold">
+                        Skipped
+                      </span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-200">
+                        {importResult.skippedFacilities} fac ·{" "}
+                        {importResult.skippedLanes} lanes
+                      </span>
+                    </div>
+                    <div
+                      data-testid="result-reject-count"
+                      className="rounded-lg border border-[#E2E5E1] dark:border-slate-700 bg-white/80 dark:bg-slate-950/60 p-2"
+                    >
+                      <span className="block text-[#9A5B00] dark:text-amber-300 font-semibold">
+                        Rejected
+                      </span>
+                      <span className="font-mono text-[#11181C] dark:text-slate-100">
+                        {importResult.rejectedRows} row
+                        {importResult.rejectedRows === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </div>
+
                   {importResult.errors.length > 0 && (
-                    <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/40 p-2.5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-300">
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        <span>
-                          {importResult.errors.length} row issue
-                          {importResult.errors.length === 1 ? "" : "s"} skipped:
-                        </span>
+                    <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/40 p-2.5 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-300">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          <span>
+                            {importResult.errors.length} row issue
+                            {importResult.errors.length === 1 ? "" : "s"}{" "}
+                            rejected:
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="result-export-errors-btn"
+                          onClick={() =>
+                            handleExportErrorsCsv(importResult.errors)
+                          }
+                          className="inline-flex items-center gap-1 rounded-md border border-[#E5BE6A] dark:border-amber-500/40 bg-white dark:bg-slate-900 hover:bg-[#FFFDF6] dark:hover:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-[#9A5B00] dark:text-amber-200 cursor-pointer"
+                        >
+                          <Download className="h-3 w-3" />
+                          <span>Export Errors (CSV)</span>
+                        </button>
                       </div>
                       <ul className="space-y-0.5 text-[11px] text-[#9A5B00] dark:text-amber-200/90 font-mono max-h-28 overflow-y-auto">
                         {importResult.errors.map((err, idx) => (
