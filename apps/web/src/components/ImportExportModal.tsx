@@ -351,23 +351,23 @@ export function ImportExportModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-export-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-slate-950/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4"
     >
-      <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[92vh] sm:max-h-[88vh] flex flex-col rounded-2xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/35 flex items-center justify-center text-sky-800 dark:text-sky-400">
+        <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-3 sm:px-5 sm:py-4 border-b border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/60">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-8 w-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/35 flex items-center justify-center text-sky-800 dark:text-sky-400 shrink-0">
               <FileSpreadsheet className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="import-export-modal-title"
-                className="text-sm font-semibold text-[#11181C] dark:text-white"
+                className="text-sm font-semibold text-[#11181C] dark:text-white truncate"
               >
                 Import, Export &amp; CSRD Report
               </h2>
-              <p className="text-[11px] text-[#59656C] dark:text-slate-400">
+              <p className="text-[11px] text-[#59656C] dark:text-slate-400 truncate">
                 Bulk CSV/XLSX/JSON ingestion, network export, and anonymized
                 CSRD executive report
               </p>
@@ -376,7 +376,7 @@ export function ImportExportModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="rounded-lg p-1.5 text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-white hover:bg-[#ECEEEB] dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             aria-label="Close import and export modal"
           >
             <X className="h-4 w-4" />
@@ -384,11 +384,11 @@ export function ImportExportModal({
         </div>
 
         {/* Tabs */}
-        <div className="shrink-0 px-5 pt-3 border-b border-[#E2E5E1] dark:border-slate-800 flex items-center gap-2 bg-white dark:bg-slate-900/30">
+        <div className="shrink-0 px-3.5 sm:px-5 pt-3 border-b border-[#E2E5E1] dark:border-slate-800 flex items-center gap-2 overflow-x-auto bg-white dark:bg-slate-900/30">
           <button
             type="button"
             onClick={() => setTab("import")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               tab === "import"
                 ? "border-emerald-400 text-[#046C4E] dark:text-emerald-200"
                 : "border-transparent text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
@@ -400,7 +400,7 @@ export function ImportExportModal({
           <button
             type="button"
             onClick={() => setTab("export")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               tab === "export"
                 ? "border-emerald-400 text-[#046C4E] dark:text-emerald-200"
                 : "border-transparent text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
@@ -412,7 +412,7 @@ export function ImportExportModal({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
           {tab === "import" ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -520,7 +520,10 @@ export function ImportExportModal({
               )}
 
               {importError && (
-                <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 p-3 text-xs text-[#B42318] dark:text-red-200">
+                <div
+                  role="alert"
+                  className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 p-3 text-xs text-[#B42318] dark:text-red-200 break-words"
+                >
                   {importError}
                 </div>
               )}
@@ -539,13 +542,13 @@ export function ImportExportModal({
                   {importResult.errors.length > 0 && (
                     <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/40 p-2.5 space-y-1">
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-300">
-                        <AlertTriangle className="h-3.5 w-3.5" />
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                         <span>
                           {importResult.errors.length} row issue
                           {importResult.errors.length === 1 ? "" : "s"} skipped:
                         </span>
                       </div>
-                      <ul className="space-y-0.5 text-[11px] text-[#9A5B00] dark:text-amber-200/90 font-mono max-h-28 overflow-y-auto">
+                      <ul className="space-y-0.5 text-[11px] text-[#9A5B00] dark:text-amber-200/90 font-mono max-h-28 overflow-y-auto break-words">
                         {importResult.errors.map((err, idx) => (
                           <li key={`${err.row}-${idx}`}>
                             Row {err.row} ({err.entity}
@@ -558,7 +561,7 @@ export function ImportExportModal({
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E5E1] dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E2E5E1] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={onClose}

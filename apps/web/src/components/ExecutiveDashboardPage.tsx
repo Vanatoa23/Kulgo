@@ -206,8 +206,8 @@ export function ExecutiveDashboardPage({
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto bg-kulgo-canvas p-6">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="flex-1 overflow-y-auto bg-kulgo-canvas p-3 sm:p-6">
+      <div className="max-w-6xl mx-auto space-y-5 sm:space-y-6">
         {/* Header + Export Reports Dropdown */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -219,7 +219,7 @@ export function ExecutiveDashboardPage({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onOpenSimulator}
@@ -246,7 +246,7 @@ export function ExecutiveDashboardPage({
                 <div
                   role="menu"
                   data-testid="export-reports-menu"
-                  className="absolute right-0 mt-2 w-72 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
+                  className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
                 >
                   <button
                     type="button"

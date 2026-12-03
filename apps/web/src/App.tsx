@@ -135,6 +135,8 @@ export function App() {
     readPageFromLocation(),
   );
   const [navCollapsed, setNavCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileNavToggleRef = useRef<HTMLButtonElement | null>(null);
   const [alertsDrawerOpen, setAlertsDrawerOpen] = useState(false);
 
   // Map sub-view (Geo Map vs Logical Graph)
@@ -854,12 +856,15 @@ export function App() {
   return (
     <PendingContractSavesProvider key={`${session.organization.orgId}:${session.user.userId}`}>
     <div className="h-screen w-screen flex overflow-hidden bg-kulgo-canvas text-[#11181C] dark:bg-slate-950 dark:text-slate-100">
-      {/* Slim Persistent Left Icon-Rail */}
+      {/* Slim Persistent Left Icon-Rail (collapses to drawer below md) */}
       <AppShellNav
         activePage={activePage}
         onSelectPage={navigateToPage}
         collapsed={navCollapsed}
         onToggleCollapse={handleToggleNavCollapse}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
+        returnFocusRef={mobileNavToggleRef}
         onOpenImportExport={() => setImportExportOpen(true)}
         onSeedDemo={() => void handleSeedDemo()}
         seedingDemo={seedingDemo}
@@ -889,6 +894,9 @@ export function App() {
           onOpenAcceptInvite={() => setAcceptInviteOpen(true)}
           onLogout={() => void handleLogout()}
           loggingOut={loggingOut}
+          mobileNavOpen={mobileNavOpen}
+          onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
+          mobileNavToggleRef={mobileNavToggleRef}
         />
 
         {bannerError && (
@@ -1030,6 +1038,7 @@ export function App() {
                         userRole={session.user.role}
                         busy={busy}
                         initialLaneId={selectedLaneId}
+                        overlayBelowWide
                         onClose={() => setSelectedFacilityId(null)}
                         onViewOnMap={(facilityId) => {
                           setSelectedFacilityId(facilityId);
