@@ -451,6 +451,8 @@ describe("Sub-Project 3 ESG & Multi-Region Compliance Engine", () => {
     // Location = 500 * 0.312 = 156; Market = 500 * 0.518 = 259 (0% credited since unverified)
     expect(res.summary.scope2LocationTco2e).toBe(156);
     expect(res.summary.scope2MarketTco2e).toBe(259);
+    expect(res.summary.scope2LocationMethodology).toBe("METERED_ELECTRICITY");
+    expect(res.summary.scope2MarketMethodology).toBe("METERED_ELECTRICITY");
     const dualCheck = res.summary.complianceChecklist?.find(
       (c) => c.ruleId === "ESRS_E1_6_DUAL_SCOPE2",
     );
@@ -696,6 +698,7 @@ describe("Sub-Project 3 ESG & Multi-Region Compliance Engine", () => {
 
     // P2 #5a: Partial site electricity (1 of 2 sites) preserves org-wide Scope 2 (500 tCO2e)
     expect(res1.summary.scope2LocationTco2e).toBe(500);
+    expect(res1.summary.scope2LocationMethodology).toBe("MEASURED_REPORTED");
 
     // P2 #5b: When org-wide scope2Tco2e is null, metered site + unmetered site estimate (0.6 * 200 = 120) are combined
     const res1b = evaluateEsgAndCompliance({
@@ -711,11 +714,10 @@ describe("Sub-Project 3 ESG & Multi-Region Compliance Engine", () => {
       lanes: [],
     });
     expect(res1b.summary.scope2LocationTco2e).toBeGreaterThan(120);
-    expect(
-      res1b.ledgerEntries.some(
-        (e) => e.entryId === `scope2-loc-est-${own2.facilityId}` && e.tco2e === 120,
-      ),
-    ).toBe(true);
+    expect(res1b.summary.scope2LocationMethodology).toBe("METERED_AND_FACILITY_ESTIMATED");
+    expect(res1b.summary.scope2MarketTco2e).toBeNull();
+    expect(res1b.ledgerEntries.find((entry) => entry.entryId === `scope2-loc-est-${own2.facilityId}`))
+      .toMatchObject({ tco2e: 120, attributionMethod: "FACILITY_SCOPE_SPLIT", networkVerified: false });
 
     // 2. P1 #2: Two distinct buyer nodes linked to the SAME underlying partnerInventoryKey share one cap (1,000 tCO2e)
     const nodeA: Facility = {

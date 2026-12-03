@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { extractPdfText } from "../../src/lib/esgPdfExport.js";
 
 test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (#47)", () => {
   test("4-Page UX flow: Hub 30/70 split → Map [Suppliers|Both|Clients] + Line HUD + Simulator → Dashboard KPIs & Exports → Settings RBAC & Audit Log", async ({
@@ -9,6 +11,11 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
     const memberEmail = `e2e-member-${suffix}@estonia-mfg.ee`;
     const memberPassword = "KulgoMemberTest2026!";
 
+    await page.route(/https?:\/\//, (route) =>
+      new URL(route.request().url()).hostname === "127.0.0.1"
+        ? route.continue()
+        : route.abort(),
+    );
     await page.goto("/");
 
     // 1. Register a new organization workspace
@@ -158,6 +165,7 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
     await page.getByRole("menuitem", { name: /Auditor CSV Ledger/i }).click();
     const csvDownload = await csvDownloadPromise;
     expect(csvDownload.suggestedFilename()).toContain("kulgo-esg-ledger");
+    expect(await readFile(await csvDownload.path(), "utf8")).toContain("Includes demo sample data");
 
     await page.getByTestId("export-reports-btn").click();
     const externalPdfDownloadPromise = page.waitForEvent("download");
@@ -167,6 +175,15 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
       "external-redacted.pdf",
     );
 
+    const externalPdf = await readFile(await externalPdfDownload.path());
+    const externalText = extractPdfText(externalPdf).replace(/\s+/g, " ");
+    expect(externalText).toContain("DEMO DATA INCLUDED");
+    expect(externalText).toContain("Scope 1 (Direct): 158 tCO2e (Estimated from facility data)");
+    expect(externalText).toContain("Scope 2 (Location): 237 tCO2e (Estimated from facility data)");
+    expect(externalText).not.toMatch(/\bmeasured\b/i);
+    expect(externalText).not.toContain("Estonia Smoke Mfg AS");
+    expect(externalPdf.toString()).not.toContain("Shenzhen Pacific Magnetics");
+
     await page.getByTestId("export-reports-btn").click();
     const internalPdfDownloadPromise = page.waitForEvent("download");
     await page.getByTestId("export-pdf-internal-btn").click();
@@ -175,30 +192,60 @@ test.describe("Kulgo Browser E2E Suite — 4-Page UX Shell (#28) & Reliability (
       "internal-named.pdf",
     );
 
-    // 6. Switch to Page 4 — Settings (Org ESG, Team RBAC & Audit Log)
+    const internalText = extractPdfText(await readFile(await internalPdfDownload.path()));
+    expect(internalText).toContain("DEMO DATA INCLUDED");
+    expect(internalText).toContain("Shenzhen Pacific Magnetics");
+
+    // Hold the profile refresh to check that it cannot overwrite a draft.
+    let releaseProfile!: () => void;
+    const profilePending = new Promise<void>((resolve) => {
+      releaseProfile = resolve;
+    });
+    await page.route("**/api/v1/auth/me", async (route) => {
+      await profilePending;
+      await route.continue();
+    }, { times: 1 });
     await page.getByTestId("nav-settings").click();
-    // Verify Estonia Product X demo ESG baselines hydrate on load (#110)
-    await expect(page.getByLabel(/Scope 1 Emissions/i)).toHaveValue("158");
-    await expect(page.getByLabel(/Scope 2 Emissions/i)).toHaveValue("237");
-    await expect(page.getByLabel(/Annual Revenue/i)).toHaveValue("8000000");
+    try {
+      await expect(page.getByText("Loading organization settings")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Save Org Settings" })).toHaveCount(0);
+    } finally {
+      releaseProfile();
+    }
+    const scope1 = page.getByLabel(/Scope 1 Emissions/i);
+    const scope2 = page.getByLabel(/Scope 2 Emissions/i);
+    const marketScope2 = page.getByLabel(/Scope 2 Market-Based/i);
+    const annualRevenue = page.getByLabel(/Annual Revenue/i);
+    await expect(scope1).toHaveValue("");
+    await expect(scope2).toHaveValue("");
+    await expect(marketScope2).toHaveValue("");
+    await expect(annualRevenue).toHaveValue("");
 
-    // Verify saving an unrelated setting preserves hydrated numeric baselines
+    const saveSettings = async () => {
+      await page.getByRole("button", { name: "Save Org Settings" }).click();
+      await expect(
+        page.getByText(/Organization ESG & directory settings saved/i),
+      ).toBeVisible({ timeout: 10_000 });
+    };
+    await scope1.fill("0");
+    await scope2.fill("125");
+    await annualRevenue.fill("650000");
+    await saveSettings();
+
+    await page.getByTestId("nav-dashboard").click();
+    await page.getByTestId("nav-settings").click();
+    await expect(scope1).toHaveValue("0");
+    await expect(scope2).toHaveValue("125");
+    await expect(marketScope2).toHaveValue("");
+    await expect(annualRevenue).toHaveValue("650000");
+
     await page.getByLabel(/EU \/ EEA/i).check();
-    await page.getByRole("button", { name: "Save Org Settings" }).click();
-    await expect(
-      page.getByText(/Organization ESG & directory settings saved/i),
-    ).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByLabel(/Scope 1 Emissions/i)).toHaveValue("158");
-    await expect(page.getByLabel(/Scope 2 Emissions/i)).toHaveValue("237");
-    await expect(page.getByLabel(/Annual Revenue/i)).toHaveValue("8000000");
-
-    // Now intentionally edit Scope 1 & Scope 2 and save
-    await page.getByLabel(/Scope 1 Emissions/i).fill("350");
-    await page.getByLabel(/Scope 2 Emissions/i).fill("125");
-    await page.getByRole("button", { name: "Save Org Settings" }).click();
-    await expect(
-      page.getByText(/Organization ESG & directory settings saved/i),
-    ).toBeVisible({ timeout: 10_000 });
+    await saveSettings();
+    await page.reload();
+    await expect(scope1).toHaveValue("0");
+    await expect(scope2).toHaveValue("125");
+    await expect(marketScope2).toHaveValue("");
+    await expect(annualRevenue).toHaveValue("650000");
 
     // Add a MEMBER in Team tab
     await page.getByTestId("settings-tab-team").click();

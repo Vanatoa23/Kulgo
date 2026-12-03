@@ -129,18 +129,15 @@ describe("buildEsgExecutiveSummaryPdfBytes (#107)", () => {
     expect(extracted).toContain("Shenzhen Pacific Magnetics");
 
     // Genuine measured 0 stays distinct from missing (null) values
-    expect(extracted).toContain("Scope 1 (Direct): 0 tCO2e (Measured / Reported)");
+    expect(extracted).toContain("Scope 1 (Direct): 0 tCO2e (Organization-reported)");
     expect(extracted).toContain("Scope 2 (Location): Not reported");
     expect(extracted).toContain("Scope 2 (Market): Not reported");
     expect(extracted).not.toContain("Scope 2 (Location): 0 tCO2e");
 
     const normalized = extracted.replace(/\s+/g, " ");
-    // Estimated vs measured methodology & primary-data coverage
-    expect(normalized).toContain("Estimated Only (0% Primary Supplier Data)");
-    expect(normalized).toContain("Primary Supplier Data: 0% (Measured)");
-    expect(normalized).toContain("Secondary / Estimated: 100% (Estimated)");
-    expect(normalized).toContain("Basis: Estimated (PHYSICAL_FACTOR)");
-    expect(normalized).toContain("Basis: Estimated (SPEND_EEIO)");
+    expect(normalized).toContain("0% attributed from primary supplier data; 100% estimated from secondary data");
+    expect(normalized).toContain("Estimated from physical factor (PHYSICAL_FACTOR)");
+    expect(normalized).toContain("Estimated from spend factor (SPEND_EEIO)");
   });
 
   it("generates an External (Redacted) PDF that omits all Tier-1 supplier names from both raw PDF bytes and extracted text", () => {
@@ -155,26 +152,23 @@ describe("buildEsgExecutiveSummaryPdfBytes (#107)", () => {
 
     // Explicit External Redacted audience labeling
     expect(extracted).toContain("EXTERNAL / REDACTED");
-    expect(extracted).toContain("Audience: EXTERNAL (REDACTED / ANONYMIZED)");
-    expect(extracted).toContain("Tier-1 Redacted / Anonymized");
+    expect(extracted).toContain("Audience: EXTERNAL (REDACTED)");
+    expect(extracted).toContain("Top Scope 3 Emission Hotspots (External / Redacted)");
     expect(extracted).toContain("Redacted Tier-1 Supplier #1");
     expect(extracted).toContain("Redacted Tier-1 Supplier #2");
 
     // Zero Tier-1 supplier display names anywhere in extracted text OR raw PDF bytes
-    // (including defensive redaction of checklist summaries)
     expect(extracted).not.toContain("Baoshan Metals Co.");
     expect(extracted).not.toContain("Shenzhen Pacific Magnetics");
     expect(rawPdf).not.toContain("Baoshan Metals Co.");
     expect(rawPdf).not.toContain("Shenzhen Pacific Magnetics");
 
-    // Reporting organization itself remains present
-    expect(extracted).toContain("Tallinn Precision Systems OU");
-
-    // Measured 0 vs missing (Not reported) & methodology coverage still intact
-    expect(extracted).toContain("Scope 1 (Direct): 0 tCO2e (Measured / Reported)");
+    expect(extracted).not.toContain("Tallinn Precision Systems OU");
+    expect(extracted).toContain("Scope 1 (Direct): 0 tCO2e (Organization-reported)");
     expect(extracted).toContain("Scope 2 (Location): Not reported");
     expect(extracted).toContain("Scope 2 (Market): Not reported");
-    expect(extracted).toContain("Primary Supplier Data: 0% (Measured)");
+    expect(extracted.replace(/\s+/g, " ")).toContain("0% attributed from primary supplier data");
+    expect(extracted).toContain("GLOBAL_GHG_ISSB: 0 passed, 1 action needed, 0 not applicable");
   });
 
   it("handles missing Scope 1/2 even when optional scope1Reported flags are omitted on legacy summary payloads", () => {
@@ -217,13 +211,93 @@ describe("buildEsgExecutiveSummaryPdfBytes (#107)", () => {
 
     expect(extracted).toContain("Scope 1 (Direct): Not reported");
     expect(extracted).toContain("Scope 2 (Location): Not reported");
-    expect(extracted).toContain("Scope 2 (Market): 0 tCO2e (Measured / Reported)");
-    expect(extracted).toContain(
-      "Hybrid (Measured Primary + Estimated Secondary)",
-    );
-    expect(extracted).toContain("Primary Supplier Data: 65.7% (Measured)");
-    expect(extracted).toContain("Basis: Measured (Primary) (PCF_VOLUME)");
+    expect(extracted).toContain("Scope 2 (Market): 0 tCO2e (Organization-reported)");
+    const normalized = extracted.replace(/\s+/g, " ");
+    expect(normalized).toContain("65.7% attributed from primary supplier data; 34.3% estimated from secondary data");
+    expect(normalized).toContain("Calculated from supplier product footprint (PCF_VOLUME)");
   });
+
+  it("excludes arbitrary text and identifiers from the external edition, including the default export", () => {
+    const { org, analytics } = createMixedFixture();
+    org.name = "PRIVATEORG";
+    org.sector = "PRIVATESECTOR";
+    org.countryCode = "XY";
+    org.slug = "PRIVATEFILE";
+    analytics.esg.factorMatrixVersion = "PRIVATEFACTOR";
+    analytics.esg.improvementPrompts = ["PRIVATEPROMPT"];
+    const hotspot = analytics.esg.hotspots![0]!;
+    hotspot.entityName = "PRIVATESUPPLIER";
+    hotspot.materialCategory = "PRIVATEMATERIAL";
+    hotspot.countryCode = "XZ";
+    analytics.esg.cbamSummary = {
+      euCbamApplicable: true,
+      cumulativeMassTonnes: 52,
+      deMinimisThresholdTonnes: 50,
+      exceedsDeMinimisThreshold: true,
+      hasNoThresholdCategory: false,
+      flaggedLanesCount: 1,
+      defaultFactorLanesCount: 1,
+      totalEmbeddedTco2e: 130,
+      flaggedLanes: [{
+        laneId: hotspot.entityId,
+        supplierName: "PRIVATECBAMSUPPLIER",
+        originCountryCode: "XZ",
+        materialCategory: "PRIVATECBAMMATERIAL",
+        cnCode: "PRIVATECBAMCODE",
+        cbamCategory: "IRON_STEEL",
+        annualTonnes: 52,
+        embeddedTco2e: 130,
+        usingDefaultFactor: true,
+        pcafScore: 3,
+      }],
+    };
+    const check = analytics.esg.complianceChecklist![0]!;
+    check.ruleId = "PRIVATERULE";
+    check.title = "PRIVATETITLE";
+    check.framework = "PRIVATEFRAMEWORK";
+    check.summary = "PRIVATEALIAS and a private contact at alias@example.test";
+    check.remediationPrompt = "PRIVATEREMEDIATION";
+
+    const external = buildEsgExecutiveSummaryPdfBytes(org, analytics, "PRIVATEGENERATEDDATE");
+    expect(extractPdfText(external)).toContain("Non-EU CBAM Mass: 52 t");
+    for (const output of [extractPdfText(external), new TextDecoder().decode(external)]) {
+      expect(output).not.toMatch(/PRIVATE|alias@example\.test|\bXZ\b|\bXY\b/);
+      expect(output).not.toContain(hotspot.entityId);
+    }
+    const internal = extractPdfText(buildEsgExecutiveSummaryPdfBytes(org, analytics, {
+      audience: "INTERNAL_NAMED",
+    }));
+    expect(internal).toContain("PRIVATEORG");
+    expect(internal).toContain("PRIVATESUPPLIER");
+    expect(internal).toContain("PRIVATEALIAS");
+    expect(getEsgPdfFilename(org.slug, "EXTERNAL_REDACTED")).not.toContain(org.slug);
+  });
+
+  it.each(["EXTERNAL_REDACTED", "INTERNAL_NAMED"] as const)(
+    "marks demo data and distinguishes facility splits, mixed location and factor-derived market emissions in %s",
+    (audience) => {
+      const { org, analytics } = createMixedFixture();
+      org.scope1Tco2e = null;
+      Object.assign(analytics.esg, {
+        includesDemoData: true,
+        scope1Tco2e: 158,
+        scope1Methodology: "FACILITY_ESTIMATED",
+        scope2LocationReported: true,
+        scope2LocationTco2e: 237,
+        scope2LocationMethodology: "METERED_AND_FACILITY_ESTIMATED",
+        scope2MarketReported: true,
+        scope2MarketTco2e: 80,
+        scope2MarketMethodology: "METERED_ELECTRICITY",
+      });
+      const text = extractPdfText(buildEsgExecutiveSummaryPdfBytes(org, analytics, { audience }))
+        .replace(/\s+/g, " ");
+      expect(text).toContain("DEMO DATA INCLUDED");
+      expect(text).toContain("Scope 1 (Direct): 158 tCO2e (Estimated from facility data)");
+      expect(text).toContain("Scope 2 (Location): 237 tCO2e (Mixed: metered electricity with grid factors and facility estimates)");
+      expect(text).toContain("Scope 2 (Market): 80 tCO2e (Calculated from electricity use and residual mix factors)");
+      expect(text).not.toMatch(/\bmeasured\b/i);
+    },
+  );
 
   it("produces distinct audience-qualified PDF filenames", () => {
     expect(
@@ -232,7 +306,7 @@ describe("buildEsgExecutiveSummaryPdfBytes (#107)", () => {
     expect(
       getEsgPdfFilename("tallinn-precision-systems", "EXTERNAL_REDACTED"),
     ).toBe(
-      "kulgo-esg-executive-summary-tallinn-precision-systems-external-redacted.pdf",
+      "kulgo-esg-executive-summary-external-redacted.pdf",
     );
   });
 });

@@ -214,14 +214,36 @@ export function App() {
   const alertGuard = useMemo(() => createRequestGuard(), []);
   const declarationsGuard = useMemo(() => createRequestGuard(), []);
 
-  // Sync browser Back/Forward with activePage
+  const settingsNavigationGuard = useMemo(() => createRequestGuard(), []);
+  const [settingsHydrating, setSettingsHydrating] = useState(false);
+
+  const selectPage = useCallback((page: AppPage) => {
+    const navigationTicket = settingsNavigationGuard.begin();
+    setActivePage(page);
+    setSettingsHydrating(page === "settings");
+    if (page !== "settings") return;
+
+    const sessionTicket = sessionGuard.capture();
+    void getMe()
+      .then((fresh) => {
+        if (navigationTicket.isCurrent() && sessionTicket.isCurrent()) {
+          setSession(fresh);
+        }
+      })
+      .catch(() => {
+        // The current session profile is available if refresh fails.
+      })
+      .finally(() => {
+        if (navigationTicket.isCurrent()) setSettingsHydrating(false);
+      });
+  }, [sessionGuard, settingsNavigationGuard]);
+
+  // Sync browser Back/Forward with activePage.
   useEffect(() => {
-    const onPopState = () => {
-      setActivePage(readPageFromLocation());
-    };
+    const onPopState = () => selectPage(readPageFromLocation());
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+  }, [selectPage]);
 
   const navCollapsedBeforeInspectorRef = useRef<boolean | null>(null);
   const navCollapsedRef = useRef(navCollapsed);
@@ -256,21 +278,10 @@ export function App() {
   }, []);
 
   const navigateToPage = useCallback((page: AppPage) => {
-    setActivePage(page);
+    if (page === activePage) return;
     writePageToLocation(page);
-    if (page === "settings") {
-      const ticket = sessionGuard.capture();
-      void getMe()
-        .then((fresh) => {
-          if (ticket.isCurrent()) {
-            setSession(fresh);
-          }
-        })
-        .catch(() => {
-          // Non-fatal: keep existing session state
-        });
-    }
-  }, [sessionGuard]);
+    selectPage(page);
+  }, [activePage, selectPage]);
 
   const loadWorkspaceNetwork = useCallback(
     async (shouldFit: boolean): Promise<boolean> => {
@@ -542,16 +553,6 @@ export function App() {
       setSelectedFacilityId(null);
       setSelectedLaneId(null);
       setFitTrigger((n) => n + 1);
-      // Refresh session organization so Settings hydrates any demo baseline values
-      void getMe()
-        .then((fresh) => {
-          if (sessionTicket.isCurrent()) {
-            setSession(fresh);
-          }
-        })
-        .catch(() => {
-          // Non-fatal: keep existing session state
-        });
     } catch (err) {
       setBannerError(
         err instanceof Error ? err.message : "Failed to load demo scenario.",
@@ -1156,15 +1157,19 @@ export function App() {
 
           {/* PAGE 4: User & Organization Settings */}
           {activePage === "settings" && (
-            <SettingsPage
-              currentUser={session.user}
-              organization={session.organization}
-              onUpdated={(updatedOrg) => {
-                setSession((prev) =>
-                  prev ? { ...prev, organization: updatedOrg } : prev,
-                );
-              }}
-            />
+            settingsHydrating ? (
+              <p role="status" className="p-4 text-sm">Loading organization settings…</p>
+            ) : (
+              <SettingsPage
+                currentUser={session.user}
+                organization={session.organization}
+                onUpdated={(updatedOrg) => {
+                  setSession((prev) =>
+                    prev ? { ...prev, organization: updatedOrg } : prev,
+                  );
+                }}
+              />
+            )
           )}
 
           {/* Live Alerts Slide-Over Drawer (triggered by TopContextBar Alert Bell) */}

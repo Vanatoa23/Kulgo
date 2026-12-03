@@ -115,8 +115,8 @@ export function ExecutiveDashboardPage({
     downloadEsgExecutiveSummaryPdf(organization, analytics, audience);
     setExportNotice(
       audience === "INTERNAL_NAMED"
-        ? "Internal (Named) Board / Bank-Ready PDF downloaded."
-        : "External (Redacted) Board / Bank-Ready PDF downloaded.",
+        ? "Internal (Named) ESG Executive Summary PDF downloaded."
+        : "External (Redacted) ESG Executive Summary PDF downloaded.",
     );
   };
 
@@ -256,7 +256,7 @@ export function ExecutiveDashboardPage({
                   className="absolute right-0 mt-2 w-72 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface/98 backdrop-blur-md p-1.5 shadow-2xl z-30 text-xs"
                 >
                   <div className="px-3 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#59656C] dark:text-slate-400">
-                    Board / Bank-Ready PDF (Choose Audience)
+                    ESG Executive Summary PDF (Choose Audience)
                   </div>
                   <button
                     type="button"
@@ -269,7 +269,7 @@ export function ExecutiveDashboardPage({
                     <FileText className="h-4 w-4 text-[#9A5B00] dark:text-amber-400 shrink-0" />
                     <div>
                       <div className="font-semibold">
-                        Board / Bank-Ready PDF — Internal (Named)
+                        ESG Executive Summary PDF — Internal (Named)
                       </div>
                       <div className="text-[10px] text-[#59656C] dark:text-slate-400">
                         Includes Tier-1 supplier names · Internal use only
@@ -287,7 +287,7 @@ export function ExecutiveDashboardPage({
                     <FileText className="h-4 w-4 text-[#046C4E] dark:text-emerald-400 shrink-0" />
                     <div>
                       <div className="font-semibold">
-                        Board / Bank-Ready PDF — External (Redacted)
+                        ESG Executive Summary PDF — External (Redacted)
                       </div>
                       <div className="text-[10px] text-[#59656C] dark:text-slate-400">
                         Tier-1 supplier names omitted · Safe for banks &amp; external sharing
@@ -347,6 +347,11 @@ export function ExecutiveDashboardPage({
           </div>
         </div>
 
+        {analytics?.esg.includesDemoData && (
+          <p className="text-sm text-amber-800 dark:text-amber-200">
+            Includes sample scenario data. Use these results for illustration only.
+          </p>
+        )}
         {exportNotice && (
           <div className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 px-3.5 py-2 text-xs text-[#046C4E] dark:text-emerald-200 flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />

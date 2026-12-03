@@ -606,7 +606,7 @@ export function AnalyticsPanel({
           </div>
         </div>
 
-        {/* Export actions: Auditor CSV Ledger + Board/Bank-Ready PDF */}
+        {/* ESG report exports */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -664,13 +664,19 @@ export function AnalyticsPanel({
                     External (Redacted)
                   </div>
                   <div className="text-[10px] text-[#59656C] dark:text-slate-400">
-                    Omits Tier-1 supplier names for bank sharing
+                    Includes emissions and compliance metrics with identifying details omitted
                   </div>
                 </button>
               </div>
             )}
           </div>
         </div>
+
+        {analytics.esg.includesDemoData && (
+          <p className="text-xs text-amber-800 dark:text-amber-200">
+            Includes sample scenario data. Use these results for illustration only.
+          </p>
+        )}
 
         {exportError && (
           <div className="rounded-lg border border-[#F6C8C4] dark:border-red-500/40 bg-[#FDF2F2] dark:bg-red-500/10 px-2.5 py-1.5 text-[11px] text-[#B42318] dark:text-red-200">
