@@ -3,11 +3,13 @@ import {
   ComplianceCheckItemSchema,
   EsgHotspotSchema,
   EsgSummarySchema,
+  FinancialRiskSummarySchema,
   OrganizationSchema,
   type AnalyticsSummary,
   type Organization,
   type Scope3AttributionMethod,
 } from "@kulgo/shared";
+import { formatCompliancePackLabel } from "./labels.js";
 
 export type PdfExportAudience = "INTERNAL_NAMED" | "EXTERNAL_REDACTED";
 
@@ -63,6 +65,12 @@ const ExternalPdfEsgSchema = EsgSummarySchema.pick({
     status: true,
     packId: true,
   }).strip().array().optional(),
+}).strip();
+
+const PdfPeriodSchema = FinancialRiskSummarySchema.pick({
+  viewMode: true,
+  windowStart: true,
+  windowEndExclusive: true,
 }).strip();
 
 type PdfBaselines = ReturnType<typeof PdfBaselinesSchema.parse>;
@@ -235,6 +243,7 @@ export function buildEsgExecutiveSummaryPdfBytes(
     PdfBaselinesSchema.parse(organization),
     ExternalPdfEsgSchema.parse(analytics.esg),
     generatedOn,
+    PdfPeriodSchema.optional().parse(analytics.financialRisk),
     named,
   );
 }
@@ -243,6 +252,7 @@ function renderEsgPdf(
   baselines: PdfBaselines,
   esg: PdfEsg,
   generatedOn: string,
+  period: ReturnType<typeof PdfPeriodSchema.parse> | undefined,
   named?: {
     organization: Organization;
     factorMatrixVersion: AnalyticsSummary["esg"]["factorMatrixVersion"];
@@ -287,7 +297,7 @@ function renderEsgPdf(
     pushBody("Audience: EXTERNAL (REDACTED) - Organization and supplier identities withheld.");
   }
   pushBody(
-    `Generated: ${generatedOn} | Active Packs: ${(esg.activeCompliancePacks ?? ["GLOBAL_GHG_ISSB"]).join(", ")}`,
+    `Generated: ${generatedOn} | Active Packs: ${(esg.activeCompliancePacks ?? ["GLOBAL_GHG_ISSB"]).map(formatCompliancePackLabel).join(", ")}`,
   );
   if (named?.factorMatrixVersion) pushBody(`Factor Matrix: v${named.factorMatrixVersion}`);
   lines.push({
@@ -306,6 +316,12 @@ function renderEsgPdf(
   if (scope2Location === NOT_REPORTED) missingScopes.push("Scope 2 (Location)");
 
   pushHeading("1. GHG Protocol Scope 1 / 2 / 3 Inventory & Data Quality");
+  if (period?.viewMode === "PERIOD_WINDOW") {
+    pushBody(`Scope 3 activity window: ${period.windowStart} to ${period.windowEndExclusive} (end excluded).`);
+    pushBody("The combined footprint includes annual Scope 1 and 2 and period-based Scope 3 estimates.");
+  } else if (period?.viewMode === "RUN_RATE") {
+    pushBody("Annual Scope 1 and 2 and current annualized Scope 3 estimates.");
+  }
   const totalText =
     esg.totalTco2e === null ||
     esg.totalTco2e === undefined ||
@@ -313,7 +329,7 @@ function renderEsgPdf(
       ? "Not reported"
       : `${formatNumber(esg.totalTco2e)} tCO2e${missingScopes.length > 0 ? ` (Partial - ${missingScopes.join(" & ")} not reported)` : ""}`;
   pushBody(
-    `Total Footprint (Location-Based): ${totalText} | Weighted PCAF-Aligned Score: ${esg.weightedPcafScore !== null && esg.weightedPcafScore !== undefined ? `${esg.weightedPcafScore} / 5.0` : "Not reported"} (1 = highest)`,
+    `Combined Footprint (Location-Based): ${totalText} | Weighted PCAF-Aligned Score: ${esg.weightedPcafScore !== null && esg.weightedPcafScore !== undefined ? `${esg.weightedPcafScore} / 5.0` : "Not reported"} (1 = highest)`,
   );
   pushBody(`Scope 1 (Direct): ${scope1}`);
   pushBody(`Scope 2 (Location): ${scope2Location}`);

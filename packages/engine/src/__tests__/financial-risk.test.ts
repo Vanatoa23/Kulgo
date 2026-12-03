@@ -322,6 +322,7 @@ describe("financial-risk pure engine (Phase 1)", () => {
       affectedChokepoints: [],
       affectedSectors: [],
       polygonWkt: "POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))",
+      sourceType: "EXTERNAL",
       sourceUrls: [],
       publishedAt: null,
       lastSeenAt: null,

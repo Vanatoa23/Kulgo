@@ -1656,7 +1656,15 @@ describe("Privacy Boundary Contract (Live Disruption Monitoring & Alerts)", () =
       (await secretTier2Res.json()) as { facility: { facilityId: string } }
     ).facility;
 
-    // 4. Org A fetches live alert feed: receives anonymized LV partner alert with ZERO Tier-2+ leakage
+    // 4. Org A explicitly opts into demo corridors and fetches live alert feed:
+    // receives anonymized LV partner alert with ZERO Tier-2+ leakage
+    const optInRes = await app.request("/api/v1/alerts/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: orgA.cookie },
+      body: JSON.stringify({ includeDemoSignals: true }),
+    });
+    expect(optInRes.status).toBe(200);
+
     const feedRes = await app.request("/api/v1/alerts/feed", {
       headers: { Cookie: orgA.cookie },
     });

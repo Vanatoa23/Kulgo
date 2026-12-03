@@ -1,6 +1,7 @@
 import type {
   BulkImportSummary,
   ExecutiveReport,
+  FinancialViewMode,
   Organization,
 } from "@kulgo/shared";
 import {
@@ -31,6 +32,11 @@ export interface ImportExportModalProps {
   organization: Organization;
   activeProductId: string | null;
   activeInputId: string | null;
+  financialWindow?: {
+    viewMode: FinancialViewMode;
+    windowStart?: string;
+    windowEndExclusive?: string;
+  };
   onClose: () => void;
   onImported: () => void;
 }
@@ -133,6 +139,7 @@ export function ImportExportModal({
   organization,
   activeProductId,
   activeInputId,
+  financialWindow,
   onClose,
   onImported,
 }: ImportExportModalProps) {
@@ -162,6 +169,8 @@ export function ImportExportModal({
   >(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [csrdPreview, setCsrdPreview] = useState<ExecutiveReport | null>(null);
+  const exposure = csrdPreview?.financialExposure;
+  const periodExposure = exposure?.viewMode === "PERIOD_WINDOW";
 
   const preview = useMemo<ParsedPreview | null>(() => {
     if (xlsxBase64 && fileName) {
@@ -424,6 +433,7 @@ export function ImportExportModal({
       const report = await getExecutiveReport({
         productId: activeProductId ?? undefined,
         inputId: activeInputId ?? undefined,
+        ...financialWindow,
       });
       setCsrdPreview(report);
       triggerBrowserDownload(
@@ -997,6 +1007,15 @@ export function ImportExportModal({
                       {csrdPreview.csrdDisclosures.totalReportedTco2e} tCO2e
                     </span>
                   </div>
+                  {csrdPreview.analytics.esg.includesDemoData && (
+                    <p className="text-xs">Demo data included. For illustration only.</p>
+                  )}
+                  {periodExposure && (
+                    <p className="text-xs">
+                      Scope 3 activity window {exposure.windowStart} to {exposure.windowEndExclusive} (end excluded).
+                      Combined footprint includes annual Scope 1 and 2.
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                     <div className="rounded-lg bg-[#F9FAF8] dark:bg-slate-950 border border-[#E2E5E1] dark:border-slate-800 p-2">
                       <span className="block text-[#59656C] dark:text-slate-500">Scope 1/2</span>
@@ -1036,22 +1055,22 @@ export function ImportExportModal({
                       </span>
                     </div>
                   </div>
-                  {csrdPreview.financialExposure && (
+                  {exposure && (
                     <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-500/5 p-2.5 text-[11px] flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[#9A5B00] dark:text-amber-200">
-                        Financial Exposure ({csrdPreview.financialExposure.confidenceBadge})
+                        Financial Exposure ({exposure.confidenceBadge})
                       </span>
                       <span className="font-mono text-[#11181C] dark:text-slate-200">
-                        Base EAL:{" "}
-                        {csrdPreview.financialExposure.baseEur !== null
-                          ? `€${Math.round(csrdPreview.financialExposure.baseEur).toLocaleString("en-US")}/yr`
+                        {periodExposure ? "Base period loss" : "Base EAL"}:{" "}
+                        {exposure.baseEur !== null
+                          ? `€${Math.round(exposure.baseEur).toLocaleString("en-US")}${periodExposure ? "" : "/yr"}`
                           : "Unpriced"}{" "}
                         · VaR p90:{" "}
-                        {csrdPreview.financialExposure.varP90Eur !== null
-                          ? `€${Math.round(csrdPreview.financialExposure.varP90Eur).toLocaleString("en-US")}`
+                        {exposure.varP90Eur !== null
+                          ? `€${Math.round(exposure.varP90Eur).toLocaleString("en-US")}`
                           : "—"}
-                        {csrdPreview.financialExposure.renewalCliffCount > 0
-                          ? ` · ${csrdPreview.financialExposure.renewalCliffCount} renewal cliff(s)`
+                        {exposure.renewalCliffCount > 0
+                          ? ` · ${exposure.renewalCliffCount} renewal cliff(s)`
                           : ""}
                       </span>
                     </div>

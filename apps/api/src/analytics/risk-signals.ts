@@ -23,6 +23,7 @@ export const DEMO_RISK_SIGNALS: readonly RiskSignal[] = [
     affectedChokepoints: ["BALTIC_SEA", "BALTIC_VIA_BALTICA_CORRIDOR"],
     polygonWkt:
       "POLYGON ((20.9 55.6, 28.3 55.6, 28.3 58.1, 20.9 58.1, 20.9 55.6))",
+    sourceType: "DEMO",
     verificationStatus: "CONFIRMED",
     lifecycle: "ACTIVE",
     active: true,
@@ -39,11 +40,35 @@ export const DEMO_RISK_SIGNALS: readonly RiskSignal[] = [
     affectedChokepoints: ["MALACCA_STRAIT", "RED_SEA_BAB_EL_MANDEB", "SUEZ_CANAL"],
     polygonWkt:
       "POLYGON ((110.0 19.5, 122.5 19.5, 122.5 26.5, 110.0 26.5, 110.0 19.5))",
+    sourceType: "DEMO",
     verificationStatus: "CONFIRMED",
     lifecycle: "ACTIVE",
     active: true,
   }),
 ];
+
+export const DEMO_RISK_SIGNAL_IDS = new Set(
+  DEMO_RISK_SIGNALS.map((signal) => signal.signalId),
+);
+
+export function isDemoRiskSignal(signal: Pick<RiskSignal, "signalId" | "sourceType">): boolean {
+  return signal.sourceType === "DEMO" || DEMO_RISK_SIGNAL_IDS.has(signal.signalId);
+}
+
+export function filterRiskSignalsByDemoOptIn(
+  signals: readonly RiskSignal[],
+  includeDemoSignals: boolean,
+): RiskSignal[] {
+  if (includeDemoSignals) {
+    // Built-in samples are available to previews even on an empty catalog.
+    const storedIds = new Set(signals.map((signal) => signal.signalId));
+    return [
+      ...signals,
+      ...DEMO_RISK_SIGNALS.filter((signal) => !storedIds.has(signal.signalId)),
+    ];
+  }
+  return signals.filter((signal) => !isDemoRiskSignal(signal));
+}
 
 export interface UpsertSignalResult {
   signal: RiskSignal;
@@ -61,7 +86,7 @@ export interface RiskSignalRepository {
 const RISK_SIGNAL_SELECT_FIELDS = `
   signalId, kind, severity, title, description, regionCode,
   affectedCountryCodes, affectedChokepoints, affectedSectors,
-  polygonWkt, sourceUrls, evidenceQuotes, publishedAt, lastSeenAt,
+  polygonWkt, sourceType, sourceUrls, evidenceQuotes, publishedAt, lastSeenAt,
   eventStartAt, eventEndAt, expiresAt, resolvedAt, dedupeKey,
   confidence, verificationStatus, lifecycle, active
 `;
@@ -70,6 +95,17 @@ function mapRiskSignalRow(row: Record<string, unknown>): RiskSignal {
   const evidenceQuotes = Array.isArray(row.evidenceQuotes)
     ? row.evidenceQuotes.filter((q): q is string => typeof q === "string")
     : undefined;
+  const sourceUrls = Array.isArray(row.sourceUrls) ? row.sourceUrls : [];
+  const rawSignalId = typeof row.signalId === "string" ? row.signalId : "";
+  const knownFeed = /^(gdacs|usgs|portwatch|meteoalarm|sig-s2)-/.test(rawSignalId);
+  const inferredSourceType =
+    DEMO_RISK_SIGNAL_IDS.has(rawSignalId)
+      ? "DEMO"
+      : row.sourceType === "DEMO" || row.sourceType === "MANUAL" || row.sourceType === "EXTERNAL"
+        ? row.sourceType
+        : knownFeed || sourceUrls.length > 0 || (evidenceQuotes?.length ?? 0) > 0
+          ? "EXTERNAL"
+          : "MANUAL";
 
   return RiskSignalSchema.parse({
     signalId: row.signalId,
@@ -88,7 +124,8 @@ function mapRiskSignalRow(row: Record<string, unknown>): RiskSignal {
       ? row.affectedSectors
       : [],
     polygonWkt: row.polygonWkt,
-    sourceUrls: Array.isArray(row.sourceUrls) ? row.sourceUrls : [],
+    sourceType: inferredSourceType,
+    sourceUrls,
     ...(evidenceQuotes && evidenceQuotes.length > 0 ? { evidenceQuotes } : {}),
     publishedAt: typeof row.publishedAt === "string" ? row.publishedAt : null,
     lastSeenAt: typeof row.lastSeenAt === "string" ? row.lastSeenAt : null,
@@ -127,6 +164,7 @@ function toSqlParams(signal: RiskSignal): Record<string, unknown> {
     affectedChokepoints: signal.affectedChokepoints,
     affectedSectors: signal.affectedSectors,
     polygonWkt: signal.polygonWkt,
+    sourceType: signal.sourceType,
     sourceUrls: signal.sourceUrls,
     evidenceQuotes: signal.evidenceQuotes ?? [],
     publishedAt: signal.publishedAt,
@@ -225,6 +263,7 @@ export class ArcadeDbRiskSignalRepository implements RiskSignalRepository {
           affectedChokepoints = :affectedChokepoints,
           affectedSectors = :affectedSectors,
           polygonWkt = :polygonWkt,
+          sourceType = :sourceType,
           sourceUrls = :sourceUrls,
           evidenceQuotes = :evidenceQuotes,
           lastSeenAt = :lastSeenAt,
@@ -255,6 +294,7 @@ export class ArcadeDbRiskSignalRepository implements RiskSignalRepository {
         affectedChokepoints = :affectedChokepoints,
         affectedSectors = :affectedSectors,
         polygonWkt = :polygonWkt,
+        sourceType = :sourceType,
         sourceUrls = :sourceUrls,
         evidenceQuotes = :evidenceQuotes,
         publishedAt = :publishedAt,
@@ -321,7 +361,7 @@ export class ArcadeDbRiskSignalRepository implements RiskSignalRepository {
 export class InMemoryRiskSignalRepository implements RiskSignalRepository {
   private readonly signals = new Map<string, RiskSignal>();
 
-  constructor(initialSignals: readonly RiskSignal[] = DEMO_RISK_SIGNALS) {
+  constructor(initialSignals: readonly RiskSignal[] = []) {
     for (const signal of initialSignals) {
       this.signals.set(signal.signalId, signal);
     }

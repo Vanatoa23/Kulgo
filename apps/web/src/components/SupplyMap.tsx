@@ -34,6 +34,11 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "../lib/theme.js";
 import {
+  extractUrlHostLabel,
+  formatRiskSignalSource,
+  formatUtcTimestamp,
+} from "../lib/labels.js";
+import {
   buildCorridorArcs,
   buildFacilityMarkers,
   buildRiskSignalPolygons,
@@ -1049,7 +1054,8 @@ export function SupplyMap({
                 {hover.datum.signal.title}
               </div>
               <div className="text-[11px] text-[#59656C] dark:text-slate-400">
-                {hover.datum.signal.severity} · {hover.datum.signal.kind.replace(/_/g, " ")}
+                {hover.datum.signal.severity} · {hover.datum.signal.kind.replace(/_/g, " ")} ·{" "}
+                {formatRiskSignalSource(hover.datum.signal.sourceType)}
               </div>
             </div>
           ) : (
@@ -1084,6 +1090,17 @@ export function SupplyMap({
                 >
                   {inspectedSignal.severity} · {inspectedSignal.kind.replace(/_/g, " ")}
                 </span>
+                <span
+                  className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap ${
+                    inspectedSignal.sourceType === "DEMO"
+                      ? "bg-purple-50 dark:bg-purple-500/15 text-purple-800 dark:text-purple-200 border-purple-200 dark:border-purple-500/35 border-dashed"
+                      : inspectedSignal.sourceType === "MANUAL"
+                        ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-500/35"
+                        : "bg-cyan-50 dark:bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border-cyan-200 dark:border-cyan-500/35"
+                  }`}
+                >
+                  {formatRiskSignalSource(inspectedSignal.sourceType)}
+                </span>
                 <span className="px-1.5 py-0.5 rounded bg-[#ECEEEB] text-[#11181C] dark:bg-slate-800 dark:text-slate-300 text-[10px]">
                   {inspectedSignal.verificationStatus}
                 </span>
@@ -1107,20 +1124,36 @@ export function SupplyMap({
             </p>
           )}
 
-          {inspectedSignal.sourceUrls.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-1 border-t border-[#E2E5E1] dark:border-slate-800">
-              {inspectedSignal.sourceUrls.slice(0, 3).map((url, idx) => (
-                <a
-                  key={url}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-[#047857] hover:text-[#065F46] dark:text-cyan-300 dark:hover:text-cyan-200 underline"
-                >
-                  Source {idx + 1}
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              ))}
+          {(inspectedSignal.sourceUrls.length > 0 ||
+            inspectedSignal.lastSeenAt ||
+            inspectedSignal.publishedAt) && (
+            <div className="space-y-1 pt-1 border-t border-[#E2E5E1] dark:border-slate-800">
+              {inspectedSignal.sourceUrls.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {inspectedSignal.sourceUrls.slice(0, 3).map((url, idx) => (
+                    <a
+                      key={url}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] text-[#047857] hover:text-[#065F46] dark:text-cyan-300 dark:hover:text-cyan-200 underline"
+                    >
+                      {extractUrlHostLabel(url, idx)}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ))}
+                </div>
+              )}
+              {formatUtcTimestamp(
+                inspectedSignal.lastSeenAt ?? inspectedSignal.publishedAt,
+              ) && (
+                <div className="text-[10px] font-mono text-[#59656C] dark:text-slate-400">
+                  {inspectedSignal.lastSeenAt ? "Last checked:" : "Observed:"}{" "}
+                  {formatUtcTimestamp(
+                    inspectedSignal.lastSeenAt ?? inspectedSignal.publishedAt,
+                  )}
+                </div>
+              )}
             </div>
           )}
 

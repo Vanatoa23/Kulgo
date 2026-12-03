@@ -1018,8 +1018,12 @@ export function NetworkHubPage({
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
                               {stat?.hasSplit && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300">
-                                  Split
+                                <span
+                                  title="Volume allocation is split across multiple destination routes"
+                                  aria-label="Volume allocation split across multiple routes"
+                                  className="px-1.5 py-0.5 rounded bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 whitespace-nowrap"
+                                >
+                                  Split allocation
                                 </span>
                               )}
                               {stat && stat.totalVolume > 0 ? (

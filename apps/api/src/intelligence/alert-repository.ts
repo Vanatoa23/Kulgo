@@ -68,6 +68,7 @@ export interface UpsertNotificationPreferenceInput {
   webhookUrl?: string | null;
   webhookSecret?: string | null;
   allowAnonymizedTraining?: boolean;
+  includeDemoSignals?: boolean;
 }
 
 export interface AlertRepository {
@@ -105,6 +106,7 @@ function defaultPreference(orgId: string): StoredNotificationPreference {
       webhookUrl: null,
       webhookSecretConfigured: false,
       allowAnonymizedTraining: true,
+      includeDemoSignals: false,
       updatedAt: new Date(0).toISOString(),
     }),
     webhookSecret: null,
@@ -130,7 +132,8 @@ export class ArcadeDbAlertRepository implements AlertRepository {
     const rows = await this.db.query<Record<string, unknown>>(
       "sql",
       `SELECT orgId, instantRedEmailEnabled, dailyAmberDigestEnabled,
-              emailRecipients, webhookUrl, webhookSecret, allowAnonymizedTraining, updatedAt
+              emailRecipients, webhookUrl, webhookSecret, allowAnonymizedTraining,
+              includeDemoSignals, updatedAt
        FROM AlertNotificationPreference
        WHERE orgId = :orgId
        LIMIT 1`,
@@ -159,6 +162,11 @@ export class ArcadeDbAlertRepository implements AlertRepository {
           row.allowAnonymizedTraining !== null
             ? Boolean(row.allowAnonymizedTraining)
             : true,
+        includeDemoSignals:
+          row.includeDemoSignals !== undefined &&
+          row.includeDemoSignals !== null
+            ? Boolean(row.includeDemoSignals)
+            : false,
         updatedAt:
           typeof row.updatedAt === "string"
             ? row.updatedAt
@@ -194,6 +202,8 @@ export class ArcadeDbAlertRepository implements AlertRepository {
       allowAnonymizedTraining:
         input.allowAnonymizedTraining ??
         current.preference.allowAnonymizedTraining,
+      includeDemoSignals:
+        input.includeDemoSignals ?? current.preference.includeDemoSignals,
       updatedAt,
     });
 
@@ -210,6 +220,7 @@ export class ArcadeDbAlertRepository implements AlertRepository {
       webhookUrl: nextPref.webhookUrl,
       webhookSecret: nextSecret,
       allowAnonymizedTraining: nextPref.allowAnonymizedTraining,
+      includeDemoSignals: nextPref.includeDemoSignals,
       updatedAt: nextPref.updatedAt,
     };
 
@@ -223,6 +234,7 @@ export class ArcadeDbAlertRepository implements AlertRepository {
           webhookUrl = :webhookUrl,
           webhookSecret = :webhookSecret,
           allowAnonymizedTraining = :allowAnonymizedTraining,
+          includeDemoSignals = :includeDemoSignals,
           updatedAt = :updatedAt
          WHERE orgId = :orgId`,
         params,
@@ -238,6 +250,7 @@ export class ArcadeDbAlertRepository implements AlertRepository {
           webhookUrl = :webhookUrl,
           webhookSecret = :webhookSecret,
           allowAnonymizedTraining = :allowAnonymizedTraining,
+          includeDemoSignals = :includeDemoSignals,
           updatedAt = :updatedAt`,
         params,
       );
@@ -636,6 +649,8 @@ export class InMemoryAlertRepository implements AlertRepository {
       allowAnonymizedTraining:
         input.allowAnonymizedTraining ??
         current.preference.allowAnonymizedTraining,
+      includeDemoSignals:
+        input.includeDemoSignals ?? current.preference.includeDemoSignals,
       updatedAt: new Date().toISOString(),
     });
     const stored: StoredNotificationPreference = {

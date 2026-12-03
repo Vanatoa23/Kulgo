@@ -22,7 +22,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createRequireAuth, type AuthVariables } from "../auth/middleware.js";
 import type { AuthRepository } from "../auth/repository.js";
-import type { RiskSignalRepository } from "../analytics/risk-signals.js";
+import {
+  filterRiskSignalsByDemoOptIn,
+  type RiskSignalRepository,
+} from "../analytics/risk-signals.js";
+import type { AlertRepository } from "../intelligence/alert-repository.js";
 import type { OutreachService } from "../outreach/service.js";
 import type { CompanyRegistrySearchService } from "../registry/service.js";
 import {
@@ -45,6 +49,7 @@ export interface WorkspaceRoutesDependencies {
   authRepo: AuthRepository;
   workspaceRepo: WorkspaceRepository;
   riskSignalRepo?: RiskSignalRepository;
+  alertRepo?: AlertRepository;
   outreachService?: OutreachService;
   registrySearch?: CompanyRegistrySearchService;
 }
@@ -54,10 +59,19 @@ const NetworkQuerySchema = z.object({
   inputId: z.string().uuid().optional(),
 });
 
+function parseOptionalBooleanQuery(raw: string | undefined): boolean | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "true" || normalized === "1") return true;
+  if (normalized === "false" || normalized === "0") return false;
+  return undefined;
+}
+
 export function createWorkspaceRoutes({
   authRepo,
   workspaceRepo,
   riskSignalRepo,
+  alertRepo,
   outreachService,
   registrySearch,
 }: WorkspaceRoutesDependencies): Hono<{ Variables: AuthVariables }> {
@@ -71,6 +85,9 @@ export function createWorkspaceRoutes({
     const orgId = c.get("auth").organization.orgId;
     const rawProductId = c.req.query("productId");
     const rawInputId = c.req.query("inputId");
+    const explicitIncludeDemo = parseOptionalBooleanQuery(
+      c.req.query("includeDemoSignals"),
+    );
 
     const parsedQuery = NetworkQuerySchema.safeParse({
       productId: rawProductId || undefined,
@@ -86,10 +103,16 @@ export function createWorkspaceRoutes({
       );
     }
 
-    const [network, riskSignals] = await Promise.all([
+    const [network, allRiskSignals, pref] = await Promise.all([
       workspaceRepo.getNetwork(orgId, parsedQuery.data),
       riskSignalRepo ? riskSignalRepo.listActive() : Promise.resolve([]),
+      explicitIncludeDemo === undefined && alertRepo
+        ? alertRepo.getNotificationPreference(orgId)
+        : Promise.resolve(null),
     ]);
+    const includeDemo =
+      explicitIncludeDemo ?? pref?.preference.includeDemoSignals ?? false;
+    const riskSignals = filterRiskSignalsByDemoOptIn(allRiskSignals, includeDemo);
     return c.json(
       WorkspaceNetworkResponseSchema.parse({ ...network, riskSignals }),
       200,
@@ -99,12 +122,11 @@ export function createWorkspaceRoutes({
   // --- Demo Seeder ---
   routes.post("/seed-demo", async (c) => {
     const orgId = c.get("auth").organization.orgId;
-    const [network, riskSignals] = await Promise.all([
+    const [network, allRiskSignals] = await Promise.all([
       seedEstoniaProductXDemo(workspaceRepo, orgId),
-      riskSignalRepo
-        ? riskSignalRepo.ensureDemoSignals()
-        : Promise.resolve([]),
+      riskSignalRepo?.listActive() ?? Promise.resolve([]),
     ]);
+    const riskSignals = filterRiskSignalsByDemoOptIn(allRiskSignals, true);
     return c.json(
       WorkspaceNetworkResponseSchema.parse({ ...network, riskSignals }),
       201,
