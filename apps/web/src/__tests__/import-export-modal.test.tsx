@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AcceptInviteModal } from "../components/AcceptInviteModal.js";
 import { AppErrorBoundary } from "../components/AppErrorBoundary.js";
 import { ImportExportModal } from "../components/ImportExportModal.js";
+import { buildImportErrorsCsv } from "../lib/import-errors-csv.js";
 
 const SAMPLE_ORG: Organization = {
   orgId: "11111111-1111-4111-8111-111111111111",
@@ -97,5 +98,53 @@ describe("Issue #90 — ImportExportModal & AppErrorBoundary regression tests", 
     expect(fallbackHtml).toContain("Simulated render crash");
     expect(fallbackHtml).toContain("Try Again");
     expect(fallbackHtml).toContain("Reload Page");
+  });
+});
+
+describe("Issue #103 — Row-level import error CSV export", () => {
+  it("exports failing CSV rows with diagnostic columns prepended and formulas neutralized", () => {
+    const sourceCsv = [
+      "recordType,fromFacility,toFacility,materialCategory,lng",
+      "LANE,sup-1,hq-1,Steel,-24.7536",
+      "LANE,=CMD('bad'),hq-1,Aluminum,-12.5",
+    ].join("\n");
+
+    const errorsCsv = buildImportErrorsCsv(
+      [
+        {
+          row: 3,
+          entity: "LANE",
+          field: "fromFacility",
+          message: 'Source facility "=CMD(\'bad\')" was not found',
+        },
+      ],
+      sourceCsv,
+    );
+
+    const lines = errorsCsv.trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe(
+      "errorRow,errorEntity,errorField,errorMessage,recordType,fromFacility,toFacility,materialCategory,lng",
+    );
+    expect(lines[1]).toContain("3,LANE,fromFacility,");
+    expect(lines[1]).toContain("'=CMD('bad')");
+    expect(lines[1]).toContain(",-12.5");
+  });
+
+  it("falls back to diagnostic-only columns when sourceCsv is absent (JSON/XLSX)", () => {
+    const errorsCsv = buildImportErrorsCsv([
+      {
+        row: 2,
+        entity: "FACILITY",
+        field: "countryCode",
+        message: "countryCode must be a 2-letter ISO code",
+      },
+    ]);
+    const lines = errorsCsv.trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe("errorRow,errorEntity,errorField,errorMessage");
+    expect(lines[1]).toBe(
+      "2,FACILITY,countryCode,countryCode must be a 2-letter ISO code",
+    );
   });
 });

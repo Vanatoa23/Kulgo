@@ -687,6 +687,16 @@ export async function bulkImportWorkspace(
   );
 }
 
+export async function previewBulkImportWorkspace(
+  payload: BulkImportJsonRequest,
+): Promise<BulkImportSummary> {
+  return apiRequest(
+    "/api/v1/workspace/import?dryRun=true",
+    { method: "POST", body: { ...payload, dryRun: true } },
+    (res) => parseWithSchema(BulkImportSummarySchema, res),
+  );
+}
+
 export async function exportWorkspaceJson(): Promise<WorkspaceExportJson> {
   return apiRequest(
     "/api/v1/workspace/export?format=json",
