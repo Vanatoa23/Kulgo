@@ -145,6 +145,8 @@ export function createWorkspaceRoutes({
     const auth = c.get("auth");
     const orgId = auth.organization.orgId;
     const contentType = (c.req.header("content-type") ?? "").toLowerCase();
+    const dryRunQuery =
+      c.req.query("dryRun") === "true" || c.req.query("dryRun") === "1";
 
     const triggerOutreachHints = (
       hints: ReadonlyArray<{ supplierName: string; email: string }>,
@@ -168,18 +170,32 @@ export function createWorkspaceRoutes({
 
     const recordBulkImportAudit = async (
       format: "csv" | "json" | "xlsx",
-      summary: { createdFacilities: number; createdLanes: number; errors: unknown[] },
+      summary: {
+        createdFacilities: number;
+        createdLanes: number;
+        updatedFacilities: number;
+        updatedLanes: number;
+        skippedFacilities: number;
+        skippedLanes: number;
+        rejectedRows: number;
+        errors: unknown[];
+      },
     ) => {
       await authRepo.recordAuditEvent({
         orgId,
         actorUserId: auth.user.userId,
         actorEmail: auth.user.email,
         action: "BULK_IMPORT_EXECUTED",
-        summary: `Executed ${format.toUpperCase()} bulk import (${summary.createdFacilities} facilities, ${summary.createdLanes} lanes, ${summary.errors.length} errors)`,
+        summary: `Executed ${format.toUpperCase()} bulk import (${summary.createdFacilities} created / ${summary.updatedFacilities} updated / ${summary.skippedFacilities} skipped facilities; ${summary.createdLanes} created / ${summary.updatedLanes} updated / ${summary.skippedLanes} skipped lanes; ${summary.rejectedRows} rejected)`,
         metadata: {
           format,
           createdFacilities: summary.createdFacilities,
           createdLanes: summary.createdLanes,
+          updatedFacilities: summary.updatedFacilities,
+          updatedLanes: summary.updatedLanes,
+          skippedFacilities: summary.skippedFacilities,
+          skippedLanes: summary.skippedLanes,
+          rejectedRows: summary.rejectedRows,
           errorCount: summary.errors.length,
         },
       });
@@ -215,9 +231,12 @@ export function createWorkspaceRoutes({
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
           },
+          dryRun: dryRunQuery,
         });
-        triggerOutreachHints(parsedXlsx.outreachHints);
-        await recordBulkImportAudit("xlsx", summary);
+        if (!dryRunQuery) {
+          triggerOutreachHints(parsedXlsx.outreachHints);
+          await recordBulkImportAudit("xlsx", summary);
+        }
         return c.json(summary, 200);
       }
 
@@ -239,9 +258,12 @@ export function createWorkspaceRoutes({
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
           },
+          dryRun: dryRunQuery,
         });
-        triggerOutreachHints(parsedCsv.outreachHints);
-        await recordBulkImportAudit("csv", summary);
+        if (!dryRunQuery) {
+          triggerOutreachHints(parsedCsv.outreachHints);
+          await recordBulkImportAudit("csv", summary);
+        }
         return c.json(summary, 200);
       }
 
@@ -259,6 +281,8 @@ export function createWorkspaceRoutes({
           400,
         );
       }
+
+      const dryRun = dryRunQuery || Boolean(parsedBody.data.dryRun);
 
       if (parsedBody.data.xlsxBase64) {
         let matrix: string[][];
@@ -282,9 +306,12 @@ export function createWorkspaceRoutes({
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
           },
+          dryRun,
         });
-        triggerOutreachHints(parsedXlsx.outreachHints);
-        await recordBulkImportAudit("xlsx", summary);
+        if (!dryRun) {
+          triggerOutreachHints(parsedXlsx.outreachHints);
+          await recordBulkImportAudit("xlsx", summary);
+        }
         return c.json(summary, 200);
       }
 
@@ -299,9 +326,12 @@ export function createWorkspaceRoutes({
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
           },
+          dryRun,
         });
-        triggerOutreachHints(parsedCsv.outreachHints);
-        await recordBulkImportAudit("csv", summary);
+        if (!dryRun) {
+          triggerOutreachHints(parsedCsv.outreachHints);
+          await recordBulkImportAudit("csv", summary);
+        }
         return c.json(summary, 200);
       }
 
@@ -332,8 +362,11 @@ export function createWorkspaceRoutes({
         lanes,
         products,
         inputs,
+        dryRun,
       });
-      await recordBulkImportAudit("json", summary);
+      if (!dryRun) {
+        await recordBulkImportAudit("json", summary);
+      }
       return c.json(summary, 200);
     } catch (err) {
       if (err instanceof WorkspaceValidationError) {

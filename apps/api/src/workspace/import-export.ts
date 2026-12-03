@@ -6,13 +6,27 @@ import {
   BulkImportLaneRowSchema,
   BulkImportSummarySchema,
   WorkspaceExportJsonSchema,
+  resolveFacilityRole,
+  resolveLaneDirection,
   type BulkImportError,
+  type BulkImportLaneRow,
   type BulkImportSummary,
+  type CreateFacilityInput,
+  type CreateSupplyLaneInput,
+  type Facility,
+  type LaneDirection,
   type Organization,
+  type SupplyLane,
+  type UpdateFacilityInput,
+  type UpdateSupplyLaneInput,
   type WorkspaceExportJson,
   type WorkspaceNetworkResponse,
 } from "@kulgo/shared";
 import {
+  computeLaneMetrics,
+  normalizeFacilityRoleAndOwn,
+  resolveUpdatedFacilityRoleAndOwn,
+  resolveUpdatedLaneMetrics,
   WorkspaceValidationError,
   type WorkspaceRepository,
 } from "./repository.js";
@@ -445,77 +459,165 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
         continue;
       }
 
+      const rawFac: Record<string, unknown> = {
+        refKey: record.refkey || undefined,
+        name: record.name,
+        countryCode: record.countrycode,
+        lat: parseOptionalNumber(record.lat),
+        lng: parseOptionalNumber(record.lng),
+      };
+      if (record.kind) {
+        rawFac.kind = record.kind.toUpperCase();
+      }
+      if (record.locationprecision) {
+        rawFac.locationPrecision = record.locationprecision.toUpperCase();
+      }
+      if (headers.includes("regioncode")) {
+        rawFac.regionCode = record.regioncode || null;
+      }
+      if (ownFlag.value !== undefined) {
+        rawFac.isOwnFacility = ownFlag.value;
+      }
+      if (record.relationshiprole) {
+        rawFac.relationshipRole = record.relationshiprole.toUpperCase();
+      }
+      if (headers.includes("sector")) {
+        rawFac.sector = record.sector || null;
+      }
+      const parsedBadges = parseBadgeList(record.esgbadges);
+      if (parsedBadges !== undefined) {
+        rawFac.esgBadges = parsedBadges;
+      }
+      if (headers.includes("estimatedscope12tco2e")) {
+        rawFac.estimatedScope12Tco2e =
+          parseOptionalNumber(record.estimatedscope12tco2e) ?? null;
+      }
+      if (headers.includes("registrycode")) {
+        rawFac.registryCode = record.registrycode || null;
+      }
+
       facilities.push({
         rowNumber,
-        raw: {
-          refKey: record.refkey || undefined,
-          name: record.name,
-          kind: (record.kind || "FACTORY").toUpperCase(),
-          locationPrecision: (
-            record.locationprecision || "HQ_ESTIMATED"
-          ).toUpperCase(),
-          countryCode: record.countrycode,
-          regionCode: record.regioncode || null,
-          lat: parseOptionalNumber(record.lat),
-          lng: parseOptionalNumber(record.lng),
-          isOwnFacility: ownFlag.value ?? false,
-          ...(record.relationshiprole
-            ? { relationshipRole: record.relationshiprole.toUpperCase() }
-            : {}),
-          sector: record.sector || null,
-          esgBadges: parseBadgeList(record.esgbadges),
-          estimatedScope12Tco2e:
-            parseOptionalNumber(record.estimatedscope12tco2e) ?? null,
-        },
+        raw: rawFac,
       });
     } else if (inferredType === "LANE") {
       const fromRef =
         record.fromfacilityref || record.fromfacility || undefined;
       const toRef = record.tofacilityref || record.tofacility || undefined;
       const pcfVerified = parseOptionalBoolean(record.pcfverified);
-      if (pcfVerified.error) {
-        errors.push({ row: rowNumber, entity: "LANE", field: "pcfVerified", message: pcfVerified.error });
-        continue;
+      const rawRefKey = record.refkey || "";
+      const rawLane: Record<string, unknown> = {
+        laneId: record.laneid || (UUID_RE.test(rawRefKey) ? rawRefKey : undefined),
+        refKey: rawRefKey && !UUID_RE.test(rawRefKey) ? rawRefKey : undefined,
+        fromFacilityId: record.fromfacilityid || undefined,
+        toFacilityId: record.tofacilityid || undefined,
+        fromFacilityRef: fromRef,
+        toFacilityRef: toRef,
+        materialCategory: record.materialcategory,
+      };
+      if (record.direction) {
+        rawLane.direction = record.direction.toUpperCase();
       }
+      if (headers.includes("allocationsplitpct")) {
+        rawLane.allocationSplitPct =
+          parseOptionalNumber(record.allocationsplitpct) ?? null;
+      }
+      if (headers.includes("inputid")) {
+        rawLane.inputId = record.inputid || null;
+      }
+      if (record.transportmode) {
+        rawLane.transportMode = record.transportmode.toUpperCase();
+      }
+      const parsedVolumeShare = parseOptionalNumber(record.volumesharepct);
+      if (parsedVolumeShare !== undefined) {
+        rawLane.volumeSharePct = parsedVolumeShare;
+      }
+      if (headers.includes("annualvolume")) {
+        rawLane.annualVolume = parseOptionalNumber(record.annualvolume) ?? null;
+      }
+      if (record.volumeunit) {
+        rawLane.volumeUnit = record.volumeunit.toUpperCase();
+      }
+      if (headers.includes("annualspendeur")) {
+        rawLane.annualSpendEur =
+          parseOptionalNumber(record.annualspendeur) ?? null;
+      }
+      if (headers.includes("contractenddate")) {
+        rawLane.contractEndDate = normalizeSpreadsheetDate(
+          record.contractenddate,
+        );
+      }
+      if (headers.includes("contractterms")) {
+        rawLane.contractTerms = record.contractterms || null;
+      }
+      if (headers.includes("leadtimedays")) {
+        rawLane.leadTimeDays = parseOptionalNumber(record.leadtimedays) ?? null;
+      }
+      const safetyStockDays = parseOptionalNumber(record.safetystockdays);
+      if (safetyStockDays !== undefined) {
+        rawLane.safetyStockDays = safetyStockDays;
+      }
+      const defectRatePct = parseOptionalNumber(record.defectratepct);
+      if (defectRatePct !== undefined) {
+        rawLane.defectRatePct = defectRatePct;
+      }
+      const carryingCostPct = parseOptionalNumber(record.carryingcostpct);
+      if (carryingCostPct !== undefined) {
+        rawLane.carryingCostPct = carryingCostPct;
+      }
+      const unitLandedCostEur = parseOptionalNumber(record.unitlandedcosteur);
+      if (unitLandedCostEur !== undefined) {
+        rawLane.unitLandedCostEur = unitLandedCostEur;
+      }
+      const ordinaryFreightCostPerUnitEur = parseOptionalNumber(
+        record.ordinaryfreightcostperuniteur,
+      );
+      if (ordinaryFreightCostPerUnitEur !== undefined) {
+        rawLane.ordinaryFreightCostPerUnitEur = ordinaryFreightCostPerUnitEur;
+      }
+      const customAnnualDisruptionProb = parseOptionalNumber(
+        record.customannualdisruptionprob,
+      );
+      if (customAnnualDisruptionProb !== undefined) {
+        rawLane.customAnnualDisruptionProb = customAnnualDisruptionProb;
+      }
+      const customTtrDays = parseOptionalNumber(record.customttrdays);
+      if (customTtrDays !== undefined) {
+        rawLane.customTtrDays = customTtrDays;
+      }
+      const productEmissionFactorTco2ePerUnit = parseOptionalNumber(
+        record.productemissionfactortco2eperunit,
+      );
+      if (productEmissionFactorTco2ePerUnit !== undefined) {
+        rawLane.productEmissionFactorTco2ePerUnit =
+          productEmissionFactorTco2ePerUnit;
+      }
+      const economicAttributionRatio = parseOptionalNumber(
+        record.economicattributionratio,
+      );
+      if (economicAttributionRatio !== undefined) {
+        rawLane.economicAttributionRatio = economicAttributionRatio;
+      }
+      if (pcfVerified.error || pcfVerified.value !== undefined) {
+        rawLane.pcfVerified = pcfVerified.error ? record.pcfverified : pcfVerified.value;
+      }
+      if (headers.includes("distancekm")) {
+        rawLane.distanceKm = parseOptionalNumber(record.distancekm) ?? null;
+      }
+      if (headers.includes("estimatedlaneco2e")) {
+        rawLane.estimatedLaneCo2e =
+          parseOptionalNumber(record.estimatedlaneco2e) ?? null;
+      }
+      if (record.riskstatus) {
+        rawLane.riskStatus = record.riskstatus.toUpperCase();
+      }
+      if (headers.includes("riskreason")) {
+        rawLane.riskReason = record.riskreason || null;
+      }
+
       lanes.push({
         rowNumber,
-        raw: {
-          laneId: UUID_RE.test(record.refkey || "") ? record.refkey : undefined,
-          fromFacilityId: record.fromfacilityid || undefined,
-          toFacilityId: record.tofacilityid || undefined,
-          fromFacilityRef: fromRef,
-          toFacilityRef: toRef,
-          ...(record.direction
-            ? { direction: record.direction.toUpperCase() }
-            : {}),
-          allocationSplitPct:
-            parseOptionalNumber(record.allocationsplitpct) ?? null,
-          inputId: record.inputid || null,
-          materialCategory: record.materialcategory,
-          transportMode: (record.transportmode || "ROAD").toUpperCase(),
-          volumeSharePct: parseOptionalNumber(record.volumesharepct) ?? 100,
-          annualVolume: parseOptionalNumber(record.annualvolume) ?? null,
-          volumeUnit: (record.volumeunit || "TONNES").toUpperCase(),
-          annualSpendEur: parseOptionalNumber(record.annualspendeur) ?? null,
-          contractEndDate: normalizeSpreadsheetDate(record.contractenddate),
-          contractTerms: record.contractterms || null,
-          leadTimeDays: parseOptionalNumber(record.leadtimedays) ?? null,
-          safetyStockDays: parseOptionalNumber(record.safetystockdays),
-          defectRatePct: parseOptionalNumber(record.defectratepct),
-          carryingCostPct: parseOptionalNumber(record.carryingcostpct),
-          unitLandedCostEur: parseOptionalNumber(record.unitlandedcosteur),
-          ordinaryFreightCostPerUnitEur: parseOptionalNumber(record.ordinaryfreightcostperuniteur),
-          customAnnualDisruptionProb: parseOptionalNumber(record.customannualdisruptionprob),
-          customTtrDays: parseOptionalNumber(record.customttrdays),
-          productEmissionFactorTco2ePerUnit: parseOptionalNumber(record.productemissionfactortco2eperunit),
-          economicAttributionRatio: parseOptionalNumber(record.economicattributionratio),
-          pcfVerified: pcfVerified.value,
-          distanceKm: parseOptionalNumber(record.distancekm) ?? null,
-          estimatedLaneCo2e:
-            parseOptionalNumber(record.estimatedlaneco2e) ?? null,
-          riskStatus: (record.riskstatus || "GREEN").toUpperCase(),
-          riskReason: record.riskreason || null,
-        },
+        raw: rawLane,
       });
     } else {
       errors.push({
@@ -548,19 +650,427 @@ function facilityDedupeKey(input: {
   return `${input.name.trim().toLowerCase()}|${input.kind.toUpperCase()}|${input.countryCode.trim().toUpperCase()}`;
 }
 
+export function normalizeLaneMaterialKey(materialCategory: string): string {
+  return materialCategory.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Deterministic natural composite key for a physical supply lane when no
+ * explicit laneId or external refKey is supplied.
+ *
+ * Preserves genuinely distinct lanes sharing the same origin and destination
+ * endpoints by including resolved direction, linked BOM inputId, normalized
+ * materialCategory, and transportMode.
+ */
+export function laneNaturalKey(input: {
+  fromFacilityId: string;
+  toFacilityId: string;
+  direction: LaneDirection;
+  inputId: string | null;
+  materialCategory: string;
+  transportMode: string;
+}): string {
+  return [
+    input.fromFacilityId,
+    input.toFacilityId,
+    input.direction,
+    input.inputId ?? "",
+    normalizeLaneMaterialKey(input.materialCategory),
+    input.transportMode.trim().toUpperCase(),
+  ].join("|");
+}
+
+function valuesEqual(a: unknown, b: unknown, epsilon = 1e-6): boolean {
+  const normA = a === undefined ? null : a;
+  const normB = b === undefined ? null : b;
+  if (normA === normB) return true;
+  if (typeof normA === "number" && typeof normB === "number") {
+    return Math.abs(normA - normB) <= epsilon;
+  }
+  if (Array.isArray(normA) && Array.isArray(normB)) {
+    if (normA.length !== normB.length) return false;
+    return normA.every((item, idx) => item === normB[idx]);
+  }
+  return false;
+}
+
+function buildFacilityUpdatePatch(
+  existing: Facility,
+  incoming: CreateFacilityInput,
+  raw: Record<string, unknown>,
+): UpdateFacilityInput {
+  const patch: UpdateFacilityInput = {};
+  if (raw.name !== undefined && incoming.name.trim() !== existing.name.trim()) {
+    patch.name = incoming.name;
+  }
+  if (raw.kind !== undefined && incoming.kind !== existing.kind) {
+    patch.kind = incoming.kind;
+  }
+  if (
+    raw.locationPrecision !== undefined &&
+    incoming.locationPrecision !== existing.locationPrecision
+  ) {
+    patch.locationPrecision = incoming.locationPrecision;
+  }
+  if (
+    raw.countryCode !== undefined &&
+    incoming.countryCode !== existing.countryCode
+  ) {
+    patch.countryCode = incoming.countryCode;
+  }
+  if (
+    raw.regionCode !== undefined &&
+    !valuesEqual(incoming.regionCode ?? null, existing.regionCode ?? null)
+  ) {
+    patch.regionCode = incoming.regionCode ?? null;
+  }
+  if (raw.lat !== undefined && !valuesEqual(incoming.lat, existing.lat)) {
+    patch.lat = incoming.lat;
+  }
+  if (raw.lng !== undefined && !valuesEqual(incoming.lng, existing.lng)) {
+    patch.lng = incoming.lng;
+  }
+  if (
+    raw.isOwnFacility !== undefined &&
+    incoming.isOwnFacility !== existing.isOwnFacility
+  ) {
+    patch.isOwnFacility = incoming.isOwnFacility;
+  }
+  if (
+    raw.relationshipRole !== undefined &&
+    resolveFacilityRole(incoming) !== resolveFacilityRole(existing)
+  ) {
+    patch.relationshipRole = incoming.relationshipRole;
+  }
+  if (
+    raw.sector !== undefined &&
+    !valuesEqual(incoming.sector ?? null, existing.sector ?? null)
+  ) {
+    patch.sector = incoming.sector ?? null;
+  }
+  if (
+    raw.esgBadges !== undefined &&
+    !valuesEqual(incoming.esgBadges ?? [], existing.esgBadges ?? [])
+  ) {
+    patch.esgBadges = incoming.esgBadges;
+  }
+  if (
+    raw.estimatedScope12Tco2e !== undefined &&
+    !valuesEqual(
+      incoming.estimatedScope12Tco2e ?? null,
+      existing.estimatedScope12Tco2e ?? null,
+    )
+  ) {
+    patch.estimatedScope12Tco2e = incoming.estimatedScope12Tco2e ?? null;
+  }
+  if (
+    raw.defaultCarryingCostPct !== undefined &&
+    !valuesEqual(
+      incoming.defaultCarryingCostPct ?? null,
+      existing.defaultCarryingCostPct ?? null,
+    )
+  ) {
+    patch.defaultCarryingCostPct = incoming.defaultCarryingCostPct ?? null;
+  }
+  if (
+    raw.annualElectricityMwh !== undefined &&
+    !valuesEqual(
+      incoming.annualElectricityMwh ?? null,
+      existing.annualElectricityMwh ?? null,
+    )
+  ) {
+    patch.annualElectricityMwh = incoming.annualElectricityMwh ?? null;
+  }
+  if (
+    raw.renewableElectricityPct !== undefined &&
+    !valuesEqual(
+      incoming.renewableElectricityPct ?? null,
+      existing.renewableElectricityPct ?? null,
+    )
+  ) {
+    patch.renewableElectricityPct = incoming.renewableElectricityPct ?? null;
+  }
+  if (
+    raw.renewableInstrumentsVerified !== undefined &&
+    !valuesEqual(
+      incoming.renewableInstrumentsVerified ?? false,
+      existing.renewableInstrumentsVerified ?? false,
+    )
+  ) {
+    patch.renewableInstrumentsVerified = incoming.renewableInstrumentsVerified;
+  }
+  if (
+    raw.annualRevenueEur !== undefined &&
+    !valuesEqual(
+      incoming.annualRevenueEur ?? null,
+      existing.annualRevenueEur ?? null,
+    )
+  ) {
+    patch.annualRevenueEur = incoming.annualRevenueEur ?? null;
+  }
+  if (
+    raw.registryCode !== undefined &&
+    !valuesEqual(incoming.registryCode ?? null, existing.registryCode ?? null)
+  ) {
+    patch.registryCode = incoming.registryCode ?? null;
+  }
+  return patch;
+}
+
+function buildLaneUpdatePatch(
+  existing: SupplyLane,
+  incoming: CreateSupplyLaneInput,
+  raw: Record<string, unknown>,
+  resolvedDirection: LaneDirection,
+  existingDirection: LaneDirection,
+): UpdateSupplyLaneInput {
+  const patch: UpdateSupplyLaneInput = {};
+  if (incoming.fromFacilityId !== existing.fromFacilityId) {
+    patch.fromFacilityId = incoming.fromFacilityId;
+  }
+  if (incoming.toFacilityId !== existing.toFacilityId) {
+    patch.toFacilityId = incoming.toFacilityId;
+  }
+  if (
+    patch.fromFacilityId !== undefined ||
+    patch.toFacilityId !== undefined ||
+    (raw.direction !== undefined && resolvedDirection !== existingDirection)
+  ) {
+    patch.direction = resolvedDirection;
+  }
+  if (
+    raw.allocationSplitPct !== undefined &&
+    !valuesEqual(
+      incoming.allocationSplitPct ?? null,
+      existing.allocationSplitPct ?? null,
+    )
+  ) {
+    patch.allocationSplitPct = incoming.allocationSplitPct ?? null;
+  }
+  if (
+    raw.inputId !== undefined &&
+    !valuesEqual(incoming.inputId ?? null, existing.inputId ?? null)
+  ) {
+    patch.inputId = incoming.inputId ?? null;
+  }
+  if (
+    incoming.materialCategory.trim() !== existing.materialCategory.trim()
+  ) {
+    patch.materialCategory = incoming.materialCategory;
+  }
+  if (
+    raw.transportMode !== undefined &&
+    incoming.transportMode !== existing.transportMode
+  ) {
+    patch.transportMode = incoming.transportMode;
+  }
+  if (
+    raw.volumeSharePct !== undefined &&
+    !valuesEqual(incoming.volumeSharePct, existing.volumeSharePct)
+  ) {
+    patch.volumeSharePct = incoming.volumeSharePct;
+  }
+  if (
+    raw.annualVolume !== undefined &&
+    !valuesEqual(incoming.annualVolume ?? null, existing.annualVolume ?? null)
+  ) {
+    patch.annualVolume = incoming.annualVolume ?? null;
+  }
+  if (
+    raw.volumeUnit !== undefined &&
+    incoming.volumeUnit !== existing.volumeUnit
+  ) {
+    patch.volumeUnit = incoming.volumeUnit;
+  }
+  if (
+    raw.annualSpendEur !== undefined &&
+    !valuesEqual(
+      incoming.annualSpendEur ?? null,
+      existing.annualSpendEur ?? null,
+    )
+  ) {
+    patch.annualSpendEur = incoming.annualSpendEur ?? null;
+  }
+  if (
+    raw.contractEndDate !== undefined &&
+    !valuesEqual(
+      incoming.contractEndDate ?? null,
+      existing.contractEndDate ?? null,
+    )
+  ) {
+    patch.contractEndDate = incoming.contractEndDate ?? null;
+  }
+  if (
+    raw.contractTerms !== undefined &&
+    !valuesEqual(incoming.contractTerms ?? null, existing.contractTerms ?? null)
+  ) {
+    patch.contractTerms = incoming.contractTerms ?? null;
+  }
+  if (
+    raw.leadTimeDays !== undefined &&
+    !valuesEqual(incoming.leadTimeDays ?? null, existing.leadTimeDays ?? null)
+  ) {
+    patch.leadTimeDays = incoming.leadTimeDays ?? null;
+  }
+  // Auto-computed distanceKm and estimatedLaneCo2e: only override when incoming row supplies a non-null explicit value
+  if (
+    raw.distanceKm !== undefined &&
+    incoming.distanceKm !== null &&
+    incoming.distanceKm !== undefined &&
+    !valuesEqual(incoming.distanceKm, existing.distanceKm ?? null)
+  ) {
+    patch.distanceKm = incoming.distanceKm;
+  }
+  if (
+    raw.estimatedLaneCo2e !== undefined &&
+    incoming.estimatedLaneCo2e !== null &&
+    incoming.estimatedLaneCo2e !== undefined &&
+    !valuesEqual(incoming.estimatedLaneCo2e, existing.estimatedLaneCo2e ?? null)
+  ) {
+    patch.estimatedLaneCo2e = incoming.estimatedLaneCo2e;
+  }
+  if (
+    raw.riskStatus !== undefined &&
+    incoming.riskStatus !== existing.riskStatus
+  ) {
+    patch.riskStatus = incoming.riskStatus;
+  }
+  if (
+    raw.riskReason !== undefined &&
+    !valuesEqual(incoming.riskReason ?? null, existing.riskReason ?? null)
+  ) {
+    patch.riskReason = incoming.riskReason ?? null;
+  }
+  if (
+    raw.safetyStockDays !== undefined &&
+    !valuesEqual(
+      incoming.safetyStockDays ?? null,
+      existing.safetyStockDays ?? null,
+    )
+  ) {
+    patch.safetyStockDays = incoming.safetyStockDays ?? null;
+  }
+  if (
+    raw.defectRatePct !== undefined &&
+    !valuesEqual(incoming.defectRatePct ?? null, existing.defectRatePct ?? null)
+  ) {
+    patch.defectRatePct = incoming.defectRatePct ?? null;
+  }
+  if (
+    raw.carryingCostPct !== undefined &&
+    !valuesEqual(
+      incoming.carryingCostPct ?? null,
+      existing.carryingCostPct ?? null,
+    )
+  ) {
+    patch.carryingCostPct = incoming.carryingCostPct ?? null;
+  }
+  if (
+    raw.unitLandedCostEur !== undefined &&
+    !valuesEqual(
+      incoming.unitLandedCostEur ?? null,
+      existing.unitLandedCostEur ?? null,
+    )
+  ) {
+    patch.unitLandedCostEur = incoming.unitLandedCostEur ?? null;
+  }
+  if (
+    raw.ordinaryFreightCostPerUnitEur !== undefined &&
+    !valuesEqual(
+      incoming.ordinaryFreightCostPerUnitEur ?? null,
+      existing.ordinaryFreightCostPerUnitEur ?? null,
+    )
+  ) {
+    patch.ordinaryFreightCostPerUnitEur =
+      incoming.ordinaryFreightCostPerUnitEur ?? null;
+  }
+  if (
+    raw.customAnnualDisruptionProb !== undefined &&
+    !valuesEqual(
+      incoming.customAnnualDisruptionProb ?? null,
+      existing.customAnnualDisruptionProb ?? null,
+    )
+  ) {
+    patch.customAnnualDisruptionProb =
+      incoming.customAnnualDisruptionProb ?? null;
+  }
+  if (
+    raw.customTtrDays !== undefined &&
+    !valuesEqual(incoming.customTtrDays ?? null, existing.customTtrDays ?? null)
+  ) {
+    patch.customTtrDays = incoming.customTtrDays ?? null;
+  }
+  if (
+    raw.productEmissionFactorTco2ePerUnit !== undefined &&
+    !valuesEqual(
+      incoming.productEmissionFactorTco2ePerUnit ?? null,
+      existing.productEmissionFactorTco2ePerUnit ?? null,
+    )
+  ) {
+    patch.productEmissionFactorTco2ePerUnit =
+      incoming.productEmissionFactorTco2ePerUnit ?? null;
+  }
+  if (
+    raw.pcfVerified !== undefined &&
+    !valuesEqual(incoming.pcfVerified ?? false, existing.pcfVerified ?? false)
+  ) {
+    patch.pcfVerified = incoming.pcfVerified;
+  }
+  if (
+    raw.economicAttributionRatio !== undefined &&
+    !valuesEqual(
+      incoming.economicAttributionRatio ?? null,
+      existing.economicAttributionRatio ?? null,
+    )
+  ) {
+    patch.economicAttributionRatio = incoming.economicAttributionRatio ?? null;
+  }
+  return patch;
+}
+
+type BulkImportPayload = {
+  facilities: Array<{ rowNumber: number; raw: unknown }>;
+  lanes: Array<{ rowNumber: number; raw: unknown }>;
+  initialErrors?: BulkImportError[];
+  products?: Array<{ rowNumber: number; raw: unknown }>;
+  inputs?: Array<{ rowNumber: number; raw: unknown }>;
+  orgDefaults?: { name?: string; countryCode?: string };
+  onboardingContracts?: OnboardingContractItem[];
+  dryRun?: boolean;
+};
+
+// Hold the guard across the snapshot and writes within this repository instance.
+const importQueues = new WeakMap<WorkspaceRepository, Map<string, Promise<BulkImportSummary>>>();
+
 export async function executeBulkImport(
   workspaceRepo: WorkspaceRepository,
   orgId: string,
-  payload: {
-    facilities: Array<{ rowNumber: number; raw: unknown }>;
-    lanes: Array<{ rowNumber: number; raw: unknown }>;
-    initialErrors?: BulkImportError[];
-    products?: Array<{ rowNumber: number; raw: unknown }>;
-    inputs?: Array<{ rowNumber: number; raw: unknown }>;
-    orgDefaults?: { name?: string; countryCode?: string };
-    onboardingContracts?: OnboardingContractItem[];
-  },
+  payload: BulkImportPayload,
 ): Promise<BulkImportSummary> {
+  let queue = importQueues.get(workspaceRepo);
+  if (!queue) {
+    queue = new Map();
+    importQueues.set(workspaceRepo, queue);
+  }
+  const previous = queue.get(orgId);
+  const run = (async () => {
+    await previous?.catch(() => undefined);
+    return executeBulkImportUnlocked(workspaceRepo, orgId, payload);
+  })();
+  queue.set(orgId, run);
+  try {
+    return await run;
+  } finally {
+    if (queue.get(orgId) === run) queue.delete(orgId);
+  }
+}
+
+async function executeBulkImportUnlocked(
+  workspaceRepo: WorkspaceRepository,
+  orgId: string,
+  payload: BulkImportPayload,
+): Promise<BulkImportSummary> {
+  const dryRun = Boolean(payload.dryRun);
   const errors: BulkImportError[] = [...(payload.initialErrors ?? [])];
 
   if (payload.facilities.length > MAX_IMPORT_FACILITIES) {
@@ -585,7 +1095,9 @@ export async function executeBulkImport(
     }
     try {
       const targetId = productIds.get(raw.productId) ?? importedEntityId(orgId, "product", raw.productId);
-      if (![...productIds.values()].includes(targetId)) await workspaceRepo.createProduct(orgId, parsed.data, targetId);
+      if (![...productIds.values()].includes(targetId) && !dryRun) {
+        await workspaceRepo.createProduct(orgId, parsed.data, targetId);
+      }
       productIds.set(raw.productId, targetId);
     } catch (err) {
       errors.push({ row: item.rowNumber, entity: "PRODUCT", message: err instanceof Error ? err.message : "Failed to create product" });
@@ -605,7 +1117,9 @@ export async function executeBulkImport(
     }
     try {
       const targetId = inputIds.get(raw.inputId) ?? importedEntityId(orgId, "input", raw.inputId);
-      if (![...inputIds.values()].includes(targetId)) await workspaceRepo.createInput(orgId, { ...parsed.data, productId }, targetId);
+      if (![...inputIds.values()].includes(targetId) && !dryRun) {
+        await workspaceRepo.createInput(orgId, { ...parsed.data, productId }, targetId);
+      }
       inputIds.set(raw.inputId, targetId);
     } catch (err) {
       errors.push({ row: item.rowNumber, entity: "INPUT", message: err instanceof Error ? err.message : "Failed to create input" });
@@ -615,6 +1129,8 @@ export async function executeBulkImport(
   // Load org's existing facilities strictly scoped to orgId so lanes can reference
   // either newly imported facilities (by refKey, facilityId, or name) or existing org facilities.
   const existingFacilities = await workspaceRepo.listFacilities(orgId);
+  const persistedFacilityIds = new Set(existingFacilities.map((f) => f.facilityId));
+  const facilitiesById = new Map<string, Facility>();
   const existingByDedupeKey = new Map<string, string[]>();
   const refToFacilityId = new Map<string, string>();
   const nameToFacilityIds = new Map<string, string[]>();
@@ -638,12 +1154,15 @@ export async function executeBulkImport(
   };
 
   for (const fac of existingFacilities) {
+    facilitiesById.set(fac.facilityId, fac);
     registerFacilityRef(fac.facilityId, fac.name);
     const key = facilityDedupeKey(fac);
     existingByDedupeKey.set(key, [...(existingByDedupeKey.get(key) ?? []), fac.facilityId]);
   }
 
   let createdFacilities = 0;
+  let updatedFacilities = 0;
+  let skippedFacilities = 0;
   for (const item of payload.facilities) {
     const parsed = BulkImportFacilityRowSchema.safeParse(item.raw);
     if (!parsed.success) {
@@ -657,6 +1176,10 @@ export async function executeBulkImport(
       continue;
     }
 
+    const rawObj =
+      item.raw && typeof item.raw === "object"
+        ? (item.raw as Record<string, unknown>)
+        : {};
     const { refKey, facilityId: exportedId, ...createInput } = parsed.data;
     const dedupeKey = facilityDedupeKey(createInput);
     const sourceId = exportedId ?? (refKey && UUID_RE.test(refKey) ? refKey : undefined);
@@ -672,14 +1195,79 @@ export async function executeBulkImport(
       : explicitMatch ?? namedMatches[0];
 
     if (existingMatchId) {
+      const existingFac = facilitiesById.get(existingMatchId);
+      if (existingFac) {
+        const patch = buildFacilityUpdatePatch(existingFac, createInput, rawObj);
+        if (Object.keys(patch).length > 0) {
+          try {
+            const updated = dryRun
+              ? {
+                  ...existingFac,
+                  ...patch,
+                  ...resolveUpdatedFacilityRoleAndOwn(
+                    existingFac,
+                    patch,
+                    patch.kind ?? existingFac.kind,
+                  ),
+                }
+              : ((await workspaceRepo.updateFacility(orgId, existingMatchId, patch)) ?? { ...existingFac, ...patch });
+            facilitiesById.set(existingMatchId, updated);
+            updatedFacilities += 1;
+          } catch (err) {
+            errors.push({
+              row: item.rowNumber,
+              entity: "FACILITY",
+              message:
+                err instanceof Error ? err.message : "Failed to update facility",
+            });
+            continue;
+          }
+        } else {
+          skippedFacilities += 1;
+        }
+      } else {
+        skippedFacilities += 1;
+      }
       registerFacilityRef(existingMatchId, createInput.name, refKey);
       if (exportedId) refToFacilityId.set(exportedId, existingMatchId);
       continue;
     }
 
     try {
-      const created = await workspaceRepo.createFacility(orgId, createInput, stableId);
+      const created: Facility = dryRun
+        ? {
+            facilityId:
+              stableId ??
+              importedEntityId(
+                orgId,
+                "dryrun-facility",
+                `${item.rowNumber}:${dedupeKey}`,
+              ),
+            ownerOrgId: orgId,
+            name: createInput.name,
+            kind: createInput.kind,
+            locationPrecision: createInput.locationPrecision,
+            countryCode: createInput.countryCode,
+            regionCode: createInput.regionCode ?? null,
+            lat: createInput.lat,
+            lng: createInput.lng,
+            ...normalizeFacilityRoleAndOwn(createInput),
+            isPartnerVerified: false,
+            sector: createInput.sector ?? null,
+            esgBadges: createInput.esgBadges ?? [],
+            estimatedScope12Tco2e: createInput.estimatedScope12Tco2e ?? null,
+            defaultCarryingCostPct: createInput.defaultCarryingCostPct ?? null,
+            annualElectricityMwh: createInput.annualElectricityMwh ?? null,
+            renewableElectricityPct: createInput.renewableElectricityPct ?? null,
+            renewableInstrumentsVerified:
+              createInput.renewableInstrumentsVerified ?? false,
+            annualRevenueEur: createInput.annualRevenueEur ?? null,
+            registryCode: createInput.registryCode ?? null,
+          }
+        : await workspaceRepo.createFacility(orgId, createInput, stableId);
       createdFacilities += 1;
+      if (!dryRun) persistedFacilityIds.add(created.facilityId);
+      facilitiesById.set(created.facilityId, created);
       if (!exportedId && !refKey) existingByDedupeKey.set(dedupeKey, [created.facilityId]);
       registerFacilityRef(created.facilityId, created.name, refKey);
       if (exportedId) refToFacilityId.set(exportedId, created.facilityId);
@@ -693,7 +1281,7 @@ export async function executeBulkImport(
     }
   }
 
-  let ownFacilitiesNow = (await workspaceRepo.listFacilities(orgId)).filter(
+  const ownFacilitiesNow = [...facilitiesById.values()].filter(
     (f) => f.isOwnFacility,
   );
   let primaryOwnFacilityId = ownFacilitiesNow[0]?.facilityId ?? null;
@@ -706,7 +1294,7 @@ export async function executeBulkImport(
     const centroid = IMPORT_COUNTRY_CENTROIDS[countryCode] ?? [59.437, 24.7536];
     const hqName = payload.orgDefaults?.name ? `${payload.orgDefaults.name} HQ` : "Primary Operations HQ";
     try {
-      const createdOwn = await workspaceRepo.createFacility(orgId, {
+      const hqInput: CreateFacilityInput = {
         name: hqName,
         kind: "HQ",
         locationPrecision: "HQ_ESTIMATED",
@@ -717,11 +1305,32 @@ export async function executeBulkImport(
         isOwnFacility: true,
         relationshipRole: "OWN",
         sector: null,
-      });
+      };
+      const createdOwn: Facility = dryRun
+        ? {
+            facilityId: importedEntityId(orgId, "dryrun-facility", "__OWN_PRIMARY__"),
+            ownerOrgId: orgId,
+            name: hqInput.name,
+            kind: "HQ",
+            locationPrecision: "HQ_ESTIMATED",
+            countryCode,
+            regionCode: null,
+            lat: centroid[0],
+            lng: centroid[1],
+            isOwnFacility: true,
+            relationshipRole: "OWN",
+            isPartnerVerified: false,
+            sector: null,
+            esgBadges: [],
+            estimatedScope12Tco2e: null,
+          }
+        : await workspaceRepo.createFacility(orgId, hqInput);
       primaryOwnFacilityId = createdOwn.facilityId;
       createdFacilities += 1;
+      if (!dryRun) persistedFacilityIds.add(createdOwn.facilityId);
+      facilitiesById.set(createdOwn.facilityId, createdOwn);
       registerFacilityRef(createdOwn.facilityId, createdOwn.name);
-    } catch (err) {
+    } catch {
       // non-fatal if creation fails here
     }
   }
@@ -734,14 +1343,15 @@ export async function executeBulkImport(
       return primaryOwnFacilityId;
     }
     if (explicitId) {
-      const direct = refToFacilityId.get(explicitId);
-      if (direct) return direct;
-      const lower = refToFacilityId.get(explicitId.toLowerCase());
-      if (lower) return lower;
-      return null;
+      return facilitiesById.get(explicitId.toLowerCase())?.facilityId
+        ?? refToFacilityId.get(explicitId)
+        ?? refToFacilityId.get(explicitId.toLowerCase())
+        ?? null;
     }
     if (ref) {
       const trimmed = ref.trim();
+      const byId = facilitiesById.get(trimmed.toLowerCase());
+      if (byId) return byId.facilityId;
       const byRef =
         refToFacilityId.get(trimmed) ??
         refToFacilityId.get(trimmed.toLowerCase());
@@ -754,9 +1364,96 @@ export async function executeBulkImport(
     return null;
   };
 
-  const existingLaneIds = new Set((await workspaceRepo.listLanes(orgId)).map(lane => lane.laneId));
+  // Index existing org lanes by both ID and natural composite key for safe idempotent upserts
+  const existingLanes = await workspaceRepo.listLanes(orgId);
+  const existingLanesById = new Map<string, SupplyLane>();
+  const existingLanesByNaturalKey = new Map<string, SupplyLane[]>();
+
+  const computeExistingLaneNaturalKey = (lane: SupplyLane): string => {
+    const dir = resolveLaneDirection(
+      lane,
+      facilitiesById.get(lane.fromFacilityId),
+      facilitiesById.get(lane.toFacilityId),
+    );
+    return laneNaturalKey({
+      fromFacilityId: lane.fromFacilityId,
+      toFacilityId: lane.toFacilityId,
+      direction: dir,
+      inputId: lane.inputId ?? null,
+      materialCategory: lane.materialCategory,
+      transportMode: lane.transportMode,
+    });
+  };
+
+  const indexLane = (lane: SupplyLane) => {
+    existingLanesById.set(lane.laneId, lane);
+    const nKey = computeExistingLaneNaturalKey(lane);
+    const bucket = existingLanesByNaturalKey.get(nKey) ?? [];
+    if (!bucket.some((l) => l.laneId === lane.laneId)) {
+      bucket.push(lane);
+      existingLanesByNaturalKey.set(nKey, bucket);
+    }
+  };
+
+  const reindexLane = (previous: SupplyLane, updated: SupplyLane) => {
+    const prevKey = computeExistingLaneNaturalKey(previous);
+    const prevBucket = existingLanesByNaturalKey.get(prevKey);
+    if (prevBucket) {
+      const filtered = prevBucket.filter((l) => l.laneId !== previous.laneId);
+      if (filtered.length > 0) {
+        existingLanesByNaturalKey.set(prevKey, filtered);
+      } else {
+        existingLanesByNaturalKey.delete(prevKey);
+      }
+    }
+    indexLane(updated);
+  };
+
+  for (const lane of existingLanes) {
+    indexLane(lane);
+  }
+
   let createdLanes = 0;
+  let updatedLanes = 0;
+  let skippedLanes = 0;
+  const knownInputIds = new Set(inputIds.values());
+  const retryFacilityIdsByRow = new Map<number, BulkImportError["retryFacilityIds"]>();
+  const firstUnkeyedInput = new Map<string, CreateSupplyLaneInput>();
+  const conflictingKeys = new Set<string>();
+  const preparedLanes: Array<{
+    rowNumber: number;
+    raw: Record<string, unknown>;
+    row: BulkImportLaneRow;
+    input: CreateSupplyLaneInput;
+    direction: LaneDirection;
+    naturalKey: string;
+  }> = [];
+
   for (const item of payload.lanes) {
+    const rawObj =
+      item.raw && typeof item.raw === "object"
+        ? (item.raw as Record<string, unknown>)
+        : {};
+    const fromFacilityId = resolveFacilityRef(
+      typeof rawObj.fromFacilityId === "string" ? rawObj.fromFacilityId : undefined,
+      typeof rawObj.fromFacilityRef === "string" ? rawObj.fromFacilityRef : undefined,
+    );
+    const toFacilityId = resolveFacilityRef(
+      typeof rawObj.toFacilityId === "string" ? rawObj.toFacilityId : undefined,
+      typeof rawObj.toFacilityRef === "string" ? rawObj.toFacilityRef : undefined,
+    );
+    const retryFacilityIds = {
+      from: fromFacilityId && persistedFacilityIds.has(fromFacilityId)
+        ? fromFacilityId
+        : undefined,
+      to: toFacilityId && persistedFacilityIds.has(toFacilityId)
+        ? toFacilityId
+        : undefined,
+    };
+    if (retryFacilityIds.from || retryFacilityIds.to) {
+      retryFacilityIdsByRow.set(item.rowNumber, retryFacilityIds);
+    }
+
     const parsed = BulkImportLaneRowSchema.safeParse(item.raw);
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
@@ -764,21 +1461,14 @@ export async function executeBulkImport(
         row: item.rowNumber,
         entity: "LANE",
         field: firstIssue?.path.join(".") || undefined,
-        message: firstIssue?.message ?? "Invalid lane row",
+        message: firstIssue?.path[0] === "pcfVerified" && typeof rawObj.pcfVerified === "string"
+          ? (parseOptionalBoolean(rawObj.pcfVerified).error ?? firstIssue.message)
+          : (firstIssue?.message ?? "Invalid lane row"),
       });
       continue;
     }
 
     const row = parsed.data;
-    const fromFacilityId = resolveFacilityRef(
-      row.fromFacilityId,
-      row.fromFacilityRef,
-    );
-    const toFacilityId = resolveFacilityRef(
-      row.toFacilityId,
-      row.toFacilityRef,
-    );
-
     if (!fromFacilityId) {
       const ambiguous = !row.fromFacilityId && row.fromFacilityRef && (nameToFacilityIds.get(row.fromFacilityRef.trim().toLowerCase())?.length ?? 0) > 1;
       errors.push({
@@ -801,49 +1491,265 @@ export async function executeBulkImport(
       continue;
     }
 
-    const stableLaneId = row.laneId ? importedEntityId(orgId, "lane", row.laneId) : undefined;
-    if (row.laneId && (existingLaneIds.has(row.laneId) || (stableLaneId && existingLaneIds.has(stableLaneId)))) continue;
+    if (fromFacilityId === toFacilityId) {
+      errors.push({
+        row: item.rowNumber,
+        entity: "LANE",
+        field: "toFacility",
+        message: "Supply lane cannot connect a facility to itself",
+      });
+      continue;
+    }
+
+    const resolvedInputId = row.inputId
+      ? (inputIds.get(row.inputId) ?? row.inputId)
+      : null;
+    if (resolvedInputId && !knownInputIds.has(resolvedInputId)) {
+      errors.push({
+        row: item.rowNumber,
+        entity: "LANE",
+        field: "inputId",
+        message: "Referenced inputId does not exist in this organization",
+      });
+      continue;
+    }
+
+    const fromFac = facilitiesById.get(fromFacilityId);
+    const toFac = facilitiesById.get(toFacilityId);
+    const resolvedDirection = resolveLaneDirection(
+      { direction: row.direction },
+      fromFac,
+      toFac,
+    );
+
+    const createLaneInput: CreateSupplyLaneInput = {
+      fromFacilityId,
+      toFacilityId,
+      direction: row.direction,
+      allocationSplitPct: row.allocationSplitPct,
+      inputId: resolvedInputId,
+      materialCategory: row.materialCategory,
+      transportMode: row.transportMode,
+      volumeSharePct: row.volumeSharePct,
+      annualVolume: row.annualVolume ?? null,
+      volumeUnit: row.volumeUnit,
+      annualSpendEur: row.annualSpendEur ?? null,
+      contractEndDate: row.contractEndDate ?? null,
+      contractTerms: row.contractTerms ?? null,
+      leadTimeDays: row.leadTimeDays ?? null,
+      distanceKm: row.distanceKm ?? null,
+      estimatedLaneCo2e: row.estimatedLaneCo2e ?? null,
+      riskStatus: row.riskStatus,
+      riskReason: row.riskReason ?? null,
+      safetyStockDays: row.safetyStockDays,
+      defectRatePct: row.defectRatePct,
+      carryingCostPct: row.carryingCostPct,
+      unitLandedCostEur: row.unitLandedCostEur,
+      ordinaryFreightCostPerUnitEur: row.ordinaryFreightCostPerUnitEur,
+      customAnnualDisruptionProb: row.customAnnualDisruptionProb,
+      customTtrDays: row.customTtrDays,
+      productEmissionFactorTco2ePerUnit: row.productEmissionFactorTco2ePerUnit,
+      economicAttributionRatio: row.economicAttributionRatio,
+      pcfVerified: row.pcfVerified,
+    };
+
+    const naturalKey = laneNaturalKey({
+      ...createLaneInput,
+      direction: resolvedDirection,
+      inputId: resolvedInputId,
+    });
+    if (!row.laneId && !row.refKey) {
+      const first = firstUnkeyedInput.get(naturalKey);
+      if (!first) {
+        firstUnkeyedInput.set(naturalKey, createLaneInput);
+      } else if ((Object.keys(first) as Array<keyof CreateSupplyLaneInput>).some((field) => {
+        // Direction and normalized material are already part of the key.
+        if (field === "direction" || field === "materialCategory") return false;
+        if (field === "pcfVerified") {
+          return (first.pcfVerified ?? false) !== (createLaneInput.pcfVerified ?? false);
+        }
+        return !valuesEqual(first[field], createLaneInput[field]);
+      })) {
+        conflictingKeys.add(naturalKey);
+      }
+    }
+    preparedLanes.push({
+      rowNumber: item.rowNumber,
+      raw: rawObj,
+      row,
+      input: createLaneInput,
+      direction: resolvedDirection,
+      naturalKey,
+    });
+  }
+
+  for (const item of preparedLanes) {
+    const {
+      row,
+      input: createLaneInput,
+      raw: rawObj,
+      direction: resolvedDirection,
+      naturalKey,
+    } = item;
+    const { fromFacilityId, toFacilityId, inputId: resolvedInputId } = createLaneInput;
+    const from = facilitiesById.get(fromFacilityId)!;
+    const to = facilitiesById.get(toFacilityId)!;
+
+    // Tier 1: Explicit laneId (UUID) or external refKey
+    // Tier 2: Natural composite key (fromFacilityId, toFacilityId, direction, inputId, materialCategory, transportMode)
+    const stableLaneId = row.laneId
+      ? importedEntityId(orgId, "lane", row.laneId)
+      : row.refKey
+        ? importedEntityId(orgId, "lane-ref", row.refKey)
+        : undefined;
+
+    let existingLane: SupplyLane | undefined;
+    if (row.laneId) {
+      existingLane =
+        existingLanesById.get(row.laneId) ??
+        (stableLaneId ? existingLanesById.get(stableLaneId) : undefined);
+    } else if (row.refKey && stableLaneId) {
+      existingLane = existingLanesById.get(stableLaneId);
+    } else {
+      if (conflictingKeys.has(naturalKey)) {
+        errors.push({
+          row: item.rowNumber,
+          entity: "LANE",
+          field: "refKey",
+          message: "Conflicting unkeyed lane rows share the same natural key; provide a distinct refKey for each lane",
+        });
+        continue;
+      }
+      const naturalMatches = existingLanesByNaturalKey.get(naturalKey) ?? [];
+      if (naturalMatches.length > 1) {
+        errors.push({
+          row: item.rowNumber,
+          entity: "LANE",
+          field: "materialCategory",
+          message:
+            "Multiple existing lanes match these endpoints, material, and transport mode; provide an explicit laneId or refKey to disambiguate",
+        });
+        continue;
+      }
+      existingLane = naturalMatches[0];
+    }
+
+    if (existingLane) {
+      const existingDirection = resolveLaneDirection(
+        existingLane,
+        facilitiesById.get(existingLane.fromFacilityId),
+        facilitiesById.get(existingLane.toFacilityId),
+      );
+      const patch = buildLaneUpdatePatch(
+        existingLane,
+        createLaneInput,
+        rawObj,
+        resolvedDirection,
+        existingDirection,
+      );
+      if (!stableLaneId) {
+        // A natural-key match can confirm a retry, but cannot authorize an edit.
+        delete patch.materialCategory;
+        if (Object.keys(patch).length > 0) {
+          errors.push({
+            row: item.rowNumber,
+            entity: "LANE",
+            field: "refKey",
+            message: "An existing lane matches this natural key but has different values; use its laneId to update it or a distinct refKey to import a separate lane",
+          });
+        } else {
+          skippedLanes += 1;
+        }
+        continue;
+      }
+      if (Object.keys(patch).length > 0) {
+        try {
+          const updatedLane: SupplyLane = dryRun
+            ? {
+                ...existingLane,
+                ...patch,
+                ...resolveUpdatedLaneMetrics(existingLane, patch, from, to),
+              }
+            : ((await workspaceRepo.updateLane(
+                orgId,
+                existingLane.laneId,
+                patch,
+              )) ?? { ...existingLane, ...patch });
+          reindexLane(existingLane, updatedLane);
+          updatedLanes += 1;
+        } catch (err) {
+          errors.push({
+            row: item.rowNumber,
+            entity: "LANE",
+            message:
+              err instanceof Error ? err.message : "Failed to update lane",
+          });
+        }
+      } else {
+        skippedLanes += 1;
+      }
+      continue;
+    }
+
     try {
-      const createdLane = await workspaceRepo.createLane(orgId, {
-        fromFacilityId,
-        toFacilityId,
-        direction: row.direction,
-        allocationSplitPct: row.allocationSplitPct,
-        inputId: row.inputId ? (inputIds.get(row.inputId) ?? row.inputId) : null,
-        materialCategory: row.materialCategory,
-        transportMode: row.transportMode,
-        volumeSharePct: row.volumeSharePct,
-        annualVolume: row.annualVolume ?? null,
-        volumeUnit: row.volumeUnit,
-        annualSpendEur: row.annualSpendEur ?? null,
-        contractEndDate: row.contractEndDate ?? null,
-        contractTerms: row.contractTerms ?? null,
-        leadTimeDays: row.leadTimeDays ?? null,
-        distanceKm: row.distanceKm ?? null,
-        estimatedLaneCo2e: row.estimatedLaneCo2e ?? null,
-        riskStatus: row.riskStatus,
-        riskReason: row.riskReason ?? null,
-        safetyStockDays: row.safetyStockDays,
-        defectRatePct: row.defectRatePct,
-        carryingCostPct: row.carryingCostPct,
-        unitLandedCostEur: row.unitLandedCostEur,
-        ordinaryFreightCostPerUnitEur: row.ordinaryFreightCostPerUnitEur,
-        customAnnualDisruptionProb: row.customAnnualDisruptionProb,
-        customTtrDays: row.customTtrDays,
-        productEmissionFactorTco2ePerUnit: row.productEmissionFactorTco2ePerUnit,
-        economicAttributionRatio: row.economicAttributionRatio,
-        pcfVerified: row.pcfVerified,
-      }, stableLaneId);
-      if (stableLaneId) existingLaneIds.add(stableLaneId);
+      const createdLane: SupplyLane = dryRun
+        ? {
+            laneId:
+              stableLaneId ??
+              importedEntityId(
+                orgId,
+                "dryrun-lane",
+                `${item.rowNumber}:${fromFacilityId}:${toFacilityId}:${row.materialCategory}:${row.transportMode}`,
+              ),
+            ownerOrgId: orgId,
+            fromFacilityId,
+            toFacilityId,
+            direction: resolvedDirection,
+            allocationSplitPct: row.allocationSplitPct ?? null,
+            inputId: resolvedInputId ?? null,
+            materialCategory: row.materialCategory,
+            transportMode: row.transportMode,
+            volumeSharePct: row.volumeSharePct,
+            annualVolume: row.annualVolume ?? null,
+            volumeUnit: row.volumeUnit,
+            annualSpendEur: row.annualSpendEur ?? null,
+            contractEndDate: row.contractEndDate ?? null,
+            contractTerms: row.contractTerms ?? null,
+            leadTimeDays: row.leadTimeDays ?? null,
+            ...computeLaneMetrics({
+              from,
+              to,
+              transportMode: row.transportMode,
+              annualVolume: row.annualVolume ?? null,
+              volumeUnit: row.volumeUnit,
+              explicitDistanceKm: row.distanceKm,
+              explicitEstimatedLaneCo2e: row.estimatedLaneCo2e,
+            }),
+            riskStatus: row.riskStatus,
+            riskReason: row.riskReason ?? null,
+            safetyStockDays: row.safetyStockDays ?? null,
+            defectRatePct: row.defectRatePct ?? null,
+            carryingCostPct: row.carryingCostPct ?? null,
+            unitLandedCostEur: row.unitLandedCostEur ?? null,
+            ordinaryFreightCostPerUnitEur:
+              row.ordinaryFreightCostPerUnitEur ?? null,
+            customAnnualDisruptionProb: row.customAnnualDisruptionProb ?? null,
+            customTtrDays: row.customTtrDays ?? null,
+            productEmissionFactorTco2ePerUnit:
+              row.productEmissionFactorTco2ePerUnit ?? null,
+            pcfVerified: row.pcfVerified,
+            economicAttributionRatio: row.economicAttributionRatio ?? null,
+          }
+        : await workspaceRepo.createLane(orgId, createLaneInput, stableLaneId);
+      indexLane(createdLane);
       createdLanes += 1;
 
       // Create Level-1 ESTIMATE / FRAMEWORK commercial Contract + ContractLine when onboarding row provides volume or spend
-      if (payload.onboardingContracts) {
-        const rawItem = item.raw as Record<string, unknown> | null;
+      if (!dryRun && payload.onboardingContracts) {
         const matchingContract = payload.onboardingContracts.find(
           (c) =>
             c.rowNumber === item.rowNumber ||
-            (rawItem && c.fromFacilityRef === rawItem.fromFacilityRef),
+            c.fromFacilityRef === rawObj.fromFacilityRef,
         );
         if (
           matchingContract &&
@@ -910,7 +1816,16 @@ export async function executeBulkImport(
   return BulkImportSummarySchema.parse({
     createdFacilities,
     createdLanes,
-    errors,
+    updatedFacilities,
+    updatedLanes,
+    skippedFacilities,
+    skippedLanes,
+    rejectedRows: errors.length,
+    dryRun,
+    errors: errors.sort((a, b) => a.row - b.row).map((error) => {
+      const retryFacilityIds = error.entity === "LANE" ? retryFacilityIdsByRow.get(error.row) : undefined;
+      return retryFacilityIds ? { ...error, retryFacilityIds } : error;
+    }),
   });
 }
 

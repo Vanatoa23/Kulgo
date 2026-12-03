@@ -38,6 +38,7 @@ const ATTRIBUTION_METHOD_LABELS: Record<
   SPEND_EEIO: "Spend-based (EEIO)",
   SECTOR_BASELINE: "Sector baseline",
   DIRECT_REPORTED: "Direct reported",
+  FACILITY_SCOPE_SPLIT: "Estimated facility emissions split",
   GRID_LOCATION_BASED: "Grid (location-based)",
   GRID_MARKET_BASED: "Grid (market-based)",
   FREIGHT_WTW: "Freight (well-to-wheel)",

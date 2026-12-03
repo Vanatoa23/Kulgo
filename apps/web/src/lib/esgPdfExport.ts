@@ -1,4 +1,81 @@
-import type { AnalyticsSummary, Organization } from "@kulgo/shared";
+import {
+  CbamSummarySchema,
+  ComplianceCheckItemSchema,
+  EsgHotspotSchema,
+  EsgSummarySchema,
+  OrganizationSchema,
+  type AnalyticsSummary,
+  type Organization,
+  type Scope3AttributionMethod,
+} from "@kulgo/shared";
+
+export type PdfExportAudience = "INTERNAL_NAMED" | "EXTERNAL_REDACTED";
+
+export interface EsgPdfExportOptions {
+  audience: PdfExportAudience;
+  generatedAtIso?: string;
+}
+
+const PdfBaselinesSchema = OrganizationSchema.pick({
+  scope1Tco2e: true,
+  scope2Tco2e: true,
+  scope2MarketTco2e: true,
+}).strip();
+
+const ExternalPdfEsgSchema = EsgSummarySchema.pick({
+  includesDemoData: true,
+  scope1Tco2e: true,
+  scope2Tco2e: true,
+  scope2LocationTco2e: true,
+  scope2MarketTco2e: true,
+  scope1Reported: true,
+  scope1Methodology: true,
+  scope2LocationReported: true,
+  scope2LocationMethodology: true,
+  scope2MarketReported: true,
+  scope2MarketMethodology: true,
+  totalTco2e: true,
+  upstreamScope3Tco2e: true,
+  transportScope3Tco2e: true,
+  weightedPcafScore: true,
+  primaryDataSharePct: true,
+  verifiedCoveragePct: true,
+  confidence: true,
+  carbonIntensityPerEurMillion: true,
+  carbonIntensityPerTonne: true,
+  activeCompliancePacks: true,
+}).extend({
+  hotspots: EsgHotspotSchema.pick({
+    tco2e: true,
+    shareOfScope3Pct: true,
+    attributionMethod: true,
+    pcafScore: true,
+    cbamCategory: true,
+  }).strip().array().optional(),
+  cbamSummary: CbamSummarySchema.pick({
+    euCbamApplicable: true,
+    cumulativeMassTonnes: true,
+    deMinimisThresholdTonnes: true,
+    flaggedLanesCount: true,
+    defaultFactorLanesCount: true,
+  }).strip().optional(),
+  complianceChecklist: ComplianceCheckItemSchema.pick({
+    status: true,
+    packId: true,
+  }).strip().array().optional(),
+}).strip();
+
+type PdfBaselines = ReturnType<typeof PdfBaselinesSchema.parse>;
+type PdfEsg = ReturnType<typeof ExternalPdfEsgSchema.parse>;
+
+const ATTRIBUTION_BASIS: Record<Scope3AttributionMethod, string> = {
+  PCF_VOLUME: "Calculated from supplier product footprint",
+  ECONOMIC_INTENSITY: "Calculated from supplier economic intensity",
+  ALLOCATION_RATIO: "Allocated from supplier emissions",
+  PHYSICAL_FACTOR: "Estimated from physical factor",
+  SPEND_EEIO: "Estimated from spend factor",
+  SECTOR_BASELINE: "Estimated from sector baseline",
+};
 
 /**
  * Escapes parentheses and backslashes for PDF literal string objects `( ... )`
@@ -36,72 +113,248 @@ function wrapLine(text: string, maxChars: number): string[] {
   return lines.length > 0 ? lines : [""];
 }
 
+function formatNumber(value: number): string {
+  return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+function formatOptionalEmissions(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "Not reported";
+  }
+  return `${formatNumber(value)} tCO2e`;
+}
+
+const NOT_REPORTED = "Not reported";
+
+function labelEmissions(value: number | null | undefined, basis: string): string {
+  const emissions = formatOptionalEmissions(value);
+  return emissions === NOT_REPORTED ? emissions : `${emissions} (${basis})`;
+}
+
+function resolveScope1(organization: PdfBaselines, esg: PdfEsg): string {
+  if (esg.scope1Reported === false || esg.scope1Methodology === "NOT_REPORTED") {
+    return NOT_REPORTED;
+  }
+  if (esg.scope1Methodology === "FACILITY_ESTIMATED") {
+    return labelEmissions(esg.scope1Tco2e, "Estimated from facility data");
+  }
+  if (esg.scope1Methodology === "MEASURED_REPORTED" || organization.scope1Tco2e != null) {
+    return labelEmissions(organization.scope1Tco2e ?? esg.scope1Tco2e, "Organization-reported");
+  }
+  return esg.scope1Tco2e > 0
+    ? labelEmissions(esg.scope1Tco2e, "Estimated from facility data")
+    : NOT_REPORTED;
+}
+
+function resolveScope2Location(organization: PdfBaselines, esg: PdfEsg): string {
+  const value = esg.scope2LocationTco2e ?? esg.scope2Tco2e;
+  if (esg.scope2LocationReported === false) return NOT_REPORTED;
+  switch (esg.scope2LocationMethodology) {
+    case "NOT_REPORTED":
+      return NOT_REPORTED;
+    case "METERED_ELECTRICITY":
+      return labelEmissions(value, "Calculated from metered electricity and grid factors");
+    case "METERED_AND_FACILITY_ESTIMATED":
+      return labelEmissions(value, "Mixed: metered electricity with grid factors and facility estimates");
+    case "FACILITY_ESTIMATED":
+      return labelEmissions(value, "Estimated from facility data");
+    case "MEASURED_REPORTED":
+      return labelEmissions(organization.scope2Tco2e ?? value, "Organization-reported");
+    default:
+      if (organization.scope2Tco2e != null && organization.scope2Tco2e === value) {
+        return labelEmissions(value, "Organization-reported");
+      }
+      return value > 0 ? labelEmissions(value, "Source method unavailable") : NOT_REPORTED;
+  }
+}
+
+function resolveScope2Market(organization: PdfBaselines, esg: PdfEsg): string {
+  if (esg.scope2MarketReported === false) return NOT_REPORTED;
+  const value = esg.scope2MarketTco2e === undefined
+    ? organization.scope2MarketTco2e
+    : esg.scope2MarketTco2e;
+  if (esg.scope2MarketMethodology === "METERED_ELECTRICITY" ||
+      (esg.scope2MarketMethodology === undefined && esg.scope2LocationMethodology === "METERED_ELECTRICITY")) {
+    return labelEmissions(value, "Calculated from electricity use and residual mix factors");
+  }
+  if (esg.scope2MarketMethodology === "MEASURED_REPORTED" || value === organization.scope2MarketTco2e) {
+    return labelEmissions(value, "Organization-reported");
+  }
+  return labelEmissions(value, "Source method unavailable");
+}
+
 /**
- * Generates a real, standards-compliant multi-page PDF 1.4 binary (zero external deps)
- * for Kulgo's Board / Bank-Ready ESG & Multi-Region Compliance Executive Summary.
+ * Extracts readable text lines from a PDF generated by `buildEsgExecutiveSummaryPdfBytes`
+ * by parsing PDF text operators `(...) Tj` and unescaping PDF literal string sequences.
+ */
+export function extractPdfText(bytes: Uint8Array): string {
+  const raw = new TextDecoder("latin1").decode(bytes);
+  const extracted: string[] = [];
+  const regex = /\(((?:\\.|[^\\()])*)\)\s*Tj/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(raw)) !== null) {
+    const literal = match[1] ?? "";
+    const unescaped = literal
+      .replace(/\\\(/g, "(")
+      .replace(/\\\)/g, ")")
+      .replace(/\\\\/g, "\\");
+    extracted.push(unescaped);
+  }
+  return extracted.join("\n");
+}
+
+/**
+ * Builds a PDF 1.4 executive summary. The external edition renders only
+ * numeric values, validated enums and fixed copy from the projection above.
  */
 export function buildEsgExecutiveSummaryPdfBytes(
   organization: Organization,
   analytics: AnalyticsSummary,
-  generatedAtIso: string = new Date().toISOString(),
+  optionsOrDate: EsgPdfExportOptions | string = {
+    audience: "EXTERNAL_REDACTED",
+  },
 ): Uint8Array {
-  const esg = analytics.esg;
-  const lines: Array<{ text: string; size: number; bold?: boolean; gap?: number }> = [];
+  const options = typeof optionsOrDate === "string"
+    ? { audience: "EXTERNAL_REDACTED", generatedAtIso: optionsOrDate }
+    : optionsOrDate;
+  const requestedDate = new Date(options.generatedAtIso ?? Date.now());
+  const generatedOn = Number.isFinite(requestedDate.getTime())
+    ? requestedDate.toISOString().slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+
+  const named = options.audience === "INTERNAL_NAMED"
+    ? {
+        organization,
+        factorMatrixVersion: analytics.esg.factorMatrixVersion,
+        hotspots: analytics.esg.hotspots,
+        checklist: analytics.esg.complianceChecklist,
+      }
+    : undefined;
+
+  return renderEsgPdf(
+    PdfBaselinesSchema.parse(organization),
+    ExternalPdfEsgSchema.parse(analytics.esg),
+    generatedOn,
+    named,
+  );
+}
+
+function renderEsgPdf(
+  baselines: PdfBaselines,
+  esg: PdfEsg,
+  generatedOn: string,
+  named?: {
+    organization: Organization;
+    factorMatrixVersion: AnalyticsSummary["esg"]["factorMatrixVersion"];
+    hotspots: AnalyticsSummary["esg"]["hotspots"];
+    checklist: AnalyticsSummary["esg"]["complianceChecklist"];
+  },
+): Uint8Array {
+  const hotspots = esg.hotspots ?? [];
+  const lines: Array<{
+    text: string;
+    size: number;
+    bold?: boolean;
+    gap?: number;
+  }> = [];
 
   const pushHeading = (text: string) => {
     lines.push({ text, size: 13, bold: true, gap: 18 });
   };
-  const pushBody = (text: string, size = 9.5) => {
+  const pushBody = (text: string) => {
     for (const wrapped of wrapLine(text, 88)) {
-      lines.push({ text: wrapped, size, gap: 13 });
+      lines.push({ text: wrapped, size: 9.5, gap: 13 });
     }
   };
 
-  // Header
   lines.push({
-    text: "KULGO - ESG & MULTI-REGION COMPLIANCE EXECUTIVE SUMMARY",
-    size: 15,
+    text: named
+      ? "KULGO - ESG EXECUTIVE SUMMARY (INTERNAL / NAMED)"
+      : "KULGO - ESG EXECUTIVE SUMMARY (EXTERNAL / REDACTED)",
+    size: 14.5,
     bold: true,
     gap: 20,
   });
+  if (esg.includesDemoData) {
+    pushHeading("DEMO DATA INCLUDED");
+    pushBody("This report includes sample scenario data. Use it for illustration only.");
+  }
+  if (named) {
+    pushBody("Audience: INTERNAL (NAMED) - Contains Tier-1 supplier display names.");
+    const org = named.organization;
+    pushBody(`Organization: ${org.name} (${org.countryCode}) | Sector: ${org.sector}`);
+  } else {
+    pushBody("Audience: EXTERNAL (REDACTED) - Organization and supplier identities withheld.");
+  }
   pushBody(
-    `Organization: ${organization.name} (${organization.countryCode}) | Sector: ${organization.sector}`,
+    `Generated: ${generatedOn} | Active Packs: ${(esg.activeCompliancePacks ?? ["GLOBAL_GHG_ISSB"]).join(", ")}`,
   );
-  pushBody(
-    `Generated: ${generatedAtIso.slice(0, 10)} | Factor Matrix: v${esg.factorMatrixVersion ?? "2026.1"} | Active Packs: ${(esg.activeCompliancePacks ?? ["GLOBAL_GHG_ISSB"]).join(", ")}`,
-  );
-  lines.push({ text: "----------------------------------------------------------------------------------------", size: 9, gap: 14 });
+  if (named?.factorMatrixVersion) pushBody(`Factor Matrix: v${named.factorMatrixVersion}`);
+  lines.push({
+    text: "----------------------------------------------------------------------------------------",
+    size: 9,
+    gap: 14,
+  });
 
-  // Section 1: Scope 1/2/3 & PCAF
+  // Section 1: Scope 1/2/3, Methodology & Primary-Data Coverage
+  const scope1 = resolveScope1(baselines, esg);
+  const scope2Location = resolveScope2Location(baselines, esg);
+  const scope2Market = resolveScope2Market(baselines, esg);
+
+  const missingScopes: string[] = [];
+  if (scope1 === NOT_REPORTED) missingScopes.push("Scope 1");
+  if (scope2Location === NOT_REPORTED) missingScopes.push("Scope 2 (Location)");
+
   pushHeading("1. GHG Protocol Scope 1 / 2 / 3 Inventory & Data Quality");
+  const totalText =
+    esg.totalTco2e === null ||
+    esg.totalTco2e === undefined ||
+    !Number.isFinite(esg.totalTco2e)
+      ? "Not reported"
+      : `${formatNumber(esg.totalTco2e)} tCO2e${missingScopes.length > 0 ? ` (Partial - ${missingScopes.join(" & ")} not reported)` : ""}`;
   pushBody(
-    `Total Footprint (Location-Based): ${esg.totalTco2e.toLocaleString("en-US", { maximumFractionDigits: 2 })} tCO2e | Weighted PCAF-Aligned Score: ${esg.weightedPcafScore !== null && esg.weightedPcafScore !== undefined ? `${esg.weightedPcafScore} / 5.0` : "N/A"} (1 = highest)`,
+    `Total Footprint (Location-Based): ${totalText} | Weighted PCAF-Aligned Score: ${esg.weightedPcafScore !== null && esg.weightedPcafScore !== undefined ? `${esg.weightedPcafScore} / 5.0` : "Not reported"} (1 = highest)`,
   );
+  pushBody(`Scope 1 (Direct): ${scope1}`);
+  pushBody(`Scope 2 (Location): ${scope2Location}`);
+  pushBody(`Scope 2 (Market): ${scope2Market}`);
   pushBody(
-    `Scope 1 (Direct): ${esg.scope1Tco2e} tCO2e | Scope 2 (Location): ${esg.scope2LocationTco2e ?? esg.scope2Tco2e} tCO2e | Scope 2 (Market): ${esg.scope2MarketTco2e !== null && esg.scope2MarketTco2e !== undefined ? `${esg.scope2MarketTco2e} tCO2e` : "Not yet reported"}`,
+    `Scope 3 Cat 1 (Purchased Goods): ${formatOptionalEmissions(esg.upstreamScope3Tco2e)} | Scope 3 Cat 4 (Freight): ${formatOptionalEmissions(esg.transportScope3Tco2e)}`,
   );
-  pushBody(
-    `Scope 3 Cat 1 (Purchased Goods): ${esg.upstreamScope3Tco2e} tCO2e | Scope 3 Cat 4 (Freight): ${esg.transportScope3Tco2e} tCO2e | Primary Supplier Data Share: ${esg.primaryDataSharePct ?? 0}%`,
-  );
-  if (esg.carbonIntensityPerEurMillion !== null && esg.carbonIntensityPerEurMillion !== undefined) {
+  pushBody(`Confidence: ${esg.confidence} | Verified Tier-1 coverage: ${esg.verifiedCoveragePct}%`);
+  if (esg.upstreamScope3Tco2e > 0 && esg.primaryDataSharePct !== undefined) {
+    const primaryShare = esg.primaryDataSharePct;
     pushBody(
-      `Carbon Intensity: ${esg.carbonIntensityPerEurMillion} tCO2e / EUR 1M revenue${esg.carbonIntensityPerTonne ? ` | ${esg.carbonIntensityPerTonne} tCO2e / tonne` : ""}`,
+      `Scope 3 Cat 1 data basis: ${formatNumber(primaryShare)}% attributed from primary supplier data; ${formatNumber(100 - primaryShare)}% estimated from secondary data.`,
+    );
+  }
+  pushBody("Scope 3 Cat 4 freight emissions are calculated from transport activity and factors.");
+  if (
+    esg.carbonIntensityPerEurMillion !== null &&
+    esg.carbonIntensityPerEurMillion !== undefined
+  ) {
+    pushBody(
+      `Carbon Intensity: ${esg.carbonIntensityPerEurMillion} tCO2e / EUR 1M revenue${esg.carbonIntensityPerTonne != null ? ` | ${esg.carbonIntensityPerTonne} tCO2e / tonne` : ""}`,
     );
   }
   lines.push({ text: "", size: 8, gap: 8 });
 
-  // Section 2: Top Emission Hotspots
-  pushHeading("2. Top Scope 3 Emission Hotspots (Tier-1 Anonymized)");
-  const hotspots = esg.hotspots ?? [];
+  pushHeading(named
+    ? "2. Top Scope 3 Emission Hotspots (Tier-1 Named Suppliers)"
+    : "2. Top Scope 3 Emission Hotspots (External / Redacted)",
+  );
   if (hotspots.length === 0) {
     pushBody("No active Scope 3 Category 1 lanes recorded yet.");
-  } else {
-    hotspots.forEach((h, idx) => {
-      pushBody(
-        `${idx + 1}. ${h.entityName} (${h.countryCode}) - ${h.materialCategory}: ${h.tco2e} tCO2e (${h.shareOfScope3Pct}% of Scope 3) | Method: ${h.attributionMethod} | Score: ${h.pcafScore}${h.cbamCategory ? ` | CBAM: ${h.cbamCategory}` : ""}`,
-      );
-    });
   }
+  hotspots.forEach((hotspot, index) => {
+    const details = named?.hotspots?.[index];
+    const label = details
+      ? `${details.entityName} (${details.countryCode}) - ${details.materialCategory}`
+      : `Redacted Tier-1 Supplier #${index + 1}`;
+    pushBody(
+      `${label}: ${formatOptionalEmissions(hotspot.tco2e)} (${hotspot.shareOfScope3Pct}% of Scope 3) | Basis: ${ATTRIBUTION_BASIS[hotspot.attributionMethod]} (${hotspot.attributionMethod}) | PCAF: ${hotspot.pcafScore}${hotspot.cbamCategory ? ` | CBAM: ${hotspot.cbamCategory}` : ""}`,
+    );
+  });
   lines.push({ text: "", size: 8, gap: 8 });
 
   // Section 3: EU CBAM Summary
@@ -116,17 +369,27 @@ export function buildEsgExecutiveSummaryPdfBytes(
   // Section 4: Multi-Region Compliance Checklist
   pushHeading("4. Multi-Region Compliance Readiness Checklist");
   const checklist = esg.complianceChecklist ?? [];
-  for (const item of checklist) {
-    pushBody(
-      `[${item.status}] (${item.packId} / ${item.legalStatus}) ${item.title} - ${item.summary}`,
-    );
+  if (named?.checklist) {
+    for (const item of named.checklist) {
+      pushBody(
+        `[${item.status}] (${item.packId} / ${item.legalStatus}) ${item.title} - ${item.summary}`,
+      );
+    }
+  } else {
+    for (const pack of new Set(checklist.map((item) => item.packId))) {
+      const checks = checklist.filter((item) => item.packId === pack);
+      const count = (status: (typeof checklist)[number]["status"]) =>
+        checks.filter((item) => item.status === status).length;
+      pushBody(
+        `${pack}: ${count("PASSED")} passed, ${count("ACTION_NEEDED")} action needed, ${count("NOT_APPLICABLE")} not applicable`,
+      );
+    }
   }
   lines.push({ text: "", size: 8, gap: 8 });
 
-  // Privacy & Provenance Attestation
-  pushHeading("5. Audit Trail & Privacy Attestation");
+  pushHeading("5. Data Provenance");
   pushBody(
-    "All Scope 3 Category 1 partner attributions follow GHG Protocol proportional attribution (zero 100%-entity over-attribution). Verified partner revenues and Tier-2+ identities remain strictly confidential server-side per Kulgo Privacy Contract. Open-source factors: ADEME Base Carbone (Etalab 2.0), UK DESNZ 2026 (OGL v3.0), EU JRC CBAM (CC-BY 4.0), EXIOBASE v3.8.2 pxp (CC-BY-SA 4.0), US EPA USEEIO v1.3 (CC0 1.0), EEA/Ember 2026 (CC-BY 4.0).",
+    "Scope 3 Category 1 uses proportional attribution. Emissions marked Not reported are separate from reported or calculated zero values.",
   );
 
   // Paginate lines onto A4 pages (595 x 842 pt)
@@ -206,16 +469,30 @@ export function buildEsgExecutiveSummaryPdfBytes(
   return new TextEncoder().encode(pdf);
 }
 
+export function getEsgPdfFilename(
+  organizationSlug: string,
+  audience: PdfExportAudience,
+): string {
+  return audience === "INTERNAL_NAMED"
+    ? `kulgo-esg-executive-summary-${organizationSlug}-internal-named.pdf`
+    : "kulgo-esg-executive-summary-external-redacted.pdf";
+}
+
 export function downloadEsgExecutiveSummaryPdf(
   organization: Organization,
   analytics: AnalyticsSummary,
+  audience: PdfExportAudience,
 ): void {
-  const bytes = buildEsgExecutiveSummaryPdfBytes(organization, analytics);
-  const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+  const bytes = buildEsgExecutiveSummaryPdfBytes(organization, analytics, {
+    audience,
+  });
+  const blob = new Blob([bytes.buffer as ArrayBuffer], {
+    type: "application/pdf",
+  });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `kulgo-esg-executive-summary-${organization.slug}.pdf`;
+  a.download = getEsgPdfFilename(organization.slug, audience);
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

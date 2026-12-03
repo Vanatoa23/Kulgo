@@ -58,6 +58,7 @@ export const EsgLedgerAttributionMethodSchema = z.enum([
   "SPEND_EEIO",
   "SECTOR_BASELINE",
   "DIRECT_REPORTED",
+  "FACILITY_SCOPE_SPLIT",
   "GRID_LOCATION_BASED",
   "GRID_MARKET_BASED",
   "FREIGHT_WTW",
@@ -119,6 +120,7 @@ export const FactorProvenanceStatusSchema = z.enum([
   "CALIBRATED_BASELINE_V1",
   "PARTNER_PRIMARY",
   "ORG_REPORTED",
+  "FACILITY_ESTIMATE",
 ]);
 export type FactorProvenanceStatus = z.infer<
   typeof FactorProvenanceStatusSchema
@@ -248,6 +250,7 @@ export type EsgLedgerEntry = z.infer<typeof EsgLedgerEntrySchema>;
 export const EsgLedgerResponseSchema = z
   .object({
     ledgerVersion: z.literal("1.0"),
+    includesDemoData: z.boolean().optional(),
     factorMatrixVersion: z.string().min(1),
     generatedAt: z.string().datetime(),
     organizationId: z.string().uuid(),

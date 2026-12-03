@@ -2,6 +2,7 @@ import {
   AnalyticsSummarySchema,
   ExecutiveReportSchema,
   SimulateAnalyticsResponseSchema,
+  WorkspaceNetworkResponseSchema,
 } from "@kulgo/shared";
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../src/app.js";
@@ -511,6 +512,35 @@ describe("Analytics & What-If Commercial Consistency (Issue #42)", () => {
       expect(sim.deltas.totalTco2eDelta).toBe(0);
       expect(sim.deltas.financialDeltas?.baseEalDeltaEur ?? 0).toBe(0);
     }
+  });
+
+  it("preserves seeded demo provenance in both summaries after a scenario change", async () => {
+    const app = createTestApp();
+    const { cookie } = await setupTwoSupplierNetwork(app);
+    const headers = { "Content-Type": "application/json", Cookie: cookie };
+    const seedRes = await app.request("/api/v1/workspace/seed-demo", {
+      method: "POST",
+      headers,
+    });
+    expect(seedRes.status).toBe(201);
+    const network = WorkspaceNetworkResponseSchema.parse(await seedRes.json());
+    const demoProduct = network.products.find((product) => product.name === "Product X")!;
+    const demoInput = network.inputs.find((input) => input.productId === demoProduct.productId)!;
+    const demoLane = network.lanes.find((lane) => lane.inputId === demoInput.inputId)!;
+
+    const simRes = await app.request("/api/v1/analytics/simulate", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        productId: demoProduct.productId,
+        laneChanges: [{ laneId: demoLane.laneId, volumeSharePct: 0 }],
+      }),
+    });
+    expect(simRes.status).toBe(200);
+    const sim = SimulateAnalyticsResponseSchema.parse(await simRes.json());
+    expect(sim.appliedChangesCount).toBe(1);
+    expect(sim.baseline.esg.includesDemoData).toBe(true);
+    expect(sim.simulated.esg.includesDemoData).toBe(true);
   });
 
   it("preserves untouched canonical volume on a spend-only override for lanes with custom unitConversionFactors", async () => {

@@ -123,6 +123,27 @@ test.describe("Issue #108 — Phone Width (390x844) Core First-Run Flows", () =>
     await expect(page.getByTestId("nav-dashboard")).toBeVisible();
     await expect(page.getByTestId("nav-settings")).toBeVisible();
 
+    const drawer = page.getByRole("dialog", { name: "Primary navigation" });
+    const closeDrawer = drawer.getByRole("button", { name: "Close navigation menu" });
+    const lastDrawerButton = drawer.getByRole("button", { name: "Load Estonia Product X Demo" });
+    await expect(closeDrawer).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(lastDrawerButton).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(closeDrawer).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(drawer.getByTestId("nav-hub")).toBeFocused();
+    // Outside controls are absent from the accessibility tree and cannot take focus.
+    const cdp = await page.context().newCDPSession(page);
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    expect(nodes.some((node) =>
+      !node.ignored && node.role?.value === "button" && node.name?.value === "Logout",
+    )).toBe(false);
+    await cdp.detach();
+    await expect(page.getByTestId("logout-btn")).toBeVisible();
+    await page.getByTestId("logout-btn").evaluate((button) => button.focus());
+    await expect(drawer.getByTestId("nav-hub")).toBeFocused();
+
     // Dismiss via Escape and verify focus returns to hamburger
     await page.keyboard.press("Escape");
     await expect(navAside).toBeHidden();
@@ -133,6 +154,16 @@ test.describe("Issue #108 — Phone Width (390x844) Core First-Run Flows", () =>
     await mobileToggle.click();
     await expect(navAside).toBeVisible();
     await page.getByTestId("mobile-nav-backdrop").click({ position: { x: 350, y: 400 } });
+    await expect(navAside).toBeHidden();
+    await expect(mobileToggle).toBeFocused();
+
+    // Switching to desktop with the drawer open restores the non-modal rail.
+    await mobileToggle.click();
+    await page.setViewportSize({ width: 1200, height: 844 });
+    await expect(drawer).toBeHidden();
+    await expect(navAside).toBeVisible();
+    await expect(page.getByRole("button", { name: "Logout" })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
     await expect(navAside).toBeHidden();
 
     // --- 2. Header & Network Hub layout checks in Dark Mode ---
