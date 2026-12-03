@@ -31,7 +31,10 @@ import type { OutreachService } from "../outreach/service.js";
 import type { CompanyRegistrySearchService } from "../registry/service.js";
 import {
   buildWorkspaceExportJson,
+  BUYER_ONBOARDING_TEMPLATE_ROWS,
   executeBulkImport,
+  OwnedSiteImportError,
+  NETWORK_ONBOARDING_TEMPLATE_ROWS,
   parseBulkImportCsv,
   parseBulkImportMatrix,
   serializeNetworkToCsv,
@@ -162,6 +165,56 @@ export function createWorkspaceRoutes({
     return c.body(new Uint8Array(xlsx), 200);
   });
 
+  routes.get("/templates/buyers.csv", (c) => {
+    const csv = BUYER_ONBOARDING_TEMPLATE_ROWS.map((row) =>
+      row.join(","),
+    ).join("\n");
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header(
+      "Content-Disposition",
+      'attachment; filename="kulgo-buyers-template.csv"',
+    );
+    return c.body(csv, 200);
+  });
+
+  routes.get("/templates/buyers.xlsx", (c) => {
+    const xlsx = buildXlsxBuffer("Buyers", BUYER_ONBOARDING_TEMPLATE_ROWS);
+    c.header(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    c.header(
+      "Content-Disposition",
+      'attachment; filename="kulgo-buyers-template.xlsx"',
+    );
+    return c.body(new Uint8Array(xlsx), 200);
+  });
+
+  routes.get("/templates/network.csv", (c) => {
+    const csv = NETWORK_ONBOARDING_TEMPLATE_ROWS.map((row) =>
+      row.join(","),
+    ).join("\n");
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header(
+      "Content-Disposition",
+      'attachment; filename="kulgo-network-template.csv"',
+    );
+    return c.body(csv, 200);
+  });
+
+  routes.get("/templates/network.xlsx", (c) => {
+    const xlsx = buildXlsxBuffer("Network", NETWORK_ONBOARDING_TEMPLATE_ROWS);
+    c.header(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    c.header(
+      "Content-Disposition",
+      'attachment; filename="kulgo-network-template.xlsx"',
+    );
+    return c.body(new Uint8Array(xlsx), 200);
+  });
+
   // --- Bulk Import (JSON, CSV, or Excel .xlsx) ---
   routes.post("/import", async (c) => {
     const auth = c.get("auth");
@@ -247,6 +300,8 @@ export function createWorkspaceRoutes({
         const summary = await executeBulkImport(workspaceRepo, orgId, {
           facilities: parsedXlsx.facilities,
           lanes: parsedXlsx.lanes,
+          products: parsedXlsx.products,
+          inputs: parsedXlsx.inputs,
           initialErrors: parsedXlsx.errors,
           onboardingContracts: parsedXlsx.onboardingContracts,
           orgDefaults: {
@@ -274,6 +329,8 @@ export function createWorkspaceRoutes({
         const summary = await executeBulkImport(workspaceRepo, orgId, {
           facilities: parsedCsv.facilities,
           lanes: parsedCsv.lanes,
+          products: parsedCsv.products,
+          inputs: parsedCsv.inputs,
           initialErrors: parsedCsv.errors,
           onboardingContracts: parsedCsv.onboardingContracts,
           orgDefaults: {
@@ -322,8 +379,12 @@ export function createWorkspaceRoutes({
         const summary = await executeBulkImport(workspaceRepo, orgId, {
           facilities: parsedXlsx.facilities,
           lanes: parsedXlsx.lanes,
+          products: parsedXlsx.products,
+          inputs: parsedXlsx.inputs,
           initialErrors: parsedXlsx.errors,
           onboardingContracts: parsedXlsx.onboardingContracts,
+          allowDefaultOwnedSite: parsedBody.data.allowDefaultOwnedSite,
+          defaultOwnedSiteId: parsedBody.data.defaultOwnedSiteId,
           orgDefaults: {
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
@@ -342,8 +403,12 @@ export function createWorkspaceRoutes({
         const summary = await executeBulkImport(workspaceRepo, orgId, {
           facilities: parsedCsv.facilities,
           lanes: parsedCsv.lanes,
+          products: parsedCsv.products,
+          inputs: parsedCsv.inputs,
           initialErrors: parsedCsv.errors,
           onboardingContracts: parsedCsv.onboardingContracts,
+          allowDefaultOwnedSite: parsedBody.data.allowDefaultOwnedSite,
+          defaultOwnedSiteId: parsedBody.data.defaultOwnedSiteId,
           orgDefaults: {
             name: auth.organization.name,
             countryCode: auth.organization.countryCode,
@@ -384,6 +449,12 @@ export function createWorkspaceRoutes({
         lanes,
         products,
         inputs,
+        allowDefaultOwnedSite: parsedBody.data.allowDefaultOwnedSite,
+        defaultOwnedSiteId: parsedBody.data.defaultOwnedSiteId,
+        orgDefaults: {
+          name: auth.organization.name,
+          countryCode: auth.organization.countryCode,
+        },
         dryRun,
       });
       if (!dryRun) {
@@ -391,6 +462,9 @@ export function createWorkspaceRoutes({
       }
       return c.json(summary, 200);
     } catch (err) {
+      if (err instanceof OwnedSiteImportError) {
+        return c.json({ error: err.message, details: { ownedSite: err.reason } }, 400);
+      }
       if (err instanceof WorkspaceValidationError) {
         return c.json({ error: err.message }, 400);
       }

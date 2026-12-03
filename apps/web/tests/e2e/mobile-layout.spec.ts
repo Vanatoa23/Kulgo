@@ -125,7 +125,8 @@ test.describe("Issue #108 — Phone Width (390x844) Core First-Run Flows", () =>
 
     const drawer = page.getByRole("dialog", { name: "Primary navigation" });
     const closeDrawer = drawer.getByRole("button", { name: "Close navigation menu" });
-    const lastDrawerButton = drawer.getByRole("button", { name: "Load Estonia Product X Demo" });
+    await expect(drawer.getByRole("button", { name: "Load Estonia Product X Demo" })).toHaveCount(0);
+    const lastDrawerButton = drawer.getByRole("button", { name: "Import / Export" });
     await expect(closeDrawer).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(lastDrawerButton).toBeFocused();

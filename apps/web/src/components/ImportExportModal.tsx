@@ -1,23 +1,30 @@
-import type {
-  BulkImportSummary,
-  ExecutiveReport,
-  FinancialViewMode,
-  Organization,
+import {
+  resolveFacilityRole,
+  type BulkImportSummary,
+  type BulkImportJsonRequest,
+  type ExecutiveReport,
+  type Facility,
+  type Organization,
+  type FinancialViewMode,
 } from "@kulgo/shared";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Download,
   FileJson,
   FileSpreadsheet,
   FileText,
+  Info,
   Loader2,
+  MapPin,
   ShieldCheck,
   Upload,
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
+  ApiError,
   bulkImportWorkspace,
   downloadAuthenticatedTemplate,
   exportWorkspaceCsv,
@@ -30,6 +37,7 @@ import { buildImportErrorsCsv } from "../lib/import-errors-csv.js";
 export interface ImportExportModalProps {
   open: boolean;
   organization: Organization;
+  facilities?: readonly Facility[];
   activeProductId: string | null;
   activeInputId: string | null;
   financialWindow?: {
@@ -39,15 +47,23 @@ export interface ImportExportModalProps {
   };
   onClose: () => void;
   onImported: () => void;
+  onOpenMap?: () => void;
 }
 
 type ModalTab = "import" | "export";
 
-const SAMPLE_CSV = [
-  "recordType,refKey,name,kind,countryCode,lat,lng,isOwnFacility,sector,esgBadges,estimatedScope12Tco2e,fromFacility,toFacility,materialCategory,transportMode,volumeSharePct,annualVolume,volumeUnit,annualSpendEur,riskStatus",
-  "FACILITY,hq-ee,Tallinn Main Assembly,HQ,EE,59.4370,24.7536,true,Electronics,ISO 14001|RE100,180,,,,,,,,,",
-  "FACILITY,sup-fi,Helsinki Precision Metals,FACTORY,FI,60.1699,24.9384,false,Metals,EcoVadis Gold,140,,,,,,,,,",
-  "LANE,,,,,,,,,,,sup-fi,hq-ee,Aluminum Housings,SEA,100,450,TONNES,620000,GREEN",
+const SAMPLE_TWO_SITE_CSV = [
+  "recordType,refKey,name,kind,countryCode,lat,lng,isOwnFacility,relationshipRole,sector,fromFacility,toFacility,direction,materialCategory,transportMode,volumeSharePct,annualVolume,volumeUnit,annualSpendEur,riskStatus",
+  "FACILITY,own-tallinn,Tallinn Main Assembly,FACTORY,EE,59.4370,24.7536,true,OWN,Electronics,,,,,,,,,,",
+  "FACILITY,own-tartu,Tartu Distribution Hub,WAREHOUSE,EE,58.3780,26.7290,true,OWN,Logistics,,,,,,,,,,",
+  "FACILITY,sup-se,Nordic AluWorks AB,FACTORY,SE,59.3293,18.0686,false,SUPPLIER,Metals,,,,,,,,,,",
+  "FACILITY,sup-fi,Tampere Optics Oy,FACTORY,FI,,,false,SUPPLIER,Electronics,,,,,,,,,,",
+  "FACILITY,cli-fi,Helsinki Industrial Systems Oy,CUSTOMER,FI,60.1699,24.9384,false,CLIENT,Industrial Automation,,,,,,,,,,",
+  "FACILITY,cli-de,Munich Precision Robotics GmbH,CUSTOMER,DE,,,false,CLIENT,Robotics,,,,,,,,,,",
+  "LANE,,,,,,,,,,sup-se,own-tallinn,UPSTREAM,Aluminum Extrusions,SEA,100,450,TONNES,620000,GREEN",
+  "LANE,,,,,,,,,,sup-fi,own-tartu,UPSTREAM,Optical Sensors,SEA,100,120,TONNES,340000,GREEN",
+  "LANE,,,,,,,,,,own-tallinn,cli-fi,DOWNSTREAM,Finished Assemblies,SEA,60,180,TONNES,2400000,GREEN",
+  "LANE,,,,,,,,,,own-tartu,cli-de,DOWNSTREAM,Finished Assemblies,ROAD,40,120,TONNES,1600000,GREEN",
 ].join("\n");
 
 function triggerBrowserDownload(
@@ -76,14 +92,80 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
+interface RouteConnectionPreview {
+  fromLabel: string;
+  toLabel: string;
+  direction: "INBOUND" | "OUTBOUND" | "INTERNAL";
+  usesDefaultSite: boolean;
+}
+
 interface ParsedPreview {
   format: "csv" | "json" | "xlsx" | "invalid";
   summary: string;
   previewLines: string[];
   error?: string;
+  ownSiteCount: number;
+  supplierCount: number;
+  clientCount: number;
+  inboundLaneCount: number;
+  outboundLaneCount: number;
+  approximateLocationCount: number;
+  approximateSiteNames: string[];
+  routeConnections: RouteConnectionPreview[];
+  usesDefaultOwnSite: boolean;
+  defaultSiteRouteCount: number;
 }
 
-function buildInputPreview(rawText: string): ParsedPreview | null {
+function parseSimpleCsvLines(rawText: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+  for (let i = 0; i < rawText.length; i += 1) {
+    const ch = rawText[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (rawText[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+    if (ch === '"') inQuotes = true;
+    else if (ch === ",") {
+      row.push(cell.trim());
+      cell = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && rawText[i + 1] === "\n") i += 1;
+      row.push(cell.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell.trim());
+    if (row.some((c) => c.length > 0)) rows.push(row);
+  }
+  return rows;
+}
+
+function normalizeColKey(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[\s_-]+/g, "");
+}
+
+function buildInputPreview(
+  rawText: string,
+  existingOwnSites: readonly Facility[],
+  defaultSiteLabel: string,
+): ParsedPreview | null {
   const trimmed = rawText.trim();
   if (!trimmed) return null;
 
@@ -95,6 +177,73 @@ function buildInputPreview(rawText: string): ParsedPreview | null {
         : [];
       const lanes = Array.isArray(parsed.lanes) ? parsed.lanes : [];
       const previewLines: string[] = [];
+      let ownSiteCount = 0;
+      let supplierCount = 0;
+      let clientCount = 0;
+      let approximateLocationCount = 0;
+      const approximateSiteNames: string[] = [];
+      const nameByRef = new Map<string, string>();
+      const roleByRef = new Map<string, string>();
+
+      for (const fac of facilities) {
+        const rec = fac as Record<string, unknown>;
+        const name = String(rec.name ?? "(unnamed)");
+        const role = String(
+          rec.relationshipRole ??
+            (rec.isOwnFacility
+              ? "OWN"
+              : rec.kind === "CUSTOMER"
+                ? "CLIENT"
+                : "SUPPLIER"),
+        ).toUpperCase();
+        if (role === "OWN") ownSiteCount += 1;
+        else if (role === "CLIENT") clientCount += 1;
+        else supplierCount += 1;
+        if (
+          rec.locationPrecision === "HQ_ESTIMATED" ||
+          rec.lat == null ||
+          rec.lng == null
+        ) {
+          approximateLocationCount += 1;
+          approximateSiteNames.push(name);
+        }
+        const ref = String(rec.refKey ?? rec.facilityId ?? name);
+        nameByRef.set(ref, name);
+        nameByRef.set(name.toLowerCase(), name);
+        roleByRef.set(ref, role);
+      }
+
+      let inboundLaneCount = 0;
+      let outboundLaneCount = 0;
+      let defaultSiteRouteCount = 0;
+      const routeConnections: RouteConnectionPreview[] = [];
+
+      for (const lane of lanes) {
+        const rec = lane as Record<string, unknown>;
+        const fromRef = String(rec.fromFacilityRef ?? rec.fromFacilityId ?? "?");
+        const toRef = String(rec.toFacilityRef ?? rec.toFacilityId ?? "?");
+        const usesDefault =
+          fromRef === "__OWN_PRIMARY__" || toRef === "__OWN_PRIMARY__";
+        if (usesDefault) defaultSiteRouteCount += 1;
+        const dirRaw = String(rec.direction ?? "").toUpperCase();
+        const isOut =
+          dirRaw === "DOWNSTREAM" || roleByRef.get(toRef) === "CLIENT";
+        if (isOut) outboundLaneCount += 1;
+        else inboundLaneCount += 1;
+        routeConnections.push({
+          fromLabel:
+            fromRef === "__OWN_PRIMARY__"
+              ? defaultSiteLabel
+              : (nameByRef.get(fromRef) ?? fromRef),
+          toLabel:
+            toRef === "__OWN_PRIMARY__"
+              ? defaultSiteLabel
+              : (nameByRef.get(toRef) ?? toRef),
+          direction: isOut ? "OUTBOUND" : "INBOUND",
+          usesDefaultSite: usesDefault,
+        });
+      }
+
       for (const fac of facilities.slice(0, 4)) {
         const rec = fac as Record<string, unknown>;
         previewLines.push(
@@ -111,6 +260,16 @@ function buildInputPreview(rawText: string): ParsedPreview | null {
         format: "json",
         summary: `JSON detected: ${facilities.length} facilit${facilities.length === 1 ? "y" : "ies"}, ${lanes.length} lane${lanes.length === 1 ? "" : "s"}`,
         previewLines,
+        ownSiteCount,
+        supplierCount,
+        clientCount,
+        inboundLaneCount,
+        outboundLaneCount,
+        approximateLocationCount,
+        approximateSiteNames,
+        routeConnections,
+        usesDefaultOwnSite: defaultSiteRouteCount > 0,
+        defaultSiteRouteCount,
       };
     } catch {
       return {
@@ -118,38 +277,195 @@ function buildInputPreview(rawText: string): ParsedPreview | null {
         summary: "Invalid JSON syntax",
         previewLines: [],
         error: "Could not parse JSON payload. Check syntax and try again.",
+        ownSiteCount: 0,
+        supplierCount: 0,
+        clientCount: 0,
+        inboundLaneCount: 0,
+        outboundLaneCount: 0,
+        approximateLocationCount: 0,
+        approximateSiteNames: [],
+        routeConnections: [],
+        usesDefaultOwnSite: false,
+        defaultSiteRouteCount: 0,
       };
     }
   }
 
-  const lines = trimmed
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-  const dataRowCount = Math.max(0, lines.length - 1);
+  const matrix = parseSimpleCsvLines(trimmed);
+  const headers = (matrix[0] ?? []).map(normalizeColKey);
+  const dataRows = matrix.slice(1);
+  let ownSiteCount = 0;
+  let supplierCount = 0;
+  let clientCount = 0;
+  let inboundLaneCount = 0;
+  let outboundLaneCount = 0;
+  let approximateLocationCount = 0;
+  let defaultSiteRouteCount = 0;
+  const approximateSiteNames: string[] = [];
+  const routeConnections: RouteConnectionPreview[] = [];
+  const nameByRef = new Map<string, string>();
+  const roleByRef = new Map<string, string>();
+
+  for (const own of existingOwnSites) {
+    nameByRef.set(own.name.toLowerCase(), own.name);
+    roleByRef.set(own.name.toLowerCase(), "OWN");
+  }
+
+  for (const cells of dataRows) {
+    const rec: Record<string, string> = {};
+    headers.forEach((h, idx) => {
+      if (h) rec[h] = cells[idx] ?? "";
+    });
+
+    if (headers.includes("suppliername") && !rec.recordtype && !rec.type) {
+      const name = rec.suppliername || "(unnamed supplier)";
+      supplierCount += 1;
+      if (!rec.lat || !rec.lng) {
+        approximateLocationCount += 1;
+        approximateSiteNames.push(name);
+      }
+      const targetSite =
+        rec.ownedsite || rec.tofacility || rec.tofacilityref || "";
+      const usesDefault = !targetSite;
+      if (usesDefault) defaultSiteRouteCount += 1;
+      inboundLaneCount += 1;
+      routeConnections.push({
+        fromLabel: name,
+        toLabel: targetSite || defaultSiteLabel,
+        direction: "INBOUND",
+        usesDefaultSite: usesDefault,
+      });
+      continue;
+    }
+
+    if (
+      (headers.includes("buyername") || headers.includes("clientname")) &&
+      !rec.recordtype &&
+      !rec.type
+    ) {
+      const name = rec.buyername || rec.clientname || "(unnamed buyer)";
+      clientCount += 1;
+      if (!rec.lat || !rec.lng) {
+        approximateLocationCount += 1;
+        approximateSiteNames.push(name);
+      }
+      const fromSite =
+        rec.ownedsite || rec.fromfacility || rec.fromfacilityref || "";
+      const usesDefault = !fromSite;
+      if (usesDefault) defaultSiteRouteCount += 1;
+      outboundLaneCount += 1;
+      routeConnections.push({
+        fromLabel: fromSite || defaultSiteLabel,
+        toLabel: name,
+        direction: "OUTBOUND",
+        usesDefaultSite: usesDefault,
+      });
+      continue;
+    }
+
+    const rowType = (rec.recordtype || rec.type || "").toUpperCase();
+    const inferred =
+      rowType ||
+      (rec.fromfacility || rec.fromfacilityref || rec.tofacility || rec.tofacilityref
+        ? "LANE"
+        : rec.name
+          ? "FACILITY"
+          : "");
+
+    if (inferred === "FACILITY") {
+      const name = rec.name || "(unnamed)";
+      const isOwn =
+        rec.isownfacility?.toLowerCase() === "true" ||
+        rec.relationshiprole?.toUpperCase() === "OWN";
+      const isClient =
+        rec.relationshiprole?.toUpperCase() === "CLIENT" ||
+        rec.kind?.toUpperCase() === "CUSTOMER";
+      const role = isOwn ? "OWN" : isClient ? "CLIENT" : "SUPPLIER";
+      if (role === "OWN") ownSiteCount += 1;
+      else if (role === "CLIENT") clientCount += 1;
+      else supplierCount += 1;
+      if (
+        !rec.lat ||
+        !rec.lng ||
+        rec.locationprecision?.toUpperCase() === "HQ_ESTIMATED"
+      ) {
+        approximateLocationCount += 1;
+        approximateSiteNames.push(name);
+      }
+      if (rec.refkey) {
+        nameByRef.set(rec.refkey.toLowerCase(), name);
+        roleByRef.set(rec.refkey.toLowerCase(), role);
+      }
+      nameByRef.set(name.toLowerCase(), name);
+      roleByRef.set(name.toLowerCase(), role);
+    } else if (inferred === "LANE") {
+      const fromRef = rec.fromfacilityref || rec.fromfacility || "?";
+      const toRef = rec.tofacilityref || rec.tofacility || "?";
+      const usesDefault =
+        fromRef === "__OWN_PRIMARY__" || toRef === "__OWN_PRIMARY__";
+      if (usesDefault) defaultSiteRouteCount += 1;
+      const dir = (rec.direction || "").toUpperCase();
+      const isOut =
+        dir === "DOWNSTREAM" ||
+        roleByRef.get(toRef.toLowerCase()) === "CLIENT";
+      if (isOut) outboundLaneCount += 1;
+      else inboundLaneCount += 1;
+      routeConnections.push({
+        fromLabel:
+          fromRef === "__OWN_PRIMARY__"
+            ? defaultSiteLabel
+            : (nameByRef.get(fromRef.toLowerCase()) ?? fromRef),
+        toLabel:
+          toRef === "__OWN_PRIMARY__"
+            ? defaultSiteLabel
+            : (nameByRef.get(toRef.toLowerCase()) ?? toRef),
+        direction: isOut ? "OUTBOUND" : "INBOUND",
+        usesDefaultSite: usesDefault,
+      });
+    }
+  }
+
   return {
     format: "csv",
-    summary: `CSV detected: ${dataRowCount} data row${dataRowCount === 1 ? "" : "s"}`,
-    previewLines: lines.slice(0, 6),
+    summary: `CSV detected: ${dataRows.length} data row${dataRows.length === 1 ? "" : "s"}`,
+    previewLines: trimmed
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0)
+      .slice(0, 6),
+    ownSiteCount,
+    supplierCount,
+    clientCount,
+    inboundLaneCount,
+    outboundLaneCount,
+    approximateLocationCount,
+    approximateSiteNames,
+    routeConnections,
+    usesDefaultOwnSite: defaultSiteRouteCount > 0,
+    defaultSiteRouteCount,
   };
 }
 
 export function ImportExportModal({
   open,
   organization,
+  facilities = [],
   activeProductId,
   activeInputId,
   financialWindow,
   onClose,
   onImported,
+  onOpenMap,
 }: ImportExportModalProps) {
   const [tab, setTab] = useState<ModalTab>("import");
   const [rawInput, setRawInput] = useState("");
   const [xlsxBase64, setXlsxBase64] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [downloadingTemplate, setDownloadingTemplate] = useState<
-    "xlsx" | "csv" | null
-  >(null);
+  const [downloadingTemplate, setDownloadingTemplate] = useState<string | null>(
+    null,
+  );
+  const [confirmDefaultSite, setConfirmDefaultSite] = useState(false);
+  const [selectedDefaultSiteId, setSelectedDefaultSiteId] = useState("");
 
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<BulkImportSummary | null>(
@@ -157,11 +473,11 @@ export function ImportExportModal({
   );
   const [importError, setImportError] = useState<string | null>(null);
 
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewSummary, setPreviewSummary] =
-    useState<BulkImportSummary | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
-  const previewReqSeq = useRef(0);
+  const [serverPreview, setServerPreview] = useState<{
+    payload: BulkImportJsonRequest;
+    summary?: BulkImportSummary;
+    error?: unknown;
+  } | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const [exportingKind, setExportingKind] = useState<
@@ -172,6 +488,16 @@ export function ImportExportModal({
   const exposure = csrdPreview?.financialExposure;
   const periodExposure = exposure?.viewMode === "PERIOD_WINDOW";
 
+  const existingOwnSites = useMemo(
+    () => facilities.filter((f) => resolveFacilityRole(f) === "OWN"),
+    [facilities],
+  );
+
+  const selectedSite = existingOwnSites.find((site) => site.facilityId === selectedDefaultSiteId);
+  const resolvedDefaultSiteLabel = selectedSite?.name ??
+    (existingOwnSites.length === 1 ? existingOwnSites[0]!.name :
+      existingOwnSites.length > 1 ? "Choose an owned site" : `${organization.name} HQ (approximate)`);
+
   const preview = useMemo<ParsedPreview | null>(() => {
     if (xlsxBase64 && fileName) {
       return {
@@ -180,76 +506,71 @@ export function ImportExportModal({
         previewLines: [
           `Excel (.xlsx) file ready to import: ${fileName}`,
         ],
+        ownSiteCount: 0,
+        supplierCount: 0,
+        clientCount: 0,
+        inboundLaneCount: 0,
+        outboundLaneCount: 0,
+        approximateLocationCount: 0,
+        approximateSiteNames: [],
+        routeConnections: [],
+        usesDefaultOwnSite: false,
+        defaultSiteRouteCount: 0,
       };
     }
-    return buildInputPreview(rawInput);
-  }, [rawInput, xlsxBase64, fileName]);
+    return buildInputPreview(rawInput, existingOwnSites, resolvedDefaultSiteLabel);
+  }, [rawInput, xlsxBase64, fileName, existingOwnSites, resolvedDefaultSiteLabel]);
 
-  // Debounced server-side dry-run preview so customers see exact created/updated/skipped/rejected counts before committing
-  useEffect(() => {
-    if (!open || tab !== "import") {
-      return;
-    }
+  const requestPayload = useMemo<BulkImportJsonRequest | null>(() => {
     const trimmed = rawInput.trim();
-    if (!xlsxBase64 && !trimmed) {
-      setPreviewSummary(null);
-      setPreviewError(null);
-      setPreviewLoading(false);
-      return;
+    const siteOptions = {
+      allowDefaultOwnedSite: confirmDefaultSite,
+      defaultOwnedSiteId: selectedDefaultSiteId || undefined,
+      dryRun: false,
+    };
+    if (xlsxBase64) return { xlsxBase64, ...siteOptions };
+    if (!trimmed || preview?.format === "invalid") return null;
+    if (trimmed.startsWith("{")) {
+      return { ...(JSON.parse(trimmed) as BulkImportJsonRequest), ...siteOptions };
     }
-    if (preview?.format === "invalid") {
-      setPreviewSummary(null);
-      setPreviewError(null);
-      setPreviewLoading(false);
-      return;
-    }
+    return { csv: trimmed, ...siteOptions };
+  }, [rawInput, xlsxBase64, preview?.format, confirmDefaultSite, selectedDefaultSiteId]);
 
-    const reqId = ++previewReqSeq.current;
-    setPreviewLoading(true);
-    setPreviewError(null);
+  const currentPreview = serverPreview?.payload === requestPayload ? serverPreview : null;
+  const previewSummary = currentPreview?.summary;
+  const previewFailure = currentPreview?.error;
+  const previewError = previewFailure instanceof Error ? previewFailure.message : null;
+  const ownedSiteReason = previewFailure instanceof ApiError
+    ? (previewFailure.details as { ownedSite?: string } | undefined)?.ownedSite
+    : undefined;
+  const needsDefaultSiteConfirmation =
+    ownedSiteReason === "CONFIRM_HQ" ||
+    Boolean(previewSummary?.autoCreatedDefaultSiteName) ||
+    (confirmDefaultSite && !currentPreview);
+  const showSiteSelector =
+    ownedSiteReason === "SELECT_SITE" || Boolean(selectedDefaultSiteId);
+  const previewLoading = Boolean(requestPayload && !currentPreview);
 
+  useEffect(() => {
+    if (!open || tab !== "import" || !requestPayload) return;
+
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          let summary: BulkImportSummary;
-          if (xlsxBase64) {
-            summary = await previewBulkImportWorkspace({ xlsxBase64 });
-          } else if (trimmed.startsWith("{")) {
-            const parsed = JSON.parse(trimmed) as {
-              products?: unknown[];
-              inputs?: unknown[];
-              exportVersion?: "1.0";
-              facilities?: unknown[];
-              lanes?: unknown[];
-              csv?: string;
-            };
-            summary = await previewBulkImportWorkspace(parsed);
-          } else {
-            summary = await previewBulkImportWorkspace({ csv: trimmed });
-          }
-          if (previewReqSeq.current === reqId) {
-            setPreviewSummary(summary);
-            setPreviewError(null);
-          }
-        } catch (err) {
-          if (previewReqSeq.current === reqId) {
-            setPreviewSummary(null);
-            setPreviewError(
-              err instanceof Error ? err.message : "Failed to preview import.",
-            );
-          }
-        } finally {
-          if (previewReqSeq.current === reqId) {
-            setPreviewLoading(false);
-          }
-        }
-      })();
+      void previewBulkImportWorkspace(requestPayload).then(
+        (summary) => {
+          if (!cancelled) setServerPreview({ payload: requestPayload, summary });
+        },
+        (error: unknown) => {
+          if (!cancelled) setServerPreview({ payload: requestPayload, error });
+        },
+      );
     }, xlsxBase64 ? 50 : 350);
 
     return () => {
+      cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, tab, rawInput, xlsxBase64, preview?.format]);
+  }, [open, tab, requestPayload, xlsxBase64]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -299,6 +620,10 @@ export function ImportExportModal({
     setFileName(file.name);
     setImportResult(null);
     setImportError(null);
+    setConfirmDefaultSite(false);
+    setSelectedDefaultSiteId("");
+    setXlsxBase64(null);
+    setRawInput("");
     const reader = new FileReader();
     if (file.name.toLowerCase().endsWith(".xlsx")) {
       reader.onload = () => {
@@ -326,26 +651,23 @@ export function ImportExportModal({
     e.target.value = "";
   };
 
-  const handleDownloadSupplierTemplate = async (format: "xlsx" | "csv") => {
-    setDownloadingTemplate(format);
+  const handleDownloadTemplate = async (
+    kind: "network" | "suppliers" | "buyers",
+    format: "xlsx" | "csv",
+  ) => {
+    const key = `${kind}-${format}`;
+    setDownloadingTemplate(key);
     setImportError(null);
     try {
-      if (format === "xlsx") {
-        await downloadAuthenticatedTemplate(
-          "/api/v1/workspace/templates/suppliers.xlsx",
-          "kulgo-supplier-onboarding-template.xlsx",
-        );
-      } else {
-        await downloadAuthenticatedTemplate(
-          "/api/v1/workspace/templates/suppliers.csv",
-          "kulgo-supplier-onboarding-template.csv",
-        );
-      }
+      await downloadAuthenticatedTemplate(
+        `/api/v1/workspace/templates/${kind}.${format}`,
+        `kulgo-${kind}-template.${format}`,
+      );
     } catch (err) {
       setImportError(
         err instanceof Error
           ? err.message
-          : `Failed to download .${format} supplier template.`,
+          : `Failed to download .${format} ${kind} template.`,
       );
     } finally {
       setDownloadingTemplate(null);
@@ -353,30 +675,13 @@ export function ImportExportModal({
   };
 
   const handleRunImport = async () => {
-    const trimmed = rawInput.trim();
-    if (!xlsxBase64 && !trimmed) {
-      setImportError("Upload a CSV/XLSX/JSON file or paste data to import.");
-      return;
-    }
-
+    if (!requestPayload || !previewSummary) return;
     setImporting(true);
     setImportError(null);
     setImportResult(null);
 
     try {
-      let result: BulkImportSummary;
-      if (xlsxBase64) {
-        result = await bulkImportWorkspace({ xlsxBase64 });
-      } else if (trimmed.startsWith("{")) {
-        const parsed = JSON.parse(trimmed) as {
-          facilities?: unknown[];
-          lanes?: unknown[];
-          csv?: string;
-        };
-        result = await bulkImportWorkspace(parsed);
-      } else {
-        result = await bulkImportWorkspace({ csv: trimmed });
-      }
+      const result = await bulkImportWorkspace(requestPayload);
       setImportResult(result);
       onImported();
     } catch (err) {
@@ -522,6 +827,17 @@ export function ImportExportModal({
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
           {tab === "import" ? (
             <>
+              {/* Documented Bulk Path + Declared vs Mapped Explanation */}
+              <div className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-900/50 px-3.5 py-2.5 text-[11px] text-[#59656C] dark:text-slate-400 space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold text-[#11181C] dark:text-slate-200">
+                  <Info className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400 shrink-0" />
+                  <span>Bulk Network Import: Owned Sites, Suppliers, Buyers &amp; Both Route Directions</span>
+                </div>
+                <p>
+                  Bulk import creates <strong>Mapped Facilities</strong> (geolocated sites with inbound &amp; outbound routes for maps, risk, and ESG). Use <strong>Declared Companies</strong> in the Hub only when you want a quick name-only list before mapping sites.
+                </p>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-2 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3 py-1.5 text-xs font-medium text-[#11181C] dark:text-slate-200 cursor-pointer">
                   <Upload className="h-3.5 w-3.5 text-sky-800 dark:text-sky-400" />
@@ -540,62 +856,132 @@ export function ImportExportModal({
 
                 <button
                   type="button"
+                  data-testid="load-sample-two-site-csv-btn"
                   onClick={() => {
-                    setFileName("sample-network.csv");
+                    setFileName("two-site-manufacturer-sample.csv");
                     setXlsxBase64(null);
-                    setRawInput(SAMPLE_CSV);
+                    setConfirmDefaultSite(false);
+                    setSelectedDefaultSiteId("");
+                    setRawInput(SAMPLE_TWO_SITE_CSV);
                     setImportResult(null);
                     setImportError(null);
                   }}
                   className="text-xs font-medium text-[#046C4E] dark:text-emerald-400 hover:text-[#065F46] dark:hover:text-emerald-300 cursor-pointer"
                 >
-                  Load Sample CSV
+                  Load Sample CSV (2-site)
                 </button>
               </div>
 
-              {/* Supplier Onboarding Templates */}
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 px-3 py-2">
-                <span className="text-[11px] font-medium text-[#59656C] dark:text-slate-400">
-                  Templates:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleDownloadSupplierTemplate("xlsx")}
-                  disabled={downloadingTemplate !== null}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-[#11181C] dark:text-slate-200 cursor-pointer"
-                >
-                  {downloadingTemplate === "xlsx" ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <Download className="h-3 w-3 text-[#046C4E] dark:text-emerald-400" />
-                  )}
-                  <span>Supplier Onboarding Template (.xlsx)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDownloadSupplierTemplate("csv")}
-                  disabled={downloadingTemplate !== null}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-[#11181C] dark:text-slate-200 cursor-pointer"
-                >
-                  {downloadingTemplate === "csv" ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <Download className="h-3 w-3 text-sky-800 dark:text-sky-400" />
-                  )}
-                  <span>Supplier Onboarding Template (.csv)</span>
-                </button>
+              {/* Templates: Full Network, Suppliers, Buyers */}
+              <div
+                data-testid="import-templates-bar"
+                className="rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900/50 p-3 space-y-2"
+              >
+                <div className="text-[11px] font-semibold text-[#11181C] dark:text-slate-200">
+                  Download Spreadsheet Templates
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="template-network-csv"
+                    onClick={() => void handleDownloadTemplate("network", "csv")}
+                    disabled={downloadingTemplate !== null}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#B3DFD0] dark:border-emerald-500/40 bg-[#E6F4EF] dark:bg-emerald-500/10 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/20 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-[#046C4E] dark:text-emerald-200 cursor-pointer"
+                  >
+                    {downloadingTemplate === "network-csv" ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Download className="h-3 w-3" />
+                    )}
+                    <span>Full Network (Sites + Suppliers + Buyers) .csv</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="template-network-xlsx"
+                    onClick={() => void handleDownloadTemplate("network", "xlsx")}
+                    disabled={downloadingTemplate !== null}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#B3DFD0] dark:border-emerald-500/40 bg-[#E6F4EF] dark:bg-emerald-500/10 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/20 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-[#046C4E] dark:text-emerald-200 cursor-pointer"
+                  >
+                    {downloadingTemplate === "network-xlsx" ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Download className="h-3 w-3" />
+                    )}
+                    <span>Full Network .xlsx</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="template-suppliers-csv"
+                    onClick={() => void handleDownloadTemplate("suppliers", "csv")}
+                    disabled={downloadingTemplate !== null}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-[#11181C] dark:text-slate-200 cursor-pointer"
+                  >
+                    {downloadingTemplate === "suppliers-csv" ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Download className="h-3 w-3 text-sky-800 dark:text-sky-400" />
+                    )}
+                    <span>Suppliers (.csv)</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="template-suppliers-xlsx"
+                    onClick={() => void handleDownloadTemplate("suppliers", "xlsx")}
+                    disabled={downloadingTemplate !== null}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-[#11181C] dark:text-slate-200 cursor-pointer"
+                  >
+                    {downloadingTemplate === "suppliers-xlsx" ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Download className="h-3 w-3 text-sky-800 dark:text-sky-400" />
+                    )}
+                    <span>Suppliers (.xlsx)</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="template-buyers-csv"
+                    onClick={() => void handleDownloadTemplate("buyers", "csv")}
+                    disabled={downloadingTemplate !== null}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-indigo-800 dark:text-indigo-200 cursor-pointer"
+                  >
+                    {downloadingTemplate === "buyers-csv" ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Download className="h-3 w-3" />
+                    )}
+                    <span>Buyers / Clients (.csv)</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="template-buyers-xlsx"
+                    onClick={() => void handleDownloadTemplate("buyers", "xlsx")}
+                    disabled={downloadingTemplate !== null}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 disabled:opacity-50 px-2.5 py-1 text-[11px] font-medium text-indigo-800 dark:text-indigo-200 cursor-pointer"
+                  >
+                    {downloadingTemplate === "buyers-xlsx" ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Download className="h-3 w-3" />
+                    )}
+                    <span>Buyers / Clients (.xlsx)</span>
+                  </button>
+                </div>
               </div>
 
               <textarea
+                aria-label="Bulk import CSV or JSON data"
+                data-testid="bulk-import-textarea"
                 value={rawInput}
                 onChange={(e) => {
                   setXlsxBase64(null);
                   setRawInput(e.target.value);
+                  setConfirmDefaultSite(false);
+                  setSelectedDefaultSiteId("");
                   setImportResult(null);
                   setImportError(null);
                 }}
-                rows={7}
-                placeholder="Paste CSV (with recordType=FACILITY / LANE) or JSON ({ facilities: [...], lanes: [...] }), or upload an .xlsx spreadsheet above..."
+                rows={6}
+                placeholder="Paste Full Network CSV (recordType=FACILITY/LANE), Suppliers CSV (supplier_name), Buyers CSV (buyer_name), or JSON..."
                 className="w-full rounded-xl border border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-900 p-3 font-mono text-[11px] text-[#11181C] dark:text-slate-200 placeholder:text-slate-600 focus:border-[#047857] dark:focus:border-emerald-500 focus:outline-none"
               />
 
@@ -628,8 +1014,126 @@ export function ImportExportModal({
                     </p>
                   ) : (
                     <>
+                      {(preview.ownSiteCount > 0 ||
+                        preview.supplierCount > 0 ||
+                        preview.clientCount > 0 ||
+                        preview.inboundLaneCount > 0 ||
+                        preview.outboundLaneCount > 0) && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-[#E6F4EF] dark:bg-emerald-500/15 text-[#046C4E] dark:text-emerald-300 font-medium">
+                            {preview.ownSiteCount} owned site{preview.ownSiteCount === 1 ? "" : "s"}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 font-medium">
+                            {preview.supplierCount} supplier{preview.supplierCount === 1 ? "" : "s"}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 font-medium">
+                            {preview.clientCount} buyer{preview.clientCount === 1 ? "" : "s"}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300 font-mono">
+                            {preview.inboundLaneCount} inbound · {preview.outboundLaneCount} outbound
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Approximate Location Notice */}
+                      {preview.approximateLocationCount > 0 && (
+                        <div
+                          data-testid="import-approx-location-notice"
+                          className="rounded-lg border border-[#F2D59B] dark:border-amber-500/35 bg-[#FEF7E6] dark:bg-amber-950/30 px-2.5 py-2 text-[11px] text-[#9A5B00] dark:text-amber-200 flex items-start gap-2"
+                        >
+                          <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          <span>
+                            <strong>
+                              {preview.approximateLocationCount} approximate location
+                              {preview.approximateLocationCount === 1 ? "" : "s"} (HQ estimated):
+                            </strong>{" "}
+                            {preview.approximateSiteNames.slice(0, 4).join(", ")}
+                            {preview.approximateSiteNames.length > 4
+                              ? ` +${preview.approximateSiteNames.length - 4} more`
+                              : ""}{" "}
+                            will use country centroids until exact coordinates are added.
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Route-to-Owned-Site Connections Preview */}
+                      {preview.routeConnections.length > 0 && (
+                        <div
+                          data-testid="import-route-connections-preview"
+                          className="space-y-1"
+                        >
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#59656C] dark:text-slate-400">
+                            Route Connections Preview
+                          </div>
+                          <ul className="space-y-1 max-h-28 overflow-y-auto text-[11px]">
+                            {preview.routeConnections.slice(0, 8).map((conn, idx) => (
+                              <li
+                                key={idx}
+                                className="flex items-center justify-between gap-2 rounded border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/80 px-2 py-1"
+                              >
+                                <span className="truncate text-[#11181C] dark:text-slate-200">
+                                  {conn.fromLabel} → {conn.toLabel}
+                                </span>
+                                <span
+                                  className={`shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                                    conn.direction === "OUTBOUND"
+                                      ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-200"
+                                      : "bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-200"
+                                  }`}
+                                >
+                                  {conn.direction}
+                                </span>
+                              </li>
+                            ))}
+                            {preview.routeConnections.length > 8 && (
+                              <li className="text-[10px] text-[#59656C] dark:text-slate-400 pl-1">
+                                +{preview.routeConnections.length - 8} more route(s)
+                              </li>
+                            )}
+                          </ul>
+                        </div>
+                      )}
+
+                      {(showSiteSelector || needsDefaultSiteConfirmation) && (
+                        <div
+                          data-testid="import-default-site-warning"
+                          className="rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-[#FEF7E6] dark:bg-amber-950/35 p-3 space-y-2 text-[11px] text-[#9A5B00] dark:text-amber-200"
+                        >
+                          {showSiteSelector && (
+                            <select
+                              aria-label="Default owned site for imported routes"
+                              data-testid="default-owned-site-select"
+                              value={selectedSite?.facilityId ?? ""}
+                              onChange={(e) => {
+                                setSelectedDefaultSiteId(e.target.value);
+                                setConfirmDefaultSite(false);
+                              }}
+                              className="w-full rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
+                            >
+                              <option value="">Choose an owned site</option>
+                              {existingOwnSites.map((site) => (
+                                <option key={site.facilityId} value={site.facilityId}>
+                                  {site.name} ({site.countryCode})
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          {needsDefaultSiteConfirmation && (
+                            <label className="flex items-center gap-2 cursor-pointer font-medium">
+                              <input
+                                type="checkbox"
+                                data-testid="confirm-default-site-checkbox"
+                                checked={confirmDefaultSite}
+                                onChange={(e) => setConfirmDefaultSite(e.target.checked)}
+                                className="accent-amber-600"
+                              />
+                              <span>Confirm creating "{organization.name} HQ" at an approximate location</span>
+                            </label>
+                          )}
+                        </div>
+                      )}
                       {previewError && (
-                        <p className="text-[11px] text-[#B42318] dark:text-red-300">
+                        <p role="status" className="text-[11px] text-[#B42318] dark:text-red-300">
                           {previewError}
                         </p>
                       )}
@@ -827,6 +1331,59 @@ export function ImportExportModal({
                     </div>
                   </div>
 
+                  <div data-testid="import-success-summary" className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    {importResult.createdOwnSites != null && importResult.createdOwnSites > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 text-[#046C4E] dark:text-emerald-300 font-medium">
+                        {importResult.createdOwnSites} owned site{importResult.createdOwnSites === 1 ? "" : "s"}
+                      </span>
+                    )}
+                    {importResult.createdSuppliers != null && importResult.createdSuppliers > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 text-sky-800 dark:text-sky-300 font-medium">
+                        {importResult.createdSuppliers} supplier{importResult.createdSuppliers === 1 ? "" : "s"}
+                      </span>
+                    )}
+                    {importResult.createdClients != null && importResult.createdClients > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 text-indigo-800 dark:text-indigo-300 font-medium">
+                        {importResult.createdClients} buyer{importResult.createdClients === 1 ? "" : "s"}
+                      </span>
+                    )}
+                    {(importResult.createdInboundLanes != null || importResult.createdOutboundLanes != null) && (
+                      <span className="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 text-[#2C363C] dark:text-slate-300 font-mono">
+                        {importResult.createdInboundLanes ?? 0} inbound · {importResult.createdOutboundLanes ?? 0} outbound
+                      </span>
+                    )}
+                    {importResult.approximateLocationCount != null && importResult.approximateLocationCount > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-[#FEF7E6] dark:bg-amber-500/15 text-[#9A5B00] dark:text-amber-300 font-medium">
+                        {importResult.approximateLocationCount} approximate location{importResult.approximateLocationCount === 1 ? "" : "s"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                    <span className="text-[#046C4E] dark:text-emerald-200 font-medium">
+                      Next step:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#B3DFD0] dark:border-emerald-500/40 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-[#046C4E] dark:text-emerald-200 hover:bg-[#F9FAF8] dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      Inspect in Network Hub
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                    {onOpenMap && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenMap();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-sky-200 dark:border-sky-500/40 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:text-sky-200 hover:bg-sky-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        View on Supply Map
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
                   {importResult.errors.length > 0 && (
                     <div className="rounded-lg border border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/40 p-2.5 space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -873,11 +1430,11 @@ export function ImportExportModal({
                 </button>
                 <button
                   type="button"
+                  data-testid="run-bulk-import-btn"
                   onClick={handleRunImport}
                   disabled={
                     importing ||
-                    (!xlsxBase64 && !rawInput.trim()) ||
-                    preview?.format === "invalid"
+                    !previewSummary
                   }
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer"
                 >

@@ -947,12 +947,24 @@ describe("Workspace CRUD API & Demo Seeder (/api/v1/workspace)", () => {
       "csv-dst@tallinn-mfg.ee",
       "CSV Dest OU",
     );
+    const sourceExportRes = await app.request("/api/v1/workspace/export?format=json", {
+      headers: { Cookie: sourceCookie },
+    });
+    const { products } = await sourceExportRes.json() as { products: unknown[] };
+    const catalogueImport = await app.request("/api/v1/workspace/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: destCookie },
+      body: JSON.stringify({ products }),
+    });
+    expect(catalogueImport.status).toBe(200);
+
     const importRes = await app.request("/api/v1/workspace/import", {
       method: "POST",
       headers: { "Content-Type": "text/csv", Cookie: destCookie },
       body: csvText,
     });
     expect(importRes.status).toBe(200);
+    expect(await importRes.json()).toMatchObject({ errors: [] });
 
     const netRes = await app.request("/api/v1/workspace/network", {
       headers: { Cookie: destCookie },
@@ -961,9 +973,9 @@ describe("Workspace CRUD API & Demo Seeder (/api/v1/workspace)", () => {
     expect(
       restored.facilities.filter((f) => f.relationshipRole === "CLIENT").length,
     ).toBeGreaterThanOrEqual(2);
-    expect(
-      restored.lanes.filter((l) => l.direction === "DOWNSTREAM").length,
-    ).toBeGreaterThanOrEqual(2);
+    const deliveries = restored.lanes.filter((l) => l.direction === "DOWNSTREAM");
+    expect(deliveries.length).toBeGreaterThanOrEqual(2);
+    expect(deliveries.every((lane) => lane.productId === restored.products[0]?.productId)).toBe(true);
     expect(
       restored.lanes
         .filter((l) => l.direction === "UPSTREAM" && l.allocationSplitPct != null)
@@ -1469,6 +1481,261 @@ describe("Workspace CRUD API & Demo Seeder (/api/v1/workspace)", () => {
       }),
     });
     expect(staleSplit.status).toBe(400);
+  });
+
+  it("Issue #104: serves network & buyer templates, guards silent default-site creation, and imports a two-site manufacturer with inbound & outbound lanes", async () => {
+    const app = createTestApp();
+    const { cookie } = await registerAndGetCookie(
+      app,
+      "twosite-import@baltic-mfg.ee",
+      "Baltic TwoSite OÜ",
+    );
+
+    // Templates download cleanly
+    for (const path of [
+      "/api/v1/workspace/templates/network.csv",
+      "/api/v1/workspace/templates/network.xlsx",
+      "/api/v1/workspace/templates/buyers.csv",
+      "/api/v1/workspace/templates/buyers.xlsx",
+    ]) {
+      const res = await app.request(path, { headers: { Cookie: cookie } });
+      expect(res.status).toBe(200);
+    }
+
+    // Supplier-only CSV with allowDefaultOwnedSite: false on empty workspace must fail with 400
+    const blockedRes = await app.request("/api/v1/workspace/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        allowDefaultOwnedSite: false,
+        csv: [
+          "supplier_name,country_code,material_category,annual_volume",
+          "Nordic AluWorks AB,SE,Aluminum,200",
+        ].join("\n"),
+      }),
+    });
+    expect(blockedRes.status).toBe(400);
+
+    // Import full two-site manufacturer network template
+    const tmplRes = await app.request("/api/v1/workspace/templates/network.csv", {
+      headers: { Cookie: cookie },
+    });
+    const networkCsv = await tmplRes.text();
+    const impRes = await app.request("/api/v1/workspace/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        csv: networkCsv,
+        allowDefaultOwnedSite: false,
+      }),
+    });
+    expect(impRes.status).toBe(200);
+    const summary = (await impRes.json()) as {
+      createdFacilities: number;
+      createdLanes: number;
+      createdOwnSites?: number;
+      createdSuppliers?: number;
+      createdClients?: number;
+      createdInboundLanes?: number;
+      createdOutboundLanes?: number;
+      approximateLocationCount?: number;
+      errors: unknown[];
+    };
+    expect(summary.errors).toHaveLength(0);
+    expect(summary.createdOwnSites).toBe(2);
+    expect(summary.createdSuppliers).toBe(2);
+    expect(summary.createdClients).toBe(2);
+    expect(summary.createdInboundLanes).toBe(2);
+    expect(summary.createdOutboundLanes).toBe(2);
+
+    const netRes = await app.request("/api/v1/workspace/network", {
+      headers: { Cookie: cookie },
+    });
+    const net = WorkspaceNetworkResponseSchema.parse(await netRes.json());
+    const ownSites = net.facilities.filter((f) => f.isOwnFacility);
+    expect(ownSites).toHaveLength(2);
+    const tartuSite = ownSites.find((f) => f.name.includes("Tartu"));
+    expect(tartuSite).toBeDefined();
+
+    // Buyer-only CSV without owned_site routes explicitly to defaultOwnedSiteId when provided
+    const buyerImpRes = await app.request("/api/v1/workspace/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        defaultOwnedSiteId: tartuSite!.facilityId,
+        csv: [
+          "buyer_name,country_code,material_category,transport_mode,allocation_split_pct",
+          "Oslo Nordic Systems AS,NO,Finished Goods,SEA,100",
+        ].join("\n"),
+      }),
+    });
+    expect(buyerImpRes.status).toBe(200);
+    const buyerSummary = (await buyerImpRes.json()) as {
+      createdClients?: number;
+      createdOutboundLanes?: number;
+      approximateLocationCount?: number;
+      errors: unknown[];
+    };
+    expect(buyerSummary.errors).toHaveLength(0);
+    expect(buyerSummary.createdClients).toBe(1);
+    expect(buyerSummary.createdOutboundLanes).toBe(1);
+    expect(buyerSummary.approximateLocationCount).toBe(1);
+
+    const netAfterRes = await app.request("/api/v1/workspace/network", {
+      headers: { Cookie: cookie },
+    });
+    const netAfter = WorkspaceNetworkResponseSchema.parse(await netAfterRes.json());
+    const osloFacility = netAfter.facilities.find((f) => f.name === "Oslo Nordic Systems AS");
+    expect(osloFacility?.locationPrecision).toBe("HQ_ESTIMATED");
+    const osloLane = netAfter.lanes.find((l) => l.toFacilityId === osloFacility?.facilityId);
+    expect(osloLane?.fromFacilityId).toBe(tartuSite!.facilityId);
+    expect(osloLane?.direction).toBe("DOWNSTREAM");
+  });
+
+  it("Issue #105: persists SupplyLane.productId and scopes GET /network?productId to explicitly linked outbound buyers only", async () => {
+    const app = createTestApp();
+    const { cookie } = await registerAndGetCookie(
+      app,
+      "buyer-exposure@baltic-mfg.ee",
+      "Exposure Test OÜ",
+    );
+
+    const postJson = async (url: string, body: unknown) => {
+      const res = await app.request(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify(body),
+      });
+      expect(res.status).toBe(201);
+      return res.json();
+    };
+
+    const { product: prodA } = (await postJson("/api/v1/workspace/products", {
+      name: "Industrial Pump X",
+      sku: "PUMP-X",
+    })) as { product: { productId: string } };
+    const { product: prodB } = (await postJson("/api/v1/workspace/products", {
+      name: "Sensor Module Y",
+      sku: "SENS-Y",
+    })) as { product: { productId: string } };
+
+    const { input: inputA } = (await postJson("/api/v1/workspace/inputs", {
+      name: "Alloy Housing",
+      category: "Metals",
+      productId: prodA.productId,
+    })) as { input: { inputId: string } };
+
+    const { facility: own } = (await postJson("/api/v1/workspace/facilities", {
+      name: "Tallinn Assembly",
+      kind: "FACTORY",
+      countryCode: "EE",
+      lat: 59.437,
+      lng: 24.7536,
+      isOwnFacility: true,
+      relationshipRole: "OWN",
+    })) as { facility: { facilityId: string } };
+    const { facility: sup } = (await postJson("/api/v1/workspace/facilities", {
+      name: "Riga Foundry",
+      kind: "FACTORY",
+      countryCode: "LV",
+      lat: 56.9496,
+      lng: 24.1052,
+      isOwnFacility: false,
+      relationshipRole: "SUPPLIER",
+    })) as { facility: { facilityId: string } };
+    const { facility: buyer1 } = (await postJson("/api/v1/workspace/facilities", {
+      name: "Helsinki OEM",
+      kind: "WAREHOUSE",
+      countryCode: "FI",
+      lat: 60.1699,
+      lng: 24.9384,
+      isOwnFacility: false,
+      relationshipRole: "CLIENT",
+    })) as { facility: { facilityId: string } };
+    const { facility: buyer2 } = (await postJson("/api/v1/workspace/facilities", {
+      name: "Munich Robotics",
+      kind: "WAREHOUSE",
+      countryCode: "DE",
+      lat: 48.1351,
+      lng: 11.582,
+      isOwnFacility: false,
+      relationshipRole: "CLIENT",
+    })) as { facility: { facilityId: string } };
+    const { facility: unrelatedBuyer } = (await postJson("/api/v1/workspace/facilities", {
+      name: "Stockholm Retail",
+      kind: "WAREHOUSE",
+      countryCode: "SE",
+      lat: 59.3293,
+      lng: 18.0686,
+      isOwnFacility: false,
+      relationshipRole: "CLIENT",
+    })) as { facility: { facilityId: string } };
+
+    await postJson("/api/v1/workspace/lanes", {
+      fromFacilityId: sup.facilityId,
+      toFacilityId: own.facilityId,
+      direction: "UPSTREAM",
+      inputId: inputA.inputId,
+      materialCategory: "Metals",
+      transportMode: "ROAD",
+      volumeSharePct: 100,
+    });
+    const { lane: out1 } = (await postJson("/api/v1/workspace/lanes", {
+      fromFacilityId: own.facilityId,
+      toFacilityId: buyer1.facilityId,
+      direction: "DOWNSTREAM",
+      productId: prodA.productId,
+      materialCategory: "Industrial Pump X",
+      transportMode: "SEA",
+      volumeSharePct: 60,
+    })) as { lane: { laneId: string; productId: string | null } };
+    expect(out1.productId).toBe(prodA.productId);
+
+    // Create second buyer lane unlinked, then link via PATCH
+    const { lane: out2 } = (await postJson("/api/v1/workspace/lanes", {
+      fromFacilityId: own.facilityId,
+      toFacilityId: buyer2.facilityId,
+      direction: "DOWNSTREAM",
+      materialCategory: "Industrial Pump X",
+      transportMode: "ROAD",
+      volumeSharePct: 40,
+    })) as { lane: { laneId: string; productId: string | null } };
+    expect(out2.productId ?? null).toBeNull();
+
+    const patchRes = await app.request(`/api/v1/workspace/lanes/${out2.laneId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ productId: prodA.productId }),
+    });
+    expect(patchRes.status).toBe(200);
+    const { lane: patched } = (await patchRes.json()) as {
+      lane: { productId: string | null };
+    };
+    expect(patched.productId).toBe(prodA.productId);
+
+    // Unrelated buyer linked to Product B
+    await postJson("/api/v1/workspace/lanes", {
+      fromFacilityId: own.facilityId,
+      toFacilityId: unrelatedBuyer.facilityId,
+      direction: "DOWNSTREAM",
+      productId: prodB.productId,
+      materialCategory: "Sensor Module Y",
+      transportMode: "SEA",
+      volumeSharePct: 100,
+    });
+
+    // Filtering network by prodA includes upstream BOM lane + 2 linked buyers, excludes Stockholm Retail
+    const scopedRes = await app.request(
+      `/api/v1/workspace/network?productId=${prodA.productId}`,
+      { headers: { Cookie: cookie } },
+    );
+    expect(scopedRes.status).toBe(200);
+    const scoped = WorkspaceNetworkResponseSchema.parse(await scopedRes.json());
+    const clientNames = scoped.facilities
+      .filter((f) => f.relationshipRole === "CLIENT")
+      .map((f) => f.name)
+      .sort();
+    expect(clientNames).toEqual(["Helsinki OEM", "Munich Robotics"]);
   });
 });
 

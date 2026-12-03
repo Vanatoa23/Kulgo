@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   BulkImportFacilityRowSchema,
   CreateProductInputSchema,
@@ -205,6 +205,7 @@ export const SUPPLIER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] =
     "registry_code",
     "country_code",
     "email",
+    "owned_site",
     "material_category",
     "base_unit",
     "annual_volume",
@@ -219,6 +220,7 @@ export const SUPPLIER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] =
     "556001-1234",
     "SE",
     "sales@nordicaluworks.example",
+    "",
     "Aluminum Extrusions",
     "TONNES",
     "450",
@@ -233,6 +235,7 @@ export const SUPPLIER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] =
     "14001234",
     "EE",
     "orders@balticpcb.example",
+    "",
     "PCB Assembly",
     "UNITS",
     "12000",
@@ -241,6 +244,307 @@ export const SUPPLIER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] =
     "FRAMEWORK",
     "2027-06-30",
     "100",
+  ],
+];
+
+export const BUYER_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] = [
+  [
+    "buyer_name",
+    "country_code",
+    "owned_site",
+    "product_sku",
+    "material_category",
+    "transport_mode",
+    "base_unit",
+    "annual_volume",
+    "annual_spend_eur",
+    "allocation_split_pct",
+    "ref_key",
+    "lane_id",
+  ],
+  [
+    "Helsinki Industrial Systems Oy",
+    "FI",
+    "Tallinn Main Assembly",
+    "SKU-01",
+    "Finished Assemblies",
+    "SEA",
+    "TONNES",
+    "180",
+    "2400000",
+    "60",
+    "helsinki-assemblies",
+    "",
+  ],
+  [
+    "Munich Precision Robotics GmbH",
+    "DE",
+    "Tartu Distribution Hub",
+    "SKU-01",
+    "Finished Assemblies",
+    "ROAD",
+    "TONNES",
+    "120",
+    "1600000",
+    "40",
+    "munich-assemblies",
+    "",
+  ],
+];
+
+export const NETWORK_ONBOARDING_TEMPLATE_ROWS: readonly (readonly string[])[] = [
+  [
+    "recordType",
+    "refKey",
+    "name",
+    "kind",
+    "countryCode",
+    "lat",
+    "lng",
+    "isOwnFacility",
+    "relationshipRole",
+    "sector",
+    "fromFacility",
+    "toFacility",
+    "direction",
+    "productRef",
+    "materialCategory",
+    "transportMode",
+    "volumeSharePct",
+    "annualVolume",
+    "volumeUnit",
+    "annualSpendEur",
+    "riskStatus",
+  ],
+  [
+    "FACILITY",
+    "own-tallinn",
+    "Tallinn Main Assembly",
+    "FACTORY",
+    "EE",
+    "59.4370",
+    "24.7536",
+    "true",
+    "OWN",
+    "Electronics",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "own-tartu",
+    "Tartu Distribution Hub",
+    "WAREHOUSE",
+    "EE",
+    "58.3780",
+    "26.7290",
+    "true",
+    "OWN",
+    "Logistics",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "sup-se",
+    "Nordic AluWorks AB",
+    "FACTORY",
+    "SE",
+    "59.3293",
+    "18.0686",
+    "false",
+    "SUPPLIER",
+    "Metals",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "sup-fi",
+    "Tampere Optics Oy",
+    "FACTORY",
+    "FI",
+    "61.4978",
+    "23.7610",
+    "false",
+    "SUPPLIER",
+    "Electronics",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "cli-fi",
+    "Helsinki Industrial Systems Oy",
+    "CUSTOMER",
+    "FI",
+    "60.1699",
+    "24.9384",
+    "false",
+    "CLIENT",
+    "Industrial Automation",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "FACILITY",
+    "cli-de",
+    "Munich Precision Robotics GmbH",
+    "CUSTOMER",
+    "DE",
+    "48.1351",
+    "11.5820",
+    "false",
+    "CLIENT",
+    "Robotics",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ],
+  [
+    "LANE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "sup-se",
+    "own-tallinn",
+    "UPSTREAM",
+    "",
+    "Aluminum Extrusions",
+    "SEA",
+    "100",
+    "450",
+    "TONNES",
+    "620000",
+    "GREEN",
+  ],
+  [
+    "LANE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "sup-fi",
+    "own-tartu",
+    "UPSTREAM",
+    "",
+    "Optical Sensors",
+    "SEA",
+    "100",
+    "120",
+    "TONNES",
+    "340000",
+    "GREEN",
+  ],
+  [
+    "LANE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "own-tallinn",
+    "cli-fi",
+    "DOWNSTREAM",
+    "",
+    "Finished Assemblies",
+    "SEA",
+    "60",
+    "180",
+    "TONNES",
+    "2400000",
+    "GREEN",
+  ],
+  [
+    "LANE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "own-tartu",
+    "cli-de",
+    "DOWNSTREAM",
+    "",
+    "Finished Assemblies",
+    "ROAD",
+    "40",
+    "120",
+    "TONNES",
+    "1600000",
+    "GREEN",
   ],
 ];
 
@@ -279,12 +583,44 @@ export interface OnboardingContractItem {
   contractEndDate: string | null;
 }
 
+type ImportLaneItem = {
+  rowNumber: number;
+  raw: unknown;
+  ownedEndpoint?: "from" | "to";
+};
+
+type ImportFacilityItem = {
+  rowNumber: number;
+  raw: unknown;
+  hasExactCoordinates?: boolean;
+};
+
 export interface ParsedCsvPayload {
-  facilities: Array<{ rowNumber: number; raw: Record<string, unknown> }>;
-  lanes: Array<{ rowNumber: number; raw: Record<string, unknown> }>;
+  facilities: ImportFacilityItem[];
+  lanes: Array<ImportLaneItem>;
+  products: Array<{ rowNumber: number; raw: unknown }>;
+  inputs: Array<{ rowNumber: number; raw: unknown }>;
   errors: BulkImportError[];
   outreachHints: SupplierOutreachHint[];
   onboardingContracts?: OnboardingContractItem[];
+}
+
+function spreadsheetProductFields(record: Record<string, string>) {
+  return {
+    productId: record.productid || undefined,
+    productRef: record.productref || undefined,
+    productSku: record.productsku || undefined,
+    productName: record.productname || undefined,
+  };
+}
+
+function spreadsheetLaneIdentity(record: Record<string, string>) {
+  const refKey = record.refkey || "";
+  const isUuid = UUID_RE.test(refKey);
+  return {
+    laneId: record.laneid || (isUuid ? refKey : undefined),
+    refKey: refKey && !isUuid ? refKey : undefined,
+  };
 }
 
 export function parseBulkImportCsv(csvText: string): ParsedCsvPayload {
@@ -296,6 +632,8 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
     return {
       facilities: [],
       lanes: [],
+      products: [],
+      inputs: [],
       errors: [
         {
           row: 1,
@@ -317,9 +655,10 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
   }
 
   const headers = matrix[0]!.map(normalizeHeaderKey);
-  const facilities: Array<{ rowNumber: number; raw: Record<string, unknown> }> =
-    [];
-  const lanes: Array<{ rowNumber: number; raw: Record<string, unknown> }> = [];
+  const facilities: ImportFacilityItem[] = [];
+  const lanes: ImportLaneItem[] = [];
+  const products: ParsedCsvPayload["products"] = [];
+  const inputs: ParsedCsvPayload["inputs"] = [];
   const errors: BulkImportError[] = [];
   const rawOutreachHints: SupplierOutreachHint[] = [];
   const onboardingContracts: OnboardingContractItem[] = [];
@@ -392,11 +731,18 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
 
       if (materialCat || annualVol !== null || annualSpd !== null) {
         const splitPct = parseOptionalNumber(record.warehousesplit);
+        const targetSiteRef =
+          record.ownedsite ||
+          record.tofacility ||
+          record.tofacilityref ||
+          record.destinationfacility ||
+          "__OWN_PRIMARY__";
         lanes.push({
           rowNumber,
+          ownedEndpoint: "to",
           raw: {
             fromFacilityRef: refKey,
-            toFacilityRef: "__OWN_PRIMARY__",
+            toFacilityRef: targetSiteRef,
             direction: "UPSTREAM",
             materialCategory: materialCat || "General Materials",
             transportMode: (record.transportmode || "ROAD").toUpperCase(),
@@ -428,6 +774,95 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
       continue;
     }
 
+    // Path C — Buyer / Client Onboarding Spreadsheet row (`buyer_name` or `client_name`)
+    if (
+      (headers.includes("buyername") || headers.includes("clientname")) &&
+      !record.recordtype &&
+      !record.type
+    ) {
+      const buyerName = record.buyername || record.clientname || "";
+      if (!buyerName) {
+        errors.push({
+          row: rowNumber,
+          entity: "FACILITY",
+          field: "buyer_name",
+          message: "buyer_name is required.",
+        });
+        continue;
+      }
+
+      const countryCode = (record.countrycode || "EE").toUpperCase();
+      if (!/^[A-Z]{2}$/.test(countryCode)) {
+        errors.push({
+          row: rowNumber,
+          entity: "FACILITY",
+          field: "country_code",
+          message: `Invalid country_code "${record.countrycode}". Expected 2-letter ISO code.`,
+        });
+        continue;
+      }
+
+      const centroid = IMPORT_COUNTRY_CENTROIDS[countryCode] ?? [59.437, 24.7536];
+      const explicitLat = parseOptionalNumber(record.lat);
+      const explicitLng = parseOptionalNumber(record.lng);
+      const lat = explicitLat ?? centroid[0];
+      const lng = explicitLng ?? centroid[1];
+      const hasExactCoords =
+        explicitLat !== undefined && explicitLng !== undefined;
+      const refKey = `cli-row-${rowNumber}`;
+
+      facilities.push({
+        rowNumber,
+        raw: {
+          refKey,
+          name: buyerName,
+          kind: "CUSTOMER",
+          locationPrecision: hasExactCoords ? "SITE_VERIFIED" : "HQ_ESTIMATED",
+          countryCode,
+          regionCode: record.regioncode || null,
+          lat,
+          lng,
+          isOwnFacility: false,
+          relationshipRole: "CLIENT",
+          sector: record.sector || record.materialcategory || null,
+          registryCode: record.registrycode || null,
+        },
+      });
+
+      const fromSiteRef =
+        record.ownedsite ||
+        record.fromfacility ||
+        record.fromfacilityref ||
+        record.sourcefacility ||
+        "__OWN_PRIMARY__";
+      const splitPct =
+        parseOptionalNumber(record.allocationsplitpct) ??
+        parseOptionalNumber(record.warehousesplit) ??
+        parseOptionalNumber(record.volumesharepct);
+      lanes.push({
+        rowNumber,
+        ownedEndpoint: "from",
+        raw: {
+          ...spreadsheetLaneIdentity(record),
+          fromFacilityRef: fromSiteRef,
+          toFacilityRef: refKey,
+          direction: "DOWNSTREAM",
+          ...spreadsheetProductFields(record),
+          materialCategory: record.materialcategory || "Finished Goods Delivery",
+          transportMode: (record.transportmode || "ROAD").toUpperCase(),
+          volumeSharePct: splitPct ?? 100,
+          allocationSplitPct: splitPct ?? null,
+          annualVolume: parseOptionalNumber(record.annualvolume) ?? null,
+          volumeUnit: (record.baseunit || record.volumeunit || "TONNES").toUpperCase(),
+          annualSpendEur: parseOptionalNumber(record.annualspendeur) ?? null,
+          contractEndDate: normalizeSpreadsheetDate(record.contractenddate),
+          contractTerms: record.contracttype || record.contractterms || null,
+          riskStatus: "GREEN",
+        },
+      });
+      continue;
+    }
+
     const explicitType = (
       record.recordtype ||
       record.type ||
@@ -447,18 +882,56 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
           ? "FACILITY"
           : "");
 
-    if (inferredType === "FACILITY") {
-      const ownFlag = parseOptionalBoolean(record.isownfacility);
-      if (ownFlag.error) {
-        errors.push({
-          row: rowNumber,
-          entity: "FACILITY",
-          field: "isOwnFacility",
-          message: ownFlag.error,
-        });
-        continue;
+    if (inferredType === "PRODUCT") {
+      products.push({
+        rowNumber,
+        raw: {
+          productId: record.productid || record.refkey,
+          name: record.name,
+          sku: record.sku || null,
+          description: record.description || null,
+          annualRevenueEur: record.annualrevenueeur ? Number(record.annualrevenueeur) : null,
+          grossMarginPct: record.grossmarginpct ? Number(record.grossmarginpct) : null,
+        },
+      });
+    } else if (inferredType === "INPUT") {
+      const pcfVerified = parseOptionalBoolean(record.pcfverified);
+      let unitConversionFactors: unknown;
+      if (record.unitconversionfactors) {
+        try {
+          unitConversionFactors = JSON.parse(record.unitconversionfactors);
+        } catch {
+          errors.push({
+            row: rowNumber,
+            entity: "INPUT",
+            field: "unitConversionFactors",
+            message: "Expected unit conversion factors as a JSON object.",
+          });
+          continue;
+        }
       }
-
+      inputs.push({
+        rowNumber,
+        raw: {
+          inputId: record.inputid || record.refkey,
+          productId: record.productid || null,
+          name: record.name,
+          category: record.category || record.materialcategory,
+          unit: (record.unit || record.volumeunit || "TONNES").toUpperCase(),
+          baseUnit: record.baseunit?.toUpperCase() || undefined,
+          unitFamily: record.unitfamily?.toUpperCase() || undefined,
+          unitConversionFactors,
+          totalAnnualDemand: parseOptionalNumber(record.totalannualdemand),
+          materialCriticality: parseOptionalNumber(record.materialcriticality),
+          cnCode: record.cncode || undefined,
+          materialArchetype: record.materialarchetype?.toUpperCase() || undefined,
+          unitMassKg: parseOptionalNumber(record.unitmasskg),
+          productEmissionFactorTco2ePerUnit: parseOptionalNumber(record.productemissionfactortco2eperunit),
+          pcfVerified: pcfVerified.error ? record.pcfverified : pcfVerified.value,
+        },
+      });
+    } else if (inferredType === "FACILITY") {
+      const ownFlag = parseOptionalBoolean(record.isownfacility);
       const rawFac: Record<string, unknown> = {
         refKey: record.refkey || undefined,
         name: record.name,
@@ -472,11 +945,22 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
       if (record.locationprecision) {
         rawFac.locationPrecision = record.locationprecision.toUpperCase();
       }
+      // Imported partner locations can use a centroid when no coordinates are supplied.
+      const centroid = IMPORT_COUNTRY_CENTROIDS[(record.countrycode || "").toUpperCase()];
+      if (
+        centroid && !record.lat && !record.lng &&
+        (!record.locationprecision || record.locationprecision.toUpperCase() === "HQ_ESTIMATED") &&
+        ownFlag.value !== true && (record.relationshiprole || "").toUpperCase() !== "OWN" &&
+        (record.kind || "").toUpperCase() !== "HQ"
+      ) {
+        [rawFac.lat, rawFac.lng] = centroid;
+        rawFac.locationPrecision = "HQ_ESTIMATED";
+      }
       if (headers.includes("regioncode")) {
         rawFac.regionCode = record.regioncode || null;
       }
-      if (ownFlag.value !== undefined) {
-        rawFac.isOwnFacility = ownFlag.value;
+      if (ownFlag.error || ownFlag.value !== undefined) {
+        rawFac.isOwnFacility = ownFlag.error ? record.isownfacility : ownFlag.value;
       }
       if (record.relationshiprole) {
         rawFac.relationshipRole = record.relationshiprole.toUpperCase();
@@ -499,21 +983,21 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
       facilities.push({
         rowNumber,
         raw: rawFac,
+        hasExactCoordinates: Boolean(record.lat && record.lng),
       });
     } else if (inferredType === "LANE") {
       const fromRef =
         record.fromfacilityref || record.fromfacility || undefined;
       const toRef = record.tofacilityref || record.tofacility || undefined;
       const pcfVerified = parseOptionalBoolean(record.pcfverified);
-      const rawRefKey = record.refkey || "";
       const rawLane: Record<string, unknown> = {
-        laneId: record.laneid || (UUID_RE.test(rawRefKey) ? rawRefKey : undefined),
-        refKey: rawRefKey && !UUID_RE.test(rawRefKey) ? rawRefKey : undefined,
+        ...spreadsheetLaneIdentity(record),
         fromFacilityId: record.fromfacilityid || undefined,
         toFacilityId: record.tofacilityid || undefined,
         fromFacilityRef: fromRef,
         toFacilityRef: toRef,
         materialCategory: record.materialcategory,
+        ...spreadsheetProductFields(record),
       };
       if (record.direction) {
         rawLane.direction = record.direction.toUpperCase();
@@ -624,7 +1108,7 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
         row: rowNumber,
         entity: "ROW",
         field: "recordType",
-        message: `Unsupported or missing recordType "${explicitType || "(empty)"}". Expected FACILITY or LANE.`,
+        message: `Unsupported or missing recordType "${explicitType || "(empty)"}". Expected FACILITY, LANE, PRODUCT, or INPUT.`,
       });
     }
   }
@@ -639,7 +1123,7 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
   }
   const outreachHints = [...outreachHintsMap.values()];
 
-  return { facilities, lanes, errors, outreachHints, onboardingContracts };
+  return { facilities, lanes, products, inputs, errors, outreachHints, onboardingContracts };
 }
 
 function facilityDedupeKey(input: {
@@ -659,7 +1143,7 @@ export function normalizeLaneMaterialKey(materialCategory: string): string {
  * explicit laneId or external refKey is supplied.
  *
  * Preserves genuinely distinct lanes sharing the same origin and destination
- * endpoints by including resolved direction, linked BOM inputId, normalized
+ * endpoints by including resolved direction, linked BOM input and product IDs, normalized
  * materialCategory, and transportMode.
  */
 export function laneNaturalKey(input: {
@@ -667,6 +1151,7 @@ export function laneNaturalKey(input: {
   toFacilityId: string;
   direction: LaneDirection;
   inputId: string | null;
+  productId?: string | null;
   materialCategory: string;
   transportMode: string;
 }): string {
@@ -675,6 +1160,7 @@ export function laneNaturalKey(input: {
     input.toFacilityId,
     input.direction,
     input.inputId ?? "",
+    input.productId ?? "",
     normalizeLaneMaterialKey(input.materialCategory),
     input.transportMode.trim().toUpperCase(),
   ].join("|");
@@ -854,6 +1340,13 @@ function buildLaneUpdatePatch(
     patch.inputId = incoming.inputId ?? null;
   }
   if (
+    (raw.productId !== undefined || raw.productRef !== undefined ||
+      raw.productSku !== undefined || raw.productName !== undefined) &&
+    (incoming.productId ?? null) !== (existing.productId ?? null)
+  ) {
+    patch.productId = incoming.productId ?? null;
+  }
+  if (
     incoming.materialCategory.trim() !== existing.materialCategory.trim()
   ) {
     patch.materialCategory = incoming.materialCategory;
@@ -1029,15 +1522,26 @@ function buildLaneUpdatePatch(
 }
 
 type BulkImportPayload = {
-  facilities: Array<{ rowNumber: number; raw: unknown }>;
-  lanes: Array<{ rowNumber: number; raw: unknown }>;
+  facilities: ImportFacilityItem[];
+  lanes: ImportLaneItem[];
   initialErrors?: BulkImportError[];
   products?: Array<{ rowNumber: number; raw: unknown }>;
   inputs?: Array<{ rowNumber: number; raw: unknown }>;
   orgDefaults?: { name?: string; countryCode?: string };
   onboardingContracts?: OnboardingContractItem[];
   dryRun?: boolean;
+  allowDefaultOwnedSite?: boolean;
+  defaultOwnedSiteId?: string;
 };
+
+export class OwnedSiteImportError extends WorkspaceValidationError {
+  constructor(
+    message: string,
+    readonly reason: "CONFIRM_HQ" | "SELECT_SITE" | "INVALID_SITE",
+  ) {
+    super(message);
+  }
+}
 
 // Hold the guard across the snapshot and writes within this repository instance.
 const importQueues = new WeakMap<WorkspaceRepository, Map<string, Promise<BulkImportSummary>>>();
@@ -1084,48 +1588,6 @@ async function executeBulkImportUnlocked(
     );
   }
 
-  const productIds = new Map((await workspaceRepo.listProducts(orgId)).map(p => [p.productId, p.productId]));
-  const inputIds = new Map((await workspaceRepo.listInputs(orgId)).map(i => [i.inputId, i.inputId]));
-  for (const item of payload.products ?? []) {
-    const raw = item.raw as Record<string, unknown> | null;
-    const parsed = CreateProductInputSchema.safeParse(raw);
-    if (!parsed.success || !raw || typeof raw.productId !== "string" || !UUID_RE.test(raw.productId)) {
-      errors.push({ row: item.rowNumber, entity: "PRODUCT", message: "Invalid product or missing productId" });
-      continue;
-    }
-    try {
-      const targetId = productIds.get(raw.productId) ?? importedEntityId(orgId, "product", raw.productId);
-      if (![...productIds.values()].includes(targetId) && !dryRun) {
-        await workspaceRepo.createProduct(orgId, parsed.data, targetId);
-      }
-      productIds.set(raw.productId, targetId);
-    } catch (err) {
-      errors.push({ row: item.rowNumber, entity: "PRODUCT", message: err instanceof Error ? err.message : "Failed to create product" });
-    }
-  }
-  for (const item of payload.inputs ?? []) {
-    const raw = item.raw as Record<string, unknown> | null;
-    const parsed = CreateSupplyInputInputSchema.safeParse(raw);
-    if (!parsed.success || !raw || typeof raw.inputId !== "string" || !UUID_RE.test(raw.inputId)) {
-      errors.push({ row: item.rowNumber, entity: "INPUT", message: "Invalid input or missing inputId" });
-      continue;
-    }
-    const productId = parsed.data.productId ? productIds.get(parsed.data.productId) : null;
-    if (parsed.data.productId && !productId) {
-      errors.push({ row: item.rowNumber, entity: "INPUT", field: "productId", message: "Referenced product was not found in this organization or import" });
-      continue;
-    }
-    try {
-      const targetId = inputIds.get(raw.inputId) ?? importedEntityId(orgId, "input", raw.inputId);
-      if (![...inputIds.values()].includes(targetId) && !dryRun) {
-        await workspaceRepo.createInput(orgId, { ...parsed.data, productId }, targetId);
-      }
-      inputIds.set(raw.inputId, targetId);
-    } catch (err) {
-      errors.push({ row: item.rowNumber, entity: "INPUT", message: err instanceof Error ? err.message : "Failed to create input" });
-    }
-  }
-
   // Load org's existing facilities strictly scoped to orgId so lanes can reference
   // either newly imported facilities (by refKey, facilityId, or name) or existing org facilities.
   const existingFacilities = await workspaceRepo.listFacilities(orgId);
@@ -1148,8 +1610,7 @@ async function executeBulkImportUnlocked(
       nameToFacilityIds.set(nameKey, list);
     }
     if (refKey) {
-      refToFacilityId.set(refKey.trim(), facilityId);
-      refToFacilityId.set(refKey.trim().toLowerCase(), facilityId);
+      refToFacilityId.set(refKey.toLowerCase(), facilityId);
     }
   };
 
@@ -1160,33 +1621,82 @@ async function executeBulkImportUnlocked(
     existingByDedupeKey.set(key, [...(existingByDedupeKey.get(key) ?? []), fac.facilityId]);
   }
 
+  const isPrimarySite = (value: unknown) =>
+    typeof value === "string" && value.trim() === "__OWN_PRIMARY__";
+  const needsOwnPrimary = payload.lanes.some(({ raw }) => {
+    const row = raw as Record<string, unknown> | null;
+    return [row?.fromFacilityId ?? row?.fromFacilityRef, row?.toFacilityId ?? row?.toFacilityRef].some(isPrimarySite);
+  });
+  const requiresOwnedSite = needsOwnPrimary ||
+    Boolean(payload.defaultOwnedSiteId) || payload.lanes.some((item) => item.ownedEndpoint);
+
+  const facilityWrites: Array<() => Promise<void>> = [];
+  const incomingAliases = new Map<string, { dedupeKey: string; sourceId?: string }>();
+
   let createdFacilities = 0;
+  let createdSuppliers = 0;
+  let createdOwnSites = 0;
+  let createdClients = 0;
+  let approximateLocationCount = 0;
+  let autoCreatedDefaultSiteName: string | null = null;
   let updatedFacilities = 0;
   let skippedFacilities = 0;
   for (const item of payload.facilities) {
+    const rawObj =
+      item.raw && typeof item.raw === "object"
+        ? (item.raw as Record<string, unknown>)
+        : {};
     const parsed = BulkImportFacilityRowSchema.safeParse(item.raw);
+    const declaresOwn = String(rawObj.relationshipRole ?? "").toUpperCase() === "OWN" ||
+      rawObj.isOwnFacility === true;
+    const malformedOwnFlag = rawObj.isOwnFacility !== undefined &&
+      typeof rawObj.isOwnFacility !== "boolean";
+    if ((requiresOwnedSite && malformedOwnFlag) || (declaresOwn && (
+      !parsed.success ||
+      (rawObj.relationshipRole !== undefined && rawObj.isOwnFacility !== undefined &&
+        (rawObj.relationshipRole === "OWN") !== rawObj.isOwnFacility)
+    ))) {
+      throw new OwnedSiteImportError(
+        `Invalid owned site on row ${item.rowNumber}. Check the ownership fields and provide valid coordinates before importing.`,
+        "INVALID_SITE",
+      );
+    }
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
       errors.push({
         row: item.rowNumber,
         entity: "FACILITY",
         field: firstIssue?.path.join(".") || undefined,
-        message: firstIssue?.message ?? "Invalid facility row",
+        message: typeof rawObj.isOwnFacility === "string" && firstIssue?.path[0] === "isOwnFacility"
+          ? (parseOptionalBoolean(rawObj.isOwnFacility).error ?? firstIssue.message)
+          : (firstIssue?.message ?? "Invalid facility row"),
       });
       continue;
     }
 
-    const rawObj =
-      item.raw && typeof item.raw === "object"
-        ? (item.raw as Record<string, unknown>)
-        : {};
     const { refKey, facilityId: exportedId, ...createInput } = parsed.data;
     const dedupeKey = facilityDedupeKey(createInput);
-    const sourceId = exportedId ?? (refKey && UUID_RE.test(refKey) ? refKey : undefined);
+    const sourceId = (exportedId ?? (refKey && UUID_RE.test(refKey) ? refKey : undefined))?.toLowerCase();
     const stableId = sourceId ? importedEntityId(orgId, "facility", sourceId) : undefined;
+    if (refKey && !UUID_RE.test(refKey)) {
+      const key = refKey.toLowerCase();
+      const prior = incomingAliases.get(key);
+      if (prior && (prior.dedupeKey !== dedupeKey || prior.sourceId !== sourceId)) {
+        throw new WorkspaceValidationError(
+          `Facility reference "${refKey}" on row ${item.rowNumber} identifies multiple facilities. Give each facility a unique reference.`,
+        );
+      }
+      incomingAliases.set(key, { dedupeKey, sourceId });
+    }
     const namedMatches = existingByDedupeKey.get(dedupeKey) ?? [];
-    const explicitMatch = refKey ? refToFacilityId.get(refKey.trim()) : undefined;
+    const explicitMatch = refKey ? refToFacilityId.get(refKey.toLowerCase()) : undefined;
     if (!sourceId && !explicitMatch && namedMatches.length > 1) {
+      if (declaresOwn) {
+        throw new OwnedSiteImportError(
+          `Owned site on row ${item.rowNumber} matches multiple facilities. Provide its facility ID.`,
+          "INVALID_SITE",
+        );
+      }
       errors.push({ row: item.rowNumber, entity: "FACILITY", field: "name", message: "Multiple facilities match this name, kind, and country; provide an explicit facility ID" });
       continue;
     }
@@ -1199,29 +1709,30 @@ async function executeBulkImportUnlocked(
       if (existingFac) {
         const patch = buildFacilityUpdatePatch(existingFac, createInput, rawObj);
         if (Object.keys(patch).length > 0) {
-          try {
-            const updated = dryRun
-              ? {
-                  ...existingFac,
-                  ...patch,
-                  ...resolveUpdatedFacilityRoleAndOwn(
-                    existingFac,
-                    patch,
-                    patch.kind ?? existingFac.kind,
-                  ),
-                }
-              : ((await workspaceRepo.updateFacility(orgId, existingMatchId, patch)) ?? { ...existingFac, ...patch });
-            facilitiesById.set(existingMatchId, updated);
-            updatedFacilities += 1;
-          } catch (err) {
-            errors.push({
-              row: item.rowNumber,
-              entity: "FACILITY",
-              message:
-                err instanceof Error ? err.message : "Failed to update facility",
-            });
-            continue;
-          }
+          const updated = {
+            ...existingFac,
+            ...patch,
+            ...resolveUpdatedFacilityRoleAndOwn(existingFac, patch, patch.kind ?? existingFac.kind),
+          };
+          facilitiesById.set(existingMatchId, updated);
+          updatedFacilities += 1;
+          facilityWrites.push(async () => {
+            try {
+              const saved = await workspaceRepo.updateFacility(orgId, existingMatchId, patch);
+              if (!saved) throw new Error("Facility no longer exists");
+            } catch (err) {
+              if (resolveFacilityRole(updated) === "OWN" || resolveFacilityRole(existingFac) === "OWN") {
+                throw new WorkspaceValidationError(`Could not update owned site on row ${item.rowNumber}.`);
+              }
+              facilitiesById.set(existingMatchId, existingFac);
+              updatedFacilities -= 1;
+              errors.push({
+                row: item.rowNumber,
+                entity: "FACILITY",
+                message: err instanceof Error ? err.message : "Failed to update facility",
+              });
+            }
+          });
         } else {
           skippedFacilities += 1;
         }
@@ -1229,139 +1740,315 @@ async function executeBulkImportUnlocked(
         skippedFacilities += 1;
       }
       registerFacilityRef(existingMatchId, createInput.name, refKey);
-      if (exportedId) refToFacilityId.set(exportedId, existingMatchId);
+      if (exportedId) refToFacilityId.set(exportedId.toLowerCase(), existingMatchId);
       continue;
     }
 
-    try {
-      const created: Facility = dryRun
-        ? {
-            facilityId:
-              stableId ??
-              importedEntityId(
-                orgId,
-                "dryrun-facility",
-                `${item.rowNumber}:${dedupeKey}`,
-              ),
-            ownerOrgId: orgId,
-            name: createInput.name,
-            kind: createInput.kind,
-            locationPrecision: createInput.locationPrecision,
-            countryCode: createInput.countryCode,
-            regionCode: createInput.regionCode ?? null,
-            lat: createInput.lat,
-            lng: createInput.lng,
-            ...normalizeFacilityRoleAndOwn(createInput),
-            isPartnerVerified: false,
-            sector: createInput.sector ?? null,
-            esgBadges: createInput.esgBadges ?? [],
-            estimatedScope12Tco2e: createInput.estimatedScope12Tco2e ?? null,
-            defaultCarryingCostPct: createInput.defaultCarryingCostPct ?? null,
-            annualElectricityMwh: createInput.annualElectricityMwh ?? null,
-            renewableElectricityPct: createInput.renewableElectricityPct ?? null,
-            renewableInstrumentsVerified:
-              createInput.renewableInstrumentsVerified ?? false,
-            annualRevenueEur: createInput.annualRevenueEur ?? null,
-            registryCode: createInput.registryCode ?? null,
-          }
-        : await workspaceRepo.createFacility(orgId, createInput, stableId);
-      createdFacilities += 1;
-      if (!dryRun) persistedFacilityIds.add(created.facilityId);
-      facilitiesById.set(created.facilityId, created);
-      if (!exportedId && !refKey) existingByDedupeKey.set(dedupeKey, [created.facilityId]);
-      registerFacilityRef(created.facilityId, created.name, refKey);
-      if (exportedId) refToFacilityId.set(exportedId, created.facilityId);
-    } catch (err) {
-      errors.push({
-        row: item.rowNumber,
-        entity: "FACILITY",
-        message:
-          err instanceof Error ? err.message : "Failed to create facility",
-      });
+    if (item.hasExactCoordinates && rawObj.locationPrecision === undefined) {
+      createInput.locationPrecision = "SITE_VERIFIED";
     }
+    const created: Facility = {
+      facilityId: stableId ?? randomUUID(),
+      ownerOrgId: orgId,
+      name: createInput.name,
+      kind: createInput.kind,
+      locationPrecision: createInput.locationPrecision,
+      countryCode: createInput.countryCode,
+      regionCode: createInput.regionCode ?? null,
+      lat: createInput.lat,
+      lng: createInput.lng,
+      ...normalizeFacilityRoleAndOwn(createInput),
+      isPartnerVerified: false,
+      sector: createInput.sector ?? null,
+      esgBadges: createInput.esgBadges ?? [],
+      estimatedScope12Tco2e: createInput.estimatedScope12Tco2e ?? null,
+      defaultCarryingCostPct: createInput.defaultCarryingCostPct ?? null,
+      annualElectricityMwh: createInput.annualElectricityMwh ?? null,
+      renewableElectricityPct: createInput.renewableElectricityPct ?? null,
+      renewableInstrumentsVerified:
+        createInput.renewableInstrumentsVerified ?? false,
+      annualRevenueEur: createInput.annualRevenueEur ?? null,
+      registryCode: createInput.registryCode ?? null,
+    };
+    const facRole = resolveFacilityRole(created);
+    const approximate = created.locationPrecision === "HQ_ESTIMATED";
+    const countFacility = (delta: number) => {
+      createdFacilities += delta;
+      if (facRole === "OWN") createdOwnSites += delta;
+      else if (facRole === "CLIENT") createdClients += delta;
+      else createdSuppliers += delta;
+      if (approximate) approximateLocationCount += delta;
+    };
+
+    countFacility(1);
+    facilitiesById.set(created.facilityId, created);
+    if (!sourceId) existingByDedupeKey.set(dedupeKey, [created.facilityId]);
+    registerFacilityRef(created.facilityId, created.name, refKey);
+    if (exportedId) refToFacilityId.set(exportedId.toLowerCase(), created.facilityId);
+    facilityWrites.push(async () => {
+      try {
+        await workspaceRepo.createFacility(orgId, createInput, created.facilityId);
+        persistedFacilityIds.add(created.facilityId);
+      } catch (err) {
+        if (facRole === "OWN") {
+          throw new WorkspaceValidationError(`Could not create owned site on row ${item.rowNumber}.`);
+        }
+        facilitiesById.delete(created.facilityId);
+        countFacility(-1);
+        errors.push({
+          row: item.rowNumber,
+          entity: "FACILITY",
+          message: err instanceof Error ? err.message : "Failed to create facility",
+        });
+      }
+    });
   }
 
-  const ownFacilitiesNow = [...facilitiesById.values()].filter(
-    (f) => f.isOwnFacility,
-  );
-  let primaryOwnFacilityId = ownFacilitiesNow[0]?.facilityId ?? null;
+  const ownSites = [...facilitiesById.values()].filter((f) => resolveFacilityRole(f) === "OWN");
+  let primaryOwnFacilityId: string | null = null;
+  let defaultSite: { id: string; input: CreateFacilityInput } | undefined;
 
-  if (primaryOwnFacilityId === null && payload.lanes.some((item) => {
-    const raw = item.raw as Record<string, unknown> | null;
-    return raw?.toFacilityRef === "__OWN_PRIMARY__" || raw?.toFacilityId === "__OWN_PRIMARY__";
-  })) {
-    const countryCode = payload.orgDefaults?.countryCode ?? "EE";
-    const centroid = IMPORT_COUNTRY_CENTROIDS[countryCode] ?? [59.437, 24.7536];
-    const hqName = payload.orgDefaults?.name ? `${payload.orgDefaults.name} HQ` : "Primary Operations HQ";
-    try {
-      const hqInput: CreateFacilityInput = {
-        name: hqName,
+  if (payload.defaultOwnedSiteId) {
+    const selected = payload.defaultOwnedSiteId.toLowerCase();
+    if (!existingFacilities.some((site) => site.facilityId === selected && resolveFacilityRole(site) === "OWN") ||
+        !ownSites.some((site) => site.facilityId === selected)) {
+      throw new OwnedSiteImportError(
+        "The selected owned site is no longer available. Choose a current owned site.",
+        "INVALID_SITE",
+      );
+    }
+    primaryOwnFacilityId = selected;
+  } else if (needsOwnPrimary) {
+    if (ownSites.length > 1) {
+      throw new OwnedSiteImportError(
+        "Multiple owned sites are available. Choose an owned site or specify the site for each route.",
+        "SELECT_SITE",
+      );
+    }
+    primaryOwnFacilityId = ownSites[0]?.facilityId ?? null;
+    if (payload.allowDefaultOwnedSite === true && primaryOwnFacilityId &&
+        persistedFacilityIds.has(primaryOwnFacilityId) &&
+        primaryOwnFacilityId !== importedEntityId(orgId, "facility", "__OWN_PRIMARY__")) {
+      throw new OwnedSiteImportError(
+        "An owned site already exists. Select it to route this import.",
+        "SELECT_SITE",
+      );
+    }
+    if (!primaryOwnFacilityId) {
+      if (payload.allowDefaultOwnedSite !== true) {
+        throw new OwnedSiteImportError(
+          "No owned site exists for these routes. Include an owned site or confirm creating an approximate HQ.",
+          "CONFIRM_HQ",
+        );
+      }
+      const countryCode = payload.orgDefaults?.countryCode ?? "EE";
+      const centroid = IMPORT_COUNTRY_CENTROIDS[countryCode];
+      if (!centroid) {
+        throw new OwnedSiteImportError(
+          `No approximate HQ location is available for ${countryCode}. Include an owned site with coordinates.`,
+          "INVALID_SITE",
+        );
+      }
+      const input: CreateFacilityInput = {
+        name: payload.orgDefaults?.name ? `${payload.orgDefaults.name} HQ` : "Primary Operations HQ",
         kind: "HQ",
         locationPrecision: "HQ_ESTIMATED",
         countryCode,
-        regionCode: null,
         lat: centroid[0],
         lng: centroid[1],
         isOwnFacility: true,
         relationshipRole: "OWN",
-        sector: null,
       };
-      const createdOwn: Facility = dryRun
-        ? {
-            facilityId: importedEntityId(orgId, "dryrun-facility", "__OWN_PRIMARY__"),
-            ownerOrgId: orgId,
-            name: hqInput.name,
-            kind: "HQ",
-            locationPrecision: "HQ_ESTIMATED",
-            countryCode,
-            regionCode: null,
-            lat: centroid[0],
-            lng: centroid[1],
-            isOwnFacility: true,
-            relationshipRole: "OWN",
-            isPartnerVerified: false,
-            sector: null,
-            esgBadges: [],
-            estimatedScope12Tco2e: null,
-          }
-        : await workspaceRepo.createFacility(orgId, hqInput);
-      primaryOwnFacilityId = createdOwn.facilityId;
-      createdFacilities += 1;
-      if (!dryRun) persistedFacilityIds.add(createdOwn.facilityId);
-      facilitiesById.set(createdOwn.facilityId, createdOwn);
-      registerFacilityRef(createdOwn.facilityId, createdOwn.name);
-    } catch {
-      // non-fatal if creation fails here
+      const id = importedEntityId(orgId, "facility", "__OWN_PRIMARY__");
+      if (facilitiesById.has(id)) {
+        throw new OwnedSiteImportError(
+          "The previous default HQ is no longer an owned site. Include a current owned site.",
+          "INVALID_SITE",
+        );
+      }
+      primaryOwnFacilityId = id;
+      defaultSite = { id, input };
+      facilitiesById.set(id, {
+        ...input,
+        facilityId: id,
+        ownerOrgId: orgId,
+        isPartnerVerified: false,
+        regionCode: null,
+        sector: null,
+        esgBadges: [],
+        estimatedScope12Tco2e: null,
+      });
     }
   }
+
+  const findFacilitiesByName = (name: string) => {
+    const key = name.trim().toLowerCase();
+    return (nameToFacilityIds.get(key) ?? []).filter(
+      (id) => facilitiesById.get(id)?.name.trim().toLowerCase() === key,
+    );
+  };
 
   const resolveFacilityRef = (
     explicitId: string | undefined,
     ref: string | undefined,
   ): string | null => {
-    if (ref === "__OWN_PRIMARY__") {
-      return primaryOwnFacilityId;
-    }
+    if (isPrimarySite(explicitId ?? ref)) return primaryOwnFacilityId;
     if (explicitId) {
-      return facilitiesById.get(explicitId.toLowerCase())?.facilityId
-        ?? refToFacilityId.get(explicitId)
-        ?? refToFacilityId.get(explicitId.toLowerCase())
-        ?? null;
+      const key = explicitId.toLowerCase();
+      const facilityId = facilitiesById.get(key)?.facilityId ??
+        refToFacilityId.get(key) ?? importedEntityId(orgId, "facility", key);
+      return facilitiesById.has(facilityId) ? facilityId : null;
     }
     if (ref) {
       const trimmed = ref.trim();
       const byId = facilitiesById.get(trimmed.toLowerCase());
       if (byId) return byId.facilityId;
-      const byRef =
-        refToFacilityId.get(trimmed) ??
-        refToFacilityId.get(trimmed.toLowerCase());
-      if (byRef) return byRef;
-      const byName = nameToFacilityIds.get(trimmed.toLowerCase());
-      if (byName && byName.length === 1) {
-        return byName[0]!;
-      }
+      const byRef = refToFacilityId.get(trimmed.toLowerCase());
+      if (byRef && facilitiesById.has(byRef)) return byRef;
+      const byName = findFacilitiesByName(trimmed);
+      if (byName.length === 1) return byName[0]!;
     }
     return null;
+  };
+
+  for (const item of payload.lanes) {
+    if (!item.ownedEndpoint) continue;
+    const raw = item.raw as Record<string, unknown>;
+    const ref = raw[`${item.ownedEndpoint}FacilityRef`];
+    const siteId = resolveFacilityRef(undefined, typeof ref === "string" ? ref : undefined);
+    const site = siteId ? facilitiesById.get(siteId) : undefined;
+    if (!site || resolveFacilityRole(site) !== "OWN") {
+      throw new OwnedSiteImportError(
+        `Owned site "${ref}" on row ${item.rowNumber} was not found or is ambiguous. Use a unique owned site name or facility ID.`,
+        "INVALID_SITE",
+      );
+    }
+  }
+
+  if (!dryRun) {
+    if (defaultSite) {
+      await workspaceRepo.createFacility(orgId, defaultSite.input, defaultSite.id);
+      persistedFacilityIds.add(defaultSite.id);
+    }
+    for (const write of facilityWrites) await write();
+  }
+  if (defaultSite) {
+    createdFacilities += 1;
+    createdOwnSites += 1;
+    approximateLocationCount += 1;
+    autoCreatedDefaultSiteName = defaultSite.input.name;
+  }
+
+  const existingProducts = await workspaceRepo.listProducts(orgId);
+  const knownProductIds = new Set(existingProducts.map((p) => p.productId));
+  const productIds = new Map(existingProducts.map((p) => [p.productId, p.productId]));
+  const productsByName = new Map<string, Set<string>>();
+  const productsBySku = new Map<string, Set<string>>();
+  const normalizeProductRef = (ref: string) => ref.trim().toLowerCase();
+  const registerAlias = (index: Map<string, Set<string>>, ref: string, id: string) => {
+    const key = normalizeProductRef(ref);
+    const matches = index.get(key) ?? new Set<string>();
+    matches.add(id);
+    index.set(key, matches);
+  };
+  const registerProduct = (id: string, name: string, sku?: string | null) => {
+    knownProductIds.add(id);
+    registerAlias(productsByName, name, id);
+    if (sku) registerAlias(productsBySku, sku, id);
+  };
+  for (const product of existingProducts) {
+    registerProduct(product.productId, product.name, product.sku);
+  }
+  const resolveProductId = (id: string) => {
+    const normalized = normalizeProductRef(id);
+    const targetId = productIds.get(normalized) ?? importedEntityId(orgId, "product", normalized);
+    return knownProductIds.has(targetId) ? targetId : undefined;
+  };
+  const inputIds = new Map(
+    (await workspaceRepo.listInputs(orgId)).map((input) => [input.inputId.toLowerCase(), input.inputId]),
+  );
+  const knownInputIds = new Set(inputIds.values());
+  for (const item of payload.products ?? []) {
+    const raw = item.raw as Record<string, unknown> | null;
+    const parsed = CreateProductInputSchema.safeParse(raw);
+    if (!parsed.success || !raw || typeof raw.productId !== "string" || !UUID_RE.test(raw.productId)) {
+      errors.push({ row: item.rowNumber, entity: "PRODUCT", message: "Invalid product or missing productId" });
+      continue;
+    }
+    try {
+      const targetId = resolveProductId(raw.productId) ?? importedEntityId(orgId, "product", raw.productId);
+      if (!knownProductIds.has(targetId)) {
+        if (!dryRun) await workspaceRepo.createProduct(orgId, parsed.data, targetId);
+        registerProduct(targetId, parsed.data.name, parsed.data.sku);
+      }
+      productIds.set(normalizeProductRef(raw.productId), targetId);
+    } catch (err) {
+      errors.push({ row: item.rowNumber, entity: "PRODUCT", message: err instanceof Error ? err.message : "Failed to create product" });
+    }
+  }
+  for (const item of payload.inputs ?? []) {
+    const raw = item.raw as Record<string, unknown> | null;
+    const parsed = CreateSupplyInputInputSchema.safeParse(raw);
+    if (!parsed.success || !raw || typeof raw.inputId !== "string" || !UUID_RE.test(raw.inputId)) {
+      errors.push({ row: item.rowNumber, entity: "INPUT", message: "Invalid input or missing inputId" });
+      continue;
+    }
+    const productId = parsed.data.productId ? resolveProductId(parsed.data.productId) : null;
+    if (parsed.data.productId && !productId) {
+      errors.push({ row: item.rowNumber, entity: "INPUT", field: "productId", message: "Referenced product was not found in this organization or import" });
+      continue;
+    }
+    try {
+      const sourceId = raw.inputId.toLowerCase();
+      const targetId = inputIds.get(sourceId) ?? importedEntityId(orgId, "input", sourceId);
+      if (!knownInputIds.has(targetId) && !dryRun) {
+        await workspaceRepo.createInput(orgId, { ...parsed.data, productId }, targetId);
+      }
+      knownInputIds.add(targetId);
+      inputIds.set(sourceId, targetId);
+    } catch (err) {
+      errors.push({ row: item.rowNumber, entity: "INPUT", message: err instanceof Error ? err.message : "Failed to create input" });
+    }
+  }
+
+  const resolveLaneProduct = (row: BulkImportLaneRow) => {
+    const references = [
+      { field: "productId", ref: row.productId },
+      { field: "productRef", ref: row.productRef },
+      { field: "productSku", ref: row.productSku },
+      { field: "productName", ref: row.productName },
+    ] as const;
+    let productId: string | null = null;
+    for (const { field, ref } of references) {
+      if (!ref) continue;
+      const key = normalizeProductRef(ref);
+      const matches = new Set<string>();
+      if (field === "productId" || (field === "productRef" && UUID_RE.test(key))) {
+        const id = resolveProductId(key);
+        if (id) matches.add(id);
+      } else {
+        if (field !== "productSku") {
+          for (const id of productsByName.get(key) ?? []) matches.add(id);
+        }
+        if (field !== "productName") {
+          for (const id of productsBySku.get(key) ?? []) matches.add(id);
+        }
+      }
+      if (matches.size !== 1) {
+        return {
+          field,
+          message: matches.size === 0
+            ? `Product "${ref}" was not found. Use an existing product ID, SKU, or name.`
+            : `Product "${ref}" is ambiguous. Use its product ID or a unique SKU.`,
+        };
+      }
+      const [id] = matches;
+      if (productId && productId !== id) {
+        return { field, message: "Product fields refer to different products. Correct the references to identify one product." };
+      }
+      productId = id!;
+    }
+    return { productId };
   };
 
   // Index existing org lanes by both ID and natural composite key for safe idempotent upserts
@@ -1380,6 +2067,7 @@ async function executeBulkImportUnlocked(
       toFacilityId: lane.toFacilityId,
       direction: dir,
       inputId: lane.inputId ?? null,
+      productId: lane.productId ?? null,
       materialCategory: lane.materialCategory,
       transportMode: lane.transportMode,
     });
@@ -1414,9 +2102,10 @@ async function executeBulkImportUnlocked(
   }
 
   let createdLanes = 0;
+  let createdInboundLanes = 0;
+  let createdOutboundLanes = 0;
   let updatedLanes = 0;
   let skippedLanes = 0;
-  const knownInputIds = new Set(inputIds.values());
   const retryFacilityIdsByRow = new Map<number, BulkImportError["retryFacilityIds"]>();
   const firstUnkeyedInput = new Map<string, CreateSupplyLaneInput>();
   const conflictingKeys = new Set<string>();
@@ -1454,7 +2143,15 @@ async function executeBulkImportUnlocked(
       retryFacilityIdsByRow.set(item.rowNumber, retryFacilityIds);
     }
 
-    const parsed = BulkImportLaneRowSchema.safeParse(item.raw);
+    const parsed = BulkImportLaneRowSchema.safeParse({
+      ...rawObj,
+      ...(isPrimarySite(rawObj.fromFacilityId)
+        ? { fromFacilityId: undefined, fromFacilityRef: "__OWN_PRIMARY__" }
+        : {}),
+      ...(isPrimarySite(rawObj.toFacilityId)
+        ? { toFacilityId: undefined, toFacilityRef: "__OWN_PRIMARY__" }
+        : {}),
+    });
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
       errors.push({
@@ -1470,7 +2167,7 @@ async function executeBulkImportUnlocked(
 
     const row = parsed.data;
     if (!fromFacilityId) {
-      const ambiguous = !row.fromFacilityId && row.fromFacilityRef && (nameToFacilityIds.get(row.fromFacilityRef.trim().toLowerCase())?.length ?? 0) > 1;
+      const ambiguous = !row.fromFacilityId && row.fromFacilityRef && findFacilitiesByName(row.fromFacilityRef).length > 1;
       errors.push({
         row: item.rowNumber,
         entity: "LANE",
@@ -1481,7 +2178,7 @@ async function executeBulkImportUnlocked(
     }
 
     if (!toFacilityId) {
-      const ambiguous = !row.toFacilityId && row.toFacilityRef && (nameToFacilityIds.get(row.toFacilityRef.trim().toLowerCase())?.length ?? 0) > 1;
+      const ambiguous = !row.toFacilityId && row.toFacilityRef && findFacilitiesByName(row.toFacilityRef).length > 1;
       errors.push({
         row: item.rowNumber,
         entity: "LANE",
@@ -1502,7 +2199,7 @@ async function executeBulkImportUnlocked(
     }
 
     const resolvedInputId = row.inputId
-      ? (inputIds.get(row.inputId) ?? row.inputId)
+      ? (inputIds.get(row.inputId.toLowerCase()) ?? importedEntityId(orgId, "input", row.inputId))
       : null;
     if (resolvedInputId && !knownInputIds.has(resolvedInputId)) {
       errors.push({
@@ -1511,6 +2208,12 @@ async function executeBulkImportUnlocked(
         field: "inputId",
         message: "Referenced inputId does not exist in this organization",
       });
+      continue;
+    }
+
+    const product = resolveLaneProduct(row);
+    if (product.message) {
+      errors.push({ row: item.rowNumber, entity: "LANE", field: product.field, message: product.message });
       continue;
     }
 
@@ -1528,6 +2231,7 @@ async function executeBulkImportUnlocked(
       direction: row.direction,
       allocationSplitPct: row.allocationSplitPct,
       inputId: resolvedInputId,
+      productId: product.productId,
       materialCategory: row.materialCategory,
       transportMode: row.transportMode,
       volumeSharePct: row.volumeSharePct,
@@ -1596,7 +2300,7 @@ async function executeBulkImportUnlocked(
     const to = facilitiesById.get(toFacilityId)!;
 
     // Tier 1: Explicit laneId (UUID) or external refKey
-    // Tier 2: Natural composite key (fromFacilityId, toFacilityId, direction, inputId, materialCategory, transportMode)
+    // Tier 2: Natural key including the BOM input and finished-product links.
     const stableLaneId = row.laneId
       ? importedEntityId(orgId, "lane", row.laneId)
       : row.refKey
@@ -1632,6 +2336,32 @@ async function executeBulkImportUnlocked(
         continue;
       }
       existingLane = naturalMatches[0];
+      if (!existingLane) {
+        const keyWithProduct = (productId: string | null) => laneNaturalKey({
+          ...createLaneInput,
+          direction: resolvedDirection,
+          inputId: resolvedInputId ?? null,
+          productId,
+        });
+        const hasUnkeyedMatch = (productId: string | null) => {
+          const key = keyWithProduct(productId);
+          return existingLanesByNaturalKey.has(key) || firstUnkeyedInput.has(key);
+        };
+        const linked = Boolean(createLaneInput.productId);
+        const linkIsAmbiguous = linked ? hasUnkeyedMatch(null)
+          : [...knownProductIds].some(hasUnkeyedMatch);
+        if (linkIsAmbiguous) {
+          errors.push({
+            row: item.rowNumber,
+            entity: "LANE",
+            field: "refKey",
+            message: linked
+              ? "An unlinked lane matches this delivery. Supply its laneId to link it to the product, or use a distinct refKey for a separate delivery."
+              : "A product-linked lane matches this delivery. Supply the product reference to retry it, or use a distinct refKey for a separate delivery.",
+          });
+          continue;
+        }
+      }
     }
 
     if (existingLane) {
@@ -1707,6 +2437,7 @@ async function executeBulkImportUnlocked(
             direction: resolvedDirection,
             allocationSplitPct: row.allocationSplitPct ?? null,
             inputId: resolvedInputId ?? null,
+            productId: createLaneInput.productId ?? null,
             materialCategory: row.materialCategory,
             transportMode: row.transportMode,
             volumeSharePct: row.volumeSharePct,
@@ -1743,12 +2474,17 @@ async function executeBulkImportUnlocked(
         : await workspaceRepo.createLane(orgId, createLaneInput, stableLaneId);
       indexLane(createdLane);
       createdLanes += 1;
+      if (resolvedDirection === "DOWNSTREAM") {
+        createdOutboundLanes += 1;
+      } else {
+        createdInboundLanes += 1;
+      }
 
       // Create Level-1 ESTIMATE / FRAMEWORK commercial Contract + ContractLine when onboarding row provides volume or spend
       if (!dryRun && payload.onboardingContracts) {
         const matchingContract = payload.onboardingContracts.find(
           (c) =>
-            c.rowNumber === item.rowNumber ||
+            c.rowNumber === item.rowNumber &&
             c.fromFacilityRef === rawObj.fromFacilityRef,
         );
         if (
@@ -1826,6 +2562,13 @@ async function executeBulkImportUnlocked(
       const retryFacilityIds = error.entity === "LANE" ? retryFacilityIdsByRow.get(error.row) : undefined;
       return retryFacilityIds ? { ...error, retryFacilityIds } : error;
     }),
+    createdSuppliers,
+    createdOwnSites,
+    createdClients,
+    createdInboundLanes,
+    createdOutboundLanes,
+    approximateLocationCount,
+    autoCreatedDefaultSiteName,
   });
 }
 
@@ -1870,6 +2613,7 @@ const EXPORT_CSV_HEADERS = [
   "toFacilityId",
   "direction",
   "allocationSplitPct",
+  "productId",
   "materialCategory",
   "transportMode",
   "volumeSharePct",
@@ -1893,10 +2637,24 @@ const EXPORT_CSV_HEADERS = [
   "productEmissionFactorTco2ePerUnit",
   "economicAttributionRatio",
   "pcfVerified",
+  "sku",
+  "description",
+  "annualRevenueEur",
+  "grossMarginPct",
+  "inputId",
+  "category",
+  "baseUnit",
+  "unitFamily",
+  "unitConversionFactors",
+  "totalAnnualDemand",
+  "materialCriticality",
+  "cnCode",
+  "materialArchetype",
+  "unitMassKg",
 ] as const;
 
 /**
- * Serializes ONLY the authenticated organization's visible facilities and lanes
+ * Serializes the authenticated organization's visible products, BOM inputs, facilities, and lanes
  * to RFC-4180 CSV (round-trip compatible with POST /api/v1/workspace/import).
  */
 export function serializeNetworkToCsv(
@@ -1907,6 +2665,43 @@ export function serializeNetworkToCsv(
   );
 
   const lines: string[] = [EXPORT_CSV_HEADERS.join(",")];
+
+  const appendRow = (row: Partial<Record<(typeof EXPORT_CSV_HEADERS)[number], unknown>>) => {
+    lines.push(EXPORT_CSV_HEADERS.map((header) => escapeCsvCell(row[header] ?? "")).join(","));
+  };
+
+  for (const product of network.products) {
+    appendRow({
+      recordType: "PRODUCT",
+      productId: product.productId,
+      name: product.name,
+      sku: product.sku,
+      description: product.description,
+      annualRevenueEur: product.annualRevenueEur,
+      grossMarginPct: product.grossMarginPct,
+    });
+  }
+
+  for (const input of network.inputs) {
+    appendRow({
+      recordType: "INPUT",
+      inputId: input.inputId,
+      productId: input.productId,
+      name: input.name,
+      category: input.category,
+      volumeUnit: input.unit,
+      baseUnit: input.baseUnit,
+      unitFamily: input.unitFamily,
+      unitConversionFactors: input.unitConversionFactors && JSON.stringify(input.unitConversionFactors),
+      totalAnnualDemand: input.totalAnnualDemand,
+      materialCriticality: input.materialCriticality,
+      cnCode: input.cnCode,
+      materialArchetype: input.materialArchetype,
+      unitMassKg: input.unitMassKg,
+      productEmissionFactorTco2ePerUnit: input.productEmissionFactorTco2ePerUnit,
+      pcfVerified: input.pcfVerified,
+    });
+  }
 
   for (const fac of network.facilities) {
     const row: unknown[] = [
@@ -1932,55 +2727,61 @@ export function serializeNetworkToCsv(
   }
 
   for (const lane of network.lanes) {
-    lines.push(
-      [
-        "LANE",
-        lane.laneId,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        facilityNameById.get(lane.fromFacilityId) ?? lane.fromFacilityId,
-        facilityNameById.get(lane.toFacilityId) ?? lane.toFacilityId,
-        lane.fromFacilityId,
-        lane.toFacilityId,
-        lane.direction ?? "",
-        lane.allocationSplitPct ?? "",
-        lane.materialCategory,
-        lane.transportMode,
-        lane.volumeSharePct,
-        lane.annualVolume ?? "",
-        lane.volumeUnit,
-        lane.annualSpendEur ?? "",
-        lane.contractEndDate ?? "",
-        lane.contractTerms ?? "",
-        lane.leadTimeDays ?? "",
-        lane.distanceKm ?? "",
-        lane.estimatedLaneCo2e ?? "",
-        lane.riskStatus,
-        lane.riskReason ?? "",
-        lane.safetyStockDays ?? "",
-        lane.defectRatePct ?? "",
-        lane.carryingCostPct ?? "",
-        lane.unitLandedCostEur ?? "",
-        lane.ordinaryFreightCostPerUnitEur ?? "",
-        lane.customAnnualDisruptionProb ?? "",
-        lane.customTtrDays ?? "",
-        lane.productEmissionFactorTco2ePerUnit ?? "",
-        lane.economicAttributionRatio ?? "",
-        lane.pcfVerified ?? "",
-      ]
-        .map(escapeCsvCell)
-        .join(","),
-    );
+    const row: unknown[] = [
+      "LANE",
+      lane.laneId,
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      facilityNameById.get(lane.fromFacilityId) ?? lane.fromFacilityId,
+      facilityNameById.get(lane.toFacilityId) ?? lane.toFacilityId,
+      lane.fromFacilityId,
+      lane.toFacilityId,
+      lane.direction ?? "",
+      lane.allocationSplitPct ?? "",
+      lane.productId ?? "",
+      lane.materialCategory,
+      lane.transportMode,
+      lane.volumeSharePct,
+      lane.annualVolume ?? "",
+      lane.volumeUnit,
+      lane.annualSpendEur ?? "",
+      lane.contractEndDate ?? "",
+      lane.contractTerms ?? "",
+      lane.leadTimeDays ?? "",
+      lane.distanceKm ?? "",
+      lane.estimatedLaneCo2e ?? "",
+      lane.riskStatus,
+      lane.riskReason ?? "",
+      lane.safetyStockDays ?? "",
+      lane.defectRatePct ?? "",
+      lane.carryingCostPct ?? "",
+      lane.unitLandedCostEur ?? "",
+      lane.ordinaryFreightCostPerUnitEur ?? "",
+      lane.customAnnualDisruptionProb ?? "",
+      lane.customTtrDays ?? "",
+      lane.productEmissionFactorTco2ePerUnit ?? "",
+      lane.economicAttributionRatio ?? "",
+      lane.pcfVerified ?? "",
+      "",
+      "",
+      "",
+      "",
+      lane.inputId ?? "",
+    ];
+    while (row.length < EXPORT_CSV_HEADERS.length) {
+      row.push("");
+    }
+    lines.push(row.map(escapeCsvCell).join(","));
   }
 
   return `${lines.join("\n")}\n`;

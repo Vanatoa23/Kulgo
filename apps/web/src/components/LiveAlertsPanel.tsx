@@ -1,10 +1,13 @@
-import type {
-  AlertAckReason,
-  Facility,
-  OrgAlertAck,
-  RiskSignal,
-  SupplyLane,
-  UserRole,
+import {
+  computeDownstreamBuyerExposure,
+  type AlertAckReason,
+  type Facility,
+  type OrgAlertAck,
+  type Product,
+  type RiskSignal,
+  type SupplyInput,
+  type SupplyLane,
+  type UserRole,
 } from "@kulgo/shared";
 import { useState } from "react";
 import {
@@ -34,6 +37,8 @@ export interface LiveAlertsPanelProps {
   userRole?: UserRole;
   facilities: readonly Facility[];
   lanes: readonly SupplyLane[];
+  products?: readonly Product[];
+  inputs?: readonly SupplyInput[];
   includeDemoSignals?: boolean;
   togglingDemoSignals?: boolean;
   onToggleDemoSignals?: (next: boolean) => Promise<void>;
@@ -46,6 +51,7 @@ export interface LiveAlertsPanelProps {
   onOpenSettings: () => void;
   onSelectFacility: (facilityId: string) => void;
   onSelectLane: (laneId: string) => void;
+  onOpenProductBuyerLinker?: () => void;
 }
 
 function verificationBadgeStyle(status: RiskSignal["verificationStatus"]): string {
@@ -82,6 +88,8 @@ export function LiveAlertsPanel({
   userRole,
   facilities,
   lanes,
+  products = [],
+  inputs = [],
   includeDemoSignals = false,
   togglingDemoSignals = false,
   onToggleDemoSignals,
@@ -90,6 +98,7 @@ export function LiveAlertsPanel({
   onOpenSettings,
   onSelectFacility,
   onSelectLane,
+  onOpenProductBuyerLinker,
 }: LiveAlertsPanelProps) {
   const [reasonBySignal, setReasonBySignal] = useState<
     Record<string, AlertAckReason | "">
@@ -317,7 +326,63 @@ export function LiveAlertsPanel({
                       </div>
                     )}
 
-                    {/* Source Provenance Links & Last-Checked Timestamp */}
+                    {(laneHits.length > 0 || facHits.length > 0) && (() => {
+                      const exposure = computeDownstreamBuyerExposure({
+                        products,
+                        inputs,
+                        facilities,
+                        lanes,
+                        disruptedFacilityIds: new Set(facHits.map((m) => m.facilityId)),
+                        disruptedLaneIds: new Set(laneHits.map((m) => m.laneId)),
+                      });
+                      if (exposure.exposedProducts.length === 0 && exposure.status !== "NO_LINKED_BOM_DATA") return null;
+                      return (
+                        <div
+                          data-testid={`alert-buyer-exposure-${signal.signalId}`}
+                          className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-white/80 dark:bg-slate-950/60 px-2 py-1.5 text-[10px] space-y-1"
+                        >
+                          {exposure.exposedProducts.length > 0 && (
+                            <div className="text-[#2C363C] dark:text-slate-300">
+                              <span className="font-semibold">Exposed products:</span>{" "}
+                              {exposure.exposedProducts.map((p) => p.productName).join(", ")}
+                            </div>
+                          )}
+                          {exposure.status === "EXPOSED" ? (
+                            <div className="text-[#B42318] dark:text-red-300">
+                              <span className="font-semibold">Exposed buyers:</span>{" "}
+                              {exposure.exposedBuyers
+                                .map((b) => `${b.buyerName} (${b.countryCode})`)
+                                .join(", ")}
+                            </div>
+                          ) : exposure.status === "NO_LINKED_BOM_DATA" ? (
+                            <p className="text-[#9A5B00] dark:text-amber-300">
+                              No linked BOM data. {exposure.assumptionNote}
+                            </p>
+                          ) : exposure.status === "NO_LINKED_BUYER_DATA" ? (
+                            <div className="text-[#9A5B00] dark:text-amber-300 flex flex-wrap items-center gap-1.5">
+                              <span>
+                                No linked buyer data ({exposure.linkedDownstreamLanes}/
+                                {exposure.totalDownstreamLanes} outbound lanes mapped).
+                              </span>
+                              {onOpenProductBuyerLinker && (
+                                <button
+                                  type="button"
+                                  onClick={onOpenProductBuyerLinker}
+                                  className="underline font-medium cursor-pointer"
+                                >
+                                  Link buyers
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-[#046C4E] dark:text-emerald-300">
+                              No buyers exposed.
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
                     {(signal.sourceUrls.length > 0 || checkedLabel) && (
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-[#59656C] dark:text-slate-400">
                         {signal.sourceUrls.length > 0 && (

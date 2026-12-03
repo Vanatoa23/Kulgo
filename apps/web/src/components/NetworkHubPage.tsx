@@ -1,5 +1,6 @@
 import {
   resolveFacilityRole,
+  resolveLaneDirection,
   type AnalyticsSummary,
   type Contract,
   type ContractLine,
@@ -30,13 +31,15 @@ import {
   CheckCircle2,
   Database,
   Factory,
+  Link2,
   Package,
   Plus,
   Trash2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   CompanyDeclarationsSection,
   type DeclarationsLoadStatus,
@@ -53,6 +56,8 @@ export interface NetworkHubPageProps {
   facilities: readonly Facility[];
   allFacilities?: readonly Facility[];
   lanes: readonly SupplyLane[];
+  allLanes?: readonly SupplyLane[];
+  openProductsPanelTrigger?: number;
   contracts: readonly Contract[];
   contractLines: readonly ContractLine[];
   invitations: readonly Invitation[];
@@ -160,6 +165,8 @@ export function NetworkHubPage({
   facilities,
   allFacilities,
   lanes,
+  allLanes,
+  openProductsPanelTrigger,
   contracts,
   contractLines,
   invitations,
@@ -195,6 +202,7 @@ export function NetworkHubPage({
   onContractsChanged,
 }: NetworkHubPageProps) {
   const effectiveAllFacilities = allFacilities ?? facilities;
+  const effectiveAllLanes = allLanes ?? lanes;
   const [addingRole, setAddingRole] = useState<FacilityRelationshipRole | null>(
     null,
   );
@@ -211,10 +219,83 @@ export function NetworkHubPage({
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [prodName, setProdName] = useState("");
   const [prodSku, setProdSku] = useState("");
+  const [linkingProductId, setLinkingProductId] = useState<string | null>(null);
+  const [selectedOutboundLaneIds, setSelectedOutboundLaneIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [savingProductLinks, setSavingProductLinks] = useState(false);
+  const [productLinkNotice, setProductLinkNotice] = useState<string | null>(null);
   const [showAddInput, setShowAddInput] = useState(false);
   const [inpName, setInpName] = useState("");
   const [inpCategory, setInpCategory] = useState("");
   const [inpProductId, setInpProductId] = useState("");
+
+  useEffect(() => {
+    if (openProductsPanelTrigger && openProductsPanelTrigger > 0) {
+      setShowAddProduct(true);
+      setShowAddInput(false);
+    }
+  }, [openProductsPanelTrigger]);
+
+  const allFacilitiesById = useMemo(
+    () => new Map(effectiveAllFacilities.map((f) => [f.facilityId, f])),
+    [effectiveAllFacilities],
+  );
+
+  const downstreamLanes = useMemo(
+    () =>
+      effectiveAllLanes.filter(
+        (l) =>
+          resolveLaneDirection(
+            l,
+            allFacilitiesById.get(l.fromFacilityId),
+            allFacilitiesById.get(l.toFacilityId),
+          ) === "DOWNSTREAM",
+      ),
+    [effectiveAllLanes, allFacilitiesById],
+  );
+
+  const openProductBuyerLinker = (productId: string) => {
+    setProductLinkNotice(null);
+    if (linkingProductId === productId) {
+      setLinkingProductId(null);
+      return;
+    }
+    const initial: Record<string, boolean> = {};
+    for (const lane of downstreamLanes) {
+      initial[lane.laneId] = lane.productId === productId;
+    }
+    setSelectedOutboundLaneIds(initial);
+    setLinkingProductId(productId);
+  };
+
+  const handleSaveProductBuyerLinks = async (productId: string) => {
+    setSavingProductLinks(true);
+    setProductLinkNotice(null);
+    let updatedCount = 0;
+    try {
+      for (const lane of downstreamLanes) {
+        const shouldLink = Boolean(selectedOutboundLaneIds[lane.laneId]);
+        const currentlyLinked = lane.productId === productId;
+        if (shouldLink && !currentlyLinked) {
+          const ok = await onUpdateLane(lane.laneId, { productId });
+          if (ok) updatedCount += 1;
+        } else if (!shouldLink && currentlyLinked) {
+          const ok = await onUpdateLane(lane.laneId, { productId: null });
+          if (ok) updatedCount += 1;
+        }
+      }
+      const linkedTotal = downstreamLanes.filter((l) =>
+        Boolean(selectedOutboundLaneIds[l.laneId]),
+      ).length;
+      setProductLinkNotice(
+        `Saved buyer links: ${linkedTotal} outbound lane${linkedTotal === 1 ? "" : "s"} linked (${updatedCount} updated).`,
+      );
+      setLinkingProductId(null);
+    } finally {
+      setSavingProductLinks(false);
+    }
+  };
 
   const suppliers = useMemo(
     () => facilities.filter((f) => resolveFacilityRole(f) === "SUPPLIER"),
@@ -445,9 +526,10 @@ export function NetworkHubPage({
                 type="button"
                 data-testid="hub-import-suppliers-btn"
                 onClick={onOpenImportExport}
-                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/50 px-2.5 py-1.5 text-xs font-medium text-sky-800 dark:text-sky-200 cursor-pointer shadow-sm"
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-[#B3DFD0] dark:border-emerald-500/40 bg-[#E6F4EF] dark:bg-emerald-500/15 hover:bg-[#D5ECE3] dark:hover:bg-emerald-500/25 px-2.5 py-1.5 text-xs font-semibold text-[#046C4E] dark:text-emerald-200 cursor-pointer shadow-sm"
               >
-                Import .xlsx / .csv
+                <Upload className="h-3.5 w-3.5" />
+                Import my network
               </button>
             )}
             <button
@@ -489,7 +571,7 @@ export function NetworkHubPage({
           </div>
         </div>
 
-        {/* Products Panel: Existing List + Inline Add Form (Issue #87) */}
+        {/* Products Panel: Existing List + Buyer Lane Bulk Linker + Inline Add Form (Issues #87 & #105) */}
         {showAddProduct && (
           <section
             data-testid="hub-products-panel"
@@ -502,6 +584,9 @@ export function NetworkHubPage({
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#11181C] dark:text-slate-100">
                   Products ({products.length})
                 </h2>
+                <span className="text-[11px] text-[#59656C] dark:text-slate-400 hidden sm:inline">
+                  · Link each finished SKU to outbound buyer lanes to trace downstream disruption exposure
+                </span>
               </div>
               <button
                 type="button"
@@ -513,6 +598,15 @@ export function NetworkHubPage({
               </button>
             </div>
 
+            {productLinkNotice && (
+              <div
+                role="status"
+                className="rounded-lg border border-[#B3DFD0] dark:border-emerald-500/35 bg-[#E6F4EF] dark:bg-emerald-500/10 px-3 py-1.5 text-xs text-[#046C4E] dark:text-emerald-200"
+              >
+                {productLinkNotice}
+              </div>
+            )}
+
             {products.length > 0 ? (
               <ul
                 data-testid="hub-products-list"
@@ -522,34 +616,156 @@ export function NetworkHubPage({
                   const matCount = inputs.filter(
                     (i) => i.productId === prod.productId,
                   ).length;
+                  const linkedOutLanes = downstreamLanes.filter(
+                    (l) => l.productId === prod.productId,
+                  );
+                  const isLinking = linkingProductId === prod.productId;
                   return (
                     <li
                       key={prod.productId}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/80 px-2.5 py-2 text-xs"
+                      className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/80 px-2.5 py-2 text-xs space-y-2"
                     >
-                      <div className="min-w-0">
-                        <div className="font-medium text-[#11181C] dark:text-slate-100 truncate">
-                          {prod.name}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#11181C] dark:text-slate-100 truncate">
+                            {prod.name}
+                          </div>
+                          <div className="text-[10px] text-[#59656C] dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                            {prod.sku && (
+                              <span className="font-mono">SKU: {prod.sku}</span>
+                            )}
+                            <span>
+                              {matCount} material{matCount === 1 ? "" : "s"}
+                            </span>
+                            <span
+                              className={
+                                linkedOutLanes.length > 0
+                                  ? "text-[#046C4E] dark:text-emerald-300 font-medium"
+                                  : "text-[#9A5B00] dark:text-amber-300 font-medium"
+                              }
+                            >
+                              {linkedOutLanes.length > 0
+                                ? `${linkedOutLanes.length} linked buyer lane${linkedOutLanes.length === 1 ? "" : "s"}`
+                                : "No linked buyers"}
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-[10px] text-[#59656C] dark:text-slate-400 flex items-center gap-2">
-                          {prod.sku && (
-                            <span className="font-mono">SKU: {prod.sku}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            data-testid={`link-product-buyers-btn-${prod.productId}`}
+                            onClick={() => openProductBuyerLinker(prod.productId)}
+                            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-medium cursor-pointer transition ${
+                              isLinking
+                                ? "border-indigo-300 dark:border-indigo-500/50 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200"
+                                : "border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 text-[#11181C] dark:text-slate-200"
+                            }`}
+                          >
+                            <Link2 className="h-3 w-3" />
+                            Link Buyers
+                          </button>
+                          {onDeleteProduct && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              aria-label={`Delete product ${prod.name}`}
+                              onClick={() => void onDeleteProduct(prod.productId)}
+                              className="p-1 rounded text-[#59656C] dark:text-slate-500 hover:text-[#912018] dark:hover:text-red-300 hover:bg-[#FCE8E6] dark:hover:bg-red-500/10 cursor-pointer disabled:opacity-40 shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           )}
-                          <span>
-                            {matCount} material{matCount === 1 ? "" : "s"}
-                          </span>
                         </div>
                       </div>
-                      {onDeleteProduct && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          aria-label={`Delete product ${prod.name}`}
-                          onClick={() => void onDeleteProduct(prod.productId)}
-                          className="p-1 rounded text-[#59656C] dark:text-slate-500 hover:text-[#912018] dark:hover:text-red-300 hover:bg-[#FCE8E6] dark:hover:bg-red-500/10 cursor-pointer disabled:opacity-40 shrink-0"
+
+                      {isLinking && (
+                        <div
+                          data-testid={`product-buyer-linker-${prod.productId}`}
+                          className="rounded-lg border border-indigo-200 dark:border-indigo-500/35 bg-white dark:bg-slate-900/90 p-2.5 space-y-2"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-800 dark:text-indigo-300">
+                            Map Outbound Buyer Lanes to {prod.name}
+                          </div>
+                          {downstreamLanes.length === 0 ? (
+                            <p className="text-[11px] text-[#59656C] dark:text-slate-400">
+                              No outbound buyer lanes yet. Add a Downstream Client and connect an outbound route from your facility, or import buyers via CSV/XLSX.
+                            </p>
+                          ) : (
+                            <>
+                              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                                {downstreamLanes.map((lane) => {
+                                  const fromFac = allFacilitiesById.get(
+                                    lane.fromFacilityId,
+                                  );
+                                  const toFac = allFacilitiesById.get(
+                                    lane.toFacilityId,
+                                  );
+                                  const otherProd =
+                                    lane.productId &&
+                                    lane.productId !== prod.productId
+                                      ? productsById.get(lane.productId)
+                                      : undefined;
+                                  const checked = Boolean(
+                                    selectedOutboundLaneIds[lane.laneId],
+                                  );
+                                  return (
+                                    <label
+                                      key={lane.laneId}
+                                      className="flex items-start gap-2 rounded border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/75 px-2 py-1.5 text-[11px] cursor-pointer"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        data-testid={`product-buyer-lane-checkbox-${lane.laneId}`}
+                                        checked={checked}
+                                        onChange={(e) =>
+                                          setSelectedOutboundLaneIds((prev) => ({
+                                            ...prev,
+                                            [lane.laneId]: e.target.checked,
+                                          }))
+                                        }
+                                        className="mt-0.5 accent-emerald-600"
+                                      />
+                                      <span className="min-w-0 flex-1">
+                                        <span className="font-medium text-[#11181C] dark:text-slate-100 block truncate">
+                                          {fromFac?.name ?? "Own Site"} →{" "}
+                                          {toFac?.name ?? "Buyer"}
+                                        </span>
+                                        <span className="text-[10px] text-[#59656C] dark:text-slate-400">
+                                          {lane.transportMode} · {lane.volumeSharePct}%
+                                          {otherProd
+                                            ? ` · currently linked to ${otherProd.name}`
+                                            : ""}
+                                        </span>
+                                      </span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                              <div className="flex items-center justify-end gap-1.5 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setLinkingProductId(null)}
+                                  className="rounded border border-[#C7CDC5] dark:border-slate-700 px-2 py-0.5 text-[10px] text-[#2C363C] dark:text-slate-300 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid={`save-product-buyers-btn-${prod.productId}`}
+                                  disabled={savingProductLinks || busy}
+                                  onClick={() =>
+                                    void handleSaveProductBuyerLinks(prod.productId)
+                                  }
+                                  className="rounded bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-2.5 py-0.5 text-[10px] font-semibold text-white dark:text-slate-950 cursor-pointer disabled:opacity-50"
+                                >
+                                  {savingProductLinks
+                                    ? "Saving..."
+                                    : "Save Linked Buyers"}
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
                       )}
                     </li>
                   );
@@ -557,7 +773,7 @@ export function NetworkHubPage({
               </ul>
             ) : (
               <p className="text-xs text-[#59656C] dark:text-slate-400">
-                No products yet. Add a finished product below to group materials and BOM inputs.
+                No products yet. Add a finished product below to group materials and map downstream buyers.
               </p>
             )}
 
@@ -752,31 +968,49 @@ export function NetworkHubPage({
 
         {/* Empty Workspace Onboarding Banner */}
         {facilities.length === 0 && (
-          <div className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-kulgo-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div
+            data-testid="hub-empty-onboarding-banner"
+            className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/30 bg-kulgo-surface p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+          >
             <div className="space-y-1">
               <div className="text-sm font-semibold text-[#11181C] dark:text-slate-100">
-                Start with basic supplier names — or explore the Estonia Product X demo
+                Import your supply network — or explore a separate sample workspace
               </div>
-              <p className="text-xs text-[#59656C] dark:text-slate-400 max-w-xl">
-                Add a supplier, warehouse, or client with just a name and country — no volumes or costs required upfront. Or load the full demo with multi-supplier allocation splits and live risk signals.
+              <p className="text-xs text-[#59656C] dark:text-slate-400 max-w-2xl">
+                Upload a CSV or Excel sheet for your owned sites, suppliers, buyers, and inbound/outbound routes, or add sites manually below. Demo data is kept separate so you never mix sample companies with your real network.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={seedingDemo}
-              onClick={onSeedDemo}
-              className="shrink-0 inline-flex items-center gap-2 rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer disabled:opacity-50 transition"
-            >
-              <Database className="h-3.5 w-3.5" />
-              {seedingDemo ? "Loading Demo..." : "Load Estonia Product X Demo"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onOpenImportExport && (
+                <button
+                  type="button"
+                  data-testid="hub-onboarding-import-btn"
+                  onClick={onOpenImportExport}
+                  className="inline-flex items-center gap-2 rounded-md bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer transition"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  Import my network
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="hub-onboarding-demo-btn"
+                disabled={seedingDemo}
+                onClick={onSeedDemo}
+                className="inline-flex items-center gap-2 rounded-md border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3.5 py-2 text-xs font-medium text-[#2C363C] dark:text-slate-300 cursor-pointer disabled:opacity-50 transition"
+              >
+                <Database className="h-3.5 w-3.5 text-[#59656C] dark:text-slate-400" />
+                {seedingDemo ? "Loading Demo..." : "Load Estonia Product X Demo"}
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Private declared companies (issue #29 & #87): name-only supplier/client entry + map to network */}
+        {/* Private declared companies (issue #29, #87, #104): name-only supplier/client entry + map to network */}
         <CompanyDeclarationsSection
           declarations={declarations}
           facilities={effectiveAllFacilities}
+          hasPopulatedNetwork={effectiveAllFacilities.length > 0}
           loadStatus={declarationsLoadStatus}
           saveError={declarationSaveError}
           busy={busy}
@@ -804,7 +1038,7 @@ export function NetworkHubPage({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <Icon className={`h-4 w-4 shrink-0 ${col.accentText}`} />
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-[#11181C] dark:text-slate-100 truncate">
+                      <h2 className="text-xs font-bold uppercase tracking-wide leading-tight text-[#11181C] dark:text-slate-100">
                         {col.title}
                       </h2>
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ECEEEB] dark:bg-slate-800 text-[#2C363C] dark:text-slate-300 shrink-0">
@@ -840,7 +1074,11 @@ export function NetworkHubPage({
                       className="rounded-xl border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 p-3 space-y-2 text-xs"
                     >
                       <div className="text-[11px] font-semibold text-[#11181C] dark:text-slate-200">
-                        {col.addLabel.replace(/^\+\s*/, "")} (Level 0)
+                        {col.role === "SUPPLIER"
+                          ? "Add Tier-1 Supplier"
+                          : col.role === "OWN"
+                            ? "Add Warehouse / Factory"
+                            : "Add Downstream Client"}
                       </div>
                       {createError && (
                         <div className="text-[11px] text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded px-2 py-1">
@@ -1056,6 +1294,7 @@ export function NetworkHubPage({
           allFacilities={effectiveAllFacilities}
           lanes={lanes}
           inputs={inputs}
+          products={products}
           contracts={contracts}
           contractLines={contractLines}
           invitations={invitations}

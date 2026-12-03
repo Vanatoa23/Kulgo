@@ -13,6 +13,7 @@ import {
   type FacilityKind,
   type FacilityRelationshipRole,
   type Invitation,
+  type Product,
   type RiskStatus,
   type SupplyInput,
   type SupplyLane,
@@ -60,6 +61,7 @@ export interface NodeInspectorDrawerProps {
   allFacilities: readonly Facility[];
   lanes: readonly SupplyLane[];
   inputs: readonly SupplyInput[];
+  products?: readonly Product[];
   contracts: readonly Contract[];
   contractLines: readonly ContractLine[];
   invitations: readonly Invitation[];
@@ -134,6 +136,7 @@ export function NodeInspectorDrawer({
   allFacilities,
   lanes,
   inputs,
+  products = [],
   contracts,
   contractLines,
   invitations,
@@ -204,6 +207,10 @@ export function NodeInspectorDrawer({
     () => new Map(inputs.map((i) => [i.inputId, i])),
     [inputs],
   );
+  const productsById = useMemo(
+    () => new Map(products.map((p) => [p.productId, p])),
+    [products],
+  );
 
   // Node edit state
   const [editingNode, setEditingNode] = useState(false);
@@ -240,6 +247,7 @@ export function NodeInspectorDrawer({
     [connectedLanes, expandedLaneId],
   );
   const [laneInputId, setLaneInputId] = useState("");
+  const [laneProductId, setLaneProductId] = useState("");
   const [laneMaterialCategory, setLaneMaterialCategory] = useState("");
   const [laneTransport, setLaneTransport] = useState<TransportMode>("ROAD");
   const [laneLeadTime, setLaneLeadTime] = useState("");
@@ -282,8 +290,10 @@ export function NodeInspectorDrawer({
 
   // Add Route form state (draft preserved on failure #47B)
   const [addingRoute, setAddingRoute] = useState(false);
+  const [ownRouteDirection, setOwnRouteDirection] = useState<"inbound" | "outbound">("outbound");
   const [routeTargetId, setRouteTargetId] = useState("");
   const [routeInputId, setRouteInputId] = useState("");
+  const [routeProductId, setRouteProductId] = useState("");
   const [routeCategory, setRouteCategory] = useState("");
   const [routeMode, setRouteMode] = useState<TransportMode>("ROAD");
   const [routeLeadTime, setRouteLeadTime] = useState("");
@@ -319,6 +329,9 @@ export function NodeInspectorDrawer({
     setEditingNode(false);
     setNodeError(null);
     setAddingRoute(false);
+    setOwnRouteDirection("outbound");
+    setRouteTargetId("");
+    setRouteProductId("");
     setRouteError(null);
     setInlineMatTarget(null);
     setInlineMatError(null);
@@ -361,6 +374,7 @@ export function NodeInspectorDrawer({
   useEffect(() => {
     if (!expandedLane) return;
     setLaneInputId(expandedLane.inputId ?? "");
+    setLaneProductId(expandedLane.productId ?? "");
     setLaneMaterialCategory(expandedLane.materialCategory);
     setLaneTransport(expandedLane.transportMode);
     setLaneLeadTime(
@@ -381,23 +395,31 @@ export function NodeInspectorDrawer({
     setInlineMatTarget((prev) => (prev === "edit-route" ? null : prev));
   }, [expandedLane?.laneId]);
 
-  // Keep material fields in sync if the active lane updates externally without wiping save notice
+  // Keep material/product fields in sync if the active lane updates externally without wiping save notice
   useEffect(() => {
     if (!expandedLane) return;
     setLaneInputId(expandedLane.inputId ?? "");
+    setLaneProductId(expandedLane.productId ?? "");
     setLaneMaterialCategory(expandedLane.materialCategory);
-  }, [expandedLane?.inputId, expandedLane?.materialCategory]);
+  }, [expandedLane?.inputId, expandedLane?.productId, expandedLane?.materialCategory]);
+
+  const isInboundRouteForm =
+    role === "CLIENT" || (role === "OWN" && ownRouteDirection === "inbound");
 
   const routeDestinationCandidates = useMemo(() => {
     return allFacilities.filter((f) => {
       if (f.facilityId === facility.facilityId) return false;
       const candidateRole = resolveFacilityRole(f);
       if (role === "SUPPLIER") return candidateRole === "OWN";
-      if (role === "OWN") return candidateRole === "OWN" || candidateRole === "CLIENT";
+      if (role === "OWN") {
+        return ownRouteDirection === "inbound"
+          ? candidateRole === "SUPPLIER" || candidateRole === "OWN"
+          : candidateRole === "CLIENT" || candidateRole === "OWN";
+      }
       // For CLIENT, allow linking from an OWN facility
       return candidateRole === "OWN";
     });
-  }, [allFacilities, facility.facilityId, role]);
+  }, [allFacilities, facility.facilityId, role, ownRouteDirection]);
 
   const handleSaveNode = async (e: FormEvent) => {
     e.preventDefault();
@@ -481,6 +503,7 @@ export function NodeInspectorDrawer({
 
     const ok = await onUpdateLane(expandedLane.laneId, {
       inputId: laneInputId || null,
+      productId: laneProductId || null,
       materialCategory: nextCategory,
       transportMode: laneTransport,
       leadTimeDays:
@@ -539,10 +562,25 @@ export function NodeInspectorDrawer({
       return;
     }
     const linkedInput = routeInputId ? inputsById.get(routeInputId) : undefined;
+    const linkedProduct = routeProductId
+      ? productsById.get(routeProductId)
+      : undefined;
+    const fromFacilityId = isInboundRouteForm
+      ? routeTargetId
+      : facility.facilityId;
+    const toFacilityId = isInboundRouteForm
+      ? facility.facilityId
+      : routeTargetId;
+    const targetFac = facilitiesById.get(routeTargetId);
+    const fromFac = isInboundRouteForm ? targetFac : facility;
+    const toFac = isInboundRouteForm ? facility : targetFac;
+    const direction = resolveLaneDirection({}, fromFac, toFac);
+
     const category =
       routeCategory.trim() ||
       linkedInput?.category ||
-      (role === "CLIENT" ? "Finished Goods Delivery" : "General Materials");
+      (linkedProduct ? `${linkedProduct.name} Delivery` : "") ||
+      (direction === "DOWNSTREAM" ? "Finished Goods Delivery" : "General Materials");
 
     const parsedVol = routeVolume.trim() ? Number(routeVolume) : null;
     if (parsedVol !== null && (!Number.isFinite(parsedVol) || parsedVol < 0)) {
@@ -563,22 +601,12 @@ export function NodeInspectorDrawer({
       return;
     }
 
-    const fromFacilityId =
-      role === "CLIENT" ? routeTargetId : facility.facilityId;
-    const toFacilityId =
-      role === "CLIENT" ? facility.facilityId : routeTargetId;
-    const targetFac = facilitiesById.get(routeTargetId);
-    const direction = resolveLaneDirection(
-      {},
-      role === "CLIENT" ? targetFac : facility,
-      role === "CLIENT" ? facility : targetFac,
-    );
-
     const ok = await onCreateLane({
       fromFacilityId,
       toFacilityId,
       direction,
-      inputId: routeInputId || null,
+      inputId: direction === "DOWNSTREAM" ? null : routeInputId || null,
+      productId: direction === "DOWNSTREAM" ? routeProductId || null : null,
       materialCategory: category,
       transportMode: routeMode,
       volumeSharePct: 100,
@@ -593,6 +621,7 @@ export function NodeInspectorDrawer({
     if (ok) {
       setRouteTargetId("");
       setRouteInputId("");
+      setRouteProductId("");
       setRouteCategory("");
       setRouteLeadTime("");
       setRouteVolume("");
@@ -642,9 +671,9 @@ export function NodeInspectorDrawer({
     <aside
       aria-label={`Inspector for ${facility.name}`}
       data-testid="node-inspector-drawer"
-      className={`w-full max-w-[440px] shrink-0 border-l border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950/98 flex flex-col h-full overflow-hidden shadow-2xl ${
+      className={`w-full max-w-[360px] 2xl:max-w-[420px] shrink-0 border-l border-[#E2E5E1] dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-col h-full overflow-hidden shadow-2xl ${
         overlayBelowWide
-          ? "max-[1599px]:absolute max-[1599px]:inset-y-0 max-[1599px]:right-0 max-[1599px]:z-30 max-[1599px]:shadow-[-12px_0_32px_rgba(0,0,0,0.55)]"
+          ? "max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-30 max-xl:shadow-[-12px_0_32px_rgba(0,0,0,0.55)]"
           : ""
       }`}
     >
@@ -979,10 +1008,56 @@ export function NodeInspectorDrawer({
               onSubmit={(e) => void handleCreateRoute(e)}
               className="rounded-xl border border-[#B3DFD0] dark:border-emerald-500/35 bg-white dark:bg-slate-900/90 p-3 space-y-2.5 text-xs"
             >
-              <div className="font-semibold text-[#046C4E] dark:text-emerald-300 text-[11px]">
-                {role === "CLIENT"
-                  ? "Link Supplying Own Facility"
-                  : "Add Outgoing Route"}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="font-semibold text-[#046C4E] dark:text-emerald-300 text-[11px]">
+                  {role === "CLIENT"
+                    ? "Link Supplying Own Facility"
+                    : role === "OWN" && ownRouteDirection === "inbound"
+                      ? "Add Inbound Route (from Supplier)"
+                      : "Add Outgoing Route"}
+                </div>
+                {role === "OWN" && (
+                  <div
+                    role="group"
+                    aria-label="Route direction"
+                    data-testid="route-direction-toggle"
+                    className="inline-flex rounded-md border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 p-0.5 text-[10px]"
+                  >
+                    <button
+                      type="button"
+                      data-testid="route-dir-inbound"
+                      aria-pressed={ownRouteDirection === "inbound"}
+                      onClick={() => {
+                        setOwnRouteDirection("inbound");
+                        setRouteTargetId("");
+                        setRouteProductId("");
+                      }}
+                      className={`px-2 py-0.5 rounded font-medium transition cursor-pointer ${
+                        ownRouteDirection === "inbound"
+                          ? "bg-[#E6F4EF] dark:bg-emerald-500/20 text-[#046C4E] dark:text-emerald-200"
+                          : "text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
+                      }`}
+                    >
+                      Inbound
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="route-dir-outbound"
+                      aria-pressed={ownRouteDirection === "outbound"}
+                      onClick={() => {
+                        setOwnRouteDirection("outbound");
+                        setRouteTargetId("");
+                      }}
+                      className={`px-2 py-0.5 rounded font-medium transition cursor-pointer ${
+                        ownRouteDirection === "outbound"
+                          ? "bg-[#E6F4EF] dark:bg-emerald-500/20 text-[#046C4E] dark:text-emerald-200"
+                          : "text-[#59656C] dark:text-slate-400 hover:text-[#11181C] dark:hover:text-slate-200"
+                      }`}
+                    >
+                      Outbound
+                    </button>
+                  </div>
+                )}
               </div>
               {routeError && (
                 <div className="text-[11px] text-[#B42318] dark:text-red-300 bg-[#FDF2F2] dark:bg-red-500/10 border border-[#F6C8C4] dark:border-red-500/30 rounded px-2 py-1">
@@ -999,7 +1074,9 @@ export function NodeInspectorDrawer({
                   <option value="">
                     {role === "CLIENT"
                       ? "Select supplying warehouse/plant..."
-                      : "Select destination facility..."}
+                      : role === "OWN" && ownRouteDirection === "inbound"
+                        ? "Select upstream supplier or own site..."
+                        : "Select destination facility..."}
                   </option>
                   {routeDestinationCandidates.map((cand) => (
                     <option key={cand.facilityId} value={cand.facilityId}>
@@ -1007,7 +1084,33 @@ export function NodeInspectorDrawer({
                     </option>
                   ))}
                 </select>
-                {role !== "CLIENT" && (
+                {(role === "CLIENT" ||
+                  (role === "OWN" && ownRouteDirection === "outbound")) &&
+                  products.length > 0 && (
+                    <select
+                      aria-label="Route finished product"
+                      data-testid="add-route-product-select"
+                      value={routeProductId}
+                      onChange={(e) => {
+                        setRouteProductId(e.target.value);
+                        const prod = productsById.get(e.target.value);
+                        if (prod && !routeCategory.trim()) {
+                          setRouteCategory(`${prod.name} Delivery`);
+                        }
+                      }}
+                      className="col-span-2 rounded-lg border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1.5 text-xs text-[#11181C] dark:text-white"
+                    >
+                      <option value="">Finished Product / SKU (optional)</option>
+                      {products.map((p) => (
+                        <option key={p.productId} value={p.productId}>
+                          {p.name}
+                          {p.sku ? ` (${p.sku})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                {(role === "SUPPLIER" ||
+                  (role === "OWN" && ownRouteDirection === "inbound")) && (
                   <div className="col-span-2 space-y-1.5">
                     <div className="flex items-center gap-1.5">
                       <select
@@ -1235,6 +1338,10 @@ export function NodeInspectorDrawer({
                 const linkedInput = lane.inputId
                   ? inputsById.get(lane.inputId)
                   : undefined;
+                const linkedProduct = lane.productId
+                  ? productsById.get(lane.productId)
+                  : undefined;
+                const laneDir = resolveLaneDirection(lane, fromFac, toFac);
                 const derived = derivedByLaneId.get(lane.laneId);
                 const riskDot =
                   lane.riskStatus === "RED"
@@ -1274,6 +1381,11 @@ export function NodeInspectorDrawer({
                         </div>
                         <div className="text-[11px] text-[#59656C] dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2">
                           <span>{linkedInput?.name ?? lane.materialCategory}</span>
+                          {linkedProduct && (
+                            <span className="px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-200 text-[10px] font-medium">
+                              SKU: {linkedProduct.name}
+                            </span>
+                          )}
                           <span>· {lane.transportMode}</span>
                           {lane.allocationSplitPct != null && (
                             <span className="text-[#046C4E] dark:text-emerald-300 font-mono">
@@ -1301,6 +1413,33 @@ export function NodeInspectorDrawer({
                           onSubmit={(e) => void handleSaveLaneDetails(e)}
                           className="space-y-2 text-xs"
                         >
+                          {/* Linked Finished Product / SKU on Outbound Lanes (#105) */}
+                          {laneDir === "DOWNSTREAM" && products.length > 0 && (
+                            <div className="space-y-1">
+                              <label
+                                htmlFor={`edit-route-product-${lane.laneId}`}
+                                className="block text-[10px] text-[#59656C] dark:text-slate-400"
+                              >
+                                Linked Finished Product / SKU (for disruption exposure)
+                              </label>
+                              <select
+                                id={`edit-route-product-${lane.laneId}`}
+                                aria-label="Edit route finished product"
+                                data-testid="edit-route-product-select"
+                                value={laneProductId}
+                                onChange={(e) => setLaneProductId(e.target.value)}
+                                className="w-full rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-1.5 py-1 text-xs text-[#11181C] dark:text-white"
+                              >
+                                <option value="">Not linked to a product</option>
+                                {products.map((p) => (
+                                  <option key={p.productId} value={p.productId}>
+                                    {p.name}
+                                    {p.sku ? ` (${p.sku})` : ""}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
                           {/* Material / Input Assignment (Issue #87) */}
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between">

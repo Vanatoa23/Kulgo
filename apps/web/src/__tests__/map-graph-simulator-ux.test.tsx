@@ -298,14 +298,15 @@ describe("Issue #88: LogicalGraphView 5th Downstream Clients column & staggered 
     expect(helsinkiNode.facilityRole).toBe("CLIENT");
     expect(munichNode.facilityRole).toBe("CLIENT");
 
-    // Strictly 5 distinct left-to-right columns
-    expect(productNode.position.x).toBeLessThan(inputNode.position.x);
-    expect(inputNode.position.x).toBeLessThan(supplierNode.position.x);
-    expect(supplierNode.position.x).toBeLessThan(ownNode.position.x);
-    expect(ownNode.position.x).toBeLessThan(helsinkiNode.position.x);
+    // Strictly 5 distinct left-to-right physical flow columns:
+    // Tier-1 Suppliers -> Materials (BOM) -> Own HQ -> Finished Products -> Downstream Clients
+    expect(supplierNode.position.x).toBeLessThan(inputNode.position.x);
+    expect(inputNode.position.x).toBeLessThan(ownNode.position.x);
+    expect(ownNode.position.x).toBeLessThan(productNode.position.x);
+    expect(productNode.position.x).toBeLessThan(helsinkiNode.position.x);
     expect(helsinkiNode.position.x).toBe(munichNode.position.x);
 
-    // Outbound delivery edges from Own HQ -> Downstream Clients exist
+    // Outbound delivery edges from Own HQ -> Downstream Clients exist (unlinked productId falls back to Own HQ -> Client)
     const helsinkiEdge = model.edges.find(
       (e) =>
         e.source === `facility:${FAC_TALLINN_HQ}` &&

@@ -752,6 +752,28 @@ describeWithArcadeDb("Live ArcadeDB Integration Tests", () => {
     });
     expect(seedRes.status).toBe(201);
     const seeded = WorkspaceNetworkResponseSchema.parse(await seedRes.json());
+
+    // Exercise the product linkage again through a read of persisted ArcadeDB edges.
+    const demoProduct = seeded.products.find((product) => product.sku === "KUL-PX-01")!;
+    expect(demoProduct).toBeDefined();
+    const seededBuyers = seeded.lanes.filter((lane) => lane.direction === "DOWNSTREAM");
+    expect(seededBuyers).toHaveLength(2);
+    expect(seededBuyers.map((lane) => lane.productId)).toEqual([
+      demoProduct.productId, demoProduct.productId,
+    ]);
+
+    const scopedRes = await app.request(
+      `/api/v1/workspace/network?productId=${demoProduct.productId}`,
+      { headers: { Cookie: cookie } },
+    );
+    expect(scopedRes.status).toBe(200);
+    const scoped = WorkspaceNetworkResponseSchema.parse(await scopedRes.json());
+    expect(scoped.products.map((product) => product.productId)).toEqual([demoProduct.productId]);
+    const buyerLaneKey = ({ laneId, productId, toFacilityId }: typeof seededBuyers[number]) =>
+      `${laneId}:${productId}:${toFacilityId}`;
+    expect(scoped.lanes.filter((lane) => lane.direction === "DOWNSTREAM").map(buyerLaneKey).sort())
+      .toEqual(seededBuyers.map(buyerLaneKey).sort());
+
     const firstLane = seeded.lanes[0]!;
 
     const contractRes = await app.request("/api/v1/workspace/contracts", {

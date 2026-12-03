@@ -7,10 +7,12 @@ import {
 } from "@deck.gl/layers";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import {
+  computeDownstreamBuyerExposure,
   resolveFacilityRole,
   resolveLaneDirection,
   type AnalyticsSummary,
   type Facility,
+  type Product,
   type RiskSignal,
   type SupplyInput,
   type SupplyLane,
@@ -23,8 +25,10 @@ import {
   Flame,
   GitBranch,
   Layers,
+  Link2,
   ShieldAlert,
   Sliders,
+  Users,
   X,
 } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
@@ -86,8 +90,12 @@ function computePolygonCentroid(
 
 export interface SupplyMapProps {
   facilities: readonly Facility[];
+  allFacilities?: readonly Facility[];
   lanes: readonly SupplyLane[];
+  allLanes?: readonly SupplyLane[];
   inputs: readonly SupplyInput[];
+  products?: readonly Product[];
+  activeProductId?: string | null;
   riskSignals?: readonly RiskSignal[];
   analytics?: AnalyticsSummary | null;
   selectedFacilityId: string | null;
@@ -106,6 +114,7 @@ export interface SupplyMapProps {
   onToggleLogicalGraph?: () => void;
   onOpenSimulator?: () => void;
   onInspectLaneInHub?: (lane: SupplyLane) => void;
+  onOpenProductBuyerLinker?: () => void;
 }
 
 type HoverState =
@@ -116,8 +125,12 @@ type HoverState =
 
 export function SupplyMap({
   facilities,
+  allFacilities,
   lanes,
+  allLanes,
   inputs,
+  products = [],
+  activeProductId = null,
   riskSignals = [],
   analytics = null,
   selectedFacilityId,
@@ -133,6 +146,7 @@ export function SupplyMap({
   onToggleLogicalGraph,
   onOpenSimulator,
   onInspectLaneInHub,
+  onOpenProductBuyerLinker,
 }: SupplyMapProps) {
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === "light";
@@ -786,56 +800,128 @@ export function SupplyMap({
       />
 
       {/* Top-Center Flow Direction Filter: [ Suppliers | Both | Clients ] */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 w-max max-w-[calc(100%-1.5rem)]">
-        <div
-          role="group"
-          aria-label="Supply flow direction filter"
-          data-testid="map-flow-toggle"
-          className="inline-flex items-center rounded-lg border border-[#E2E5E1] bg-white/95 dark:border-slate-800 dark:bg-kulgo-surface/95 backdrop-blur-md p-0.5 shadow-lg text-xs"
-        >
-          {(
-            [
-              { id: "suppliers", label: "Suppliers" },
-              { id: "both", label: "Both" },
-              { id: "clients", label: "Clients" },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              data-testid={`map-flow-${opt.id}`}
-              onClick={() => setFlowFilter(opt.id)}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
-                flowFilter === opt.id
-                  ? "bg-[#E6F4EF] text-[#046C4E] border border-[#B3DFD0] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700"
-                  : "text-[#59656C] hover:text-[#11181C] dark:text-slate-400 dark:hover:text-slate-200 border border-transparent"
-              }`}
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-max max-w-[calc(100%-1.5rem)]">
+        <div className="flex flex-wrap items-center justify-center gap-2 max-w-full">
+          <div
+            role="group"
+            aria-label="Supply flow direction filter"
+            data-testid="map-flow-toggle"
+            className="inline-flex items-center rounded-lg border border-[#E2E5E1] bg-white/95 dark:border-slate-800 dark:bg-kulgo-surface/95 backdrop-blur-md p-0.5 shadow-lg text-xs"
+          >
+            {(
+              [
+                { id: "suppliers", label: "Suppliers" },
+                { id: "both", label: "Both" },
+                { id: "clients", label: "Clients" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                data-testid={`map-flow-${opt.id}`}
+                onClick={() => setFlowFilter(opt.id)}
+                className={`px-2.5 sm:px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
+                  flowFilter === opt.id
+                    ? "bg-[#E6F4EF] text-[#046C4E] border border-[#B3DFD0] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700"
+                    : "text-[#59656C] hover:text-[#11181C] dark:text-slate-400 dark:hover:text-slate-200 border border-transparent"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Focused Supply Hub Pill */}
+          {focusedFacility && (
+            <div
+              data-testid="map-focus-pill"
+              className="inline-flex items-center gap-2 rounded-lg border border-[#C7CDC5] bg-white/95 text-[#11181C] dark:border-slate-700 dark:bg-kulgo-surface/95 dark:text-slate-200 backdrop-blur-md px-3 py-1.5 text-xs shadow-lg"
             >
-              {opt.label}
-            </button>
-          ))}
+              <span className="h-1.5 w-1.5 rounded-full bg-[#047857] dark:bg-emerald-400 shrink-0" />
+              <span className="truncate max-w-[180px] font-medium">
+                Hub: {focusedFacility.name}
+              </span>
+              <button
+                type="button"
+                aria-label="Clear hub focus"
+                onClick={() => setLocalFocusFacilityId(null)}
+                className="p-0.5 rounded hover:bg-[#ECEEEB] text-[#59656C] hover:text-[#11181C] dark:hover:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-100 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Focused Supply Hub Pill */}
-        {focusedFacility && (
-          <div
-            data-testid="map-focus-pill"
-            className="inline-flex items-center gap-2 rounded-lg border border-[#C7CDC5] bg-white/95 text-[#11181C] dark:border-slate-700 dark:bg-kulgo-surface/95 dark:text-slate-200 backdrop-blur-md px-3 py-1.5 text-xs shadow-lg max-w-full"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#047857] dark:bg-emerald-400 shrink-0" />
-            <span className="truncate max-w-[160px] sm:max-w-[180px] font-medium">
-              Hub: {focusedFacility.name}
-            </span>
-            <button
-              type="button"
-              aria-label="Clear hub focus"
-              onClick={() => setLocalFocusFacilityId(null)}
-              className="p-0.5 rounded hover:bg-[#ECEEEB] text-[#59656C] hover:text-[#11181C] dark:hover:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-100 cursor-pointer shrink-0"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+        {/* Product-Scoped Buyer Coverage Banner (#105): distinguishes "no linked buyer data" from "no buyers exposed" */}
+        {activeProductId && (() => {
+          const activeProduct = products.find((p) => p.productId === activeProductId);
+          if (!activeProduct) return null;
+          const fullFacMap = new Map(
+            (allFacilities ?? facilities).map((f) => [f.facilityId, f]),
+          );
+          const allDownstream = (allLanes ?? lanes).filter(
+            (l) =>
+              resolveLaneDirection(
+                l,
+                fullFacMap.get(l.fromFacilityId),
+                fullFacMap.get(l.toFacilityId),
+              ) === "DOWNSTREAM",
+          );
+          const linkedForProduct = allDownstream.filter(
+            (l) => l.productId === activeProductId,
+          );
+          const visibleBuyerLanes = visibleLanes.filter((lane) => (
+            lane.productId === activeProductId &&
+            resolveLaneDirection(lane, fullFacMap.get(lane.fromFacilityId), fullFacMap.get(lane.toFacilityId)) === "DOWNSTREAM"
+          ));
+          const linkedBuyerIds = new Set(visibleBuyerLanes.map((lane) => lane.toFacilityId));
+
+          if (linkedForProduct.length === 0) {
+            return (
+              <div
+                data-testid="map-product-buyer-coverage"
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-[#F2D59B] bg-[#FEF7E6]/95 text-[#9A5B00] dark:border-amber-500/40 dark:bg-slate-950/95 dark:text-amber-200 backdrop-blur-md px-3 py-1.5 text-[11px] shadow-lg"
+              >
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  <strong>No linked buyer data</strong> for {activeProduct.name} (0 of{" "}
+                  {allDownstream.length} outbound buyer lane
+                  {allDownstream.length === 1 ? "" : "s"} linked to this product).
+                </span>
+                {onOpenProductBuyerLinker && (
+                  <button
+                    type="button"
+                    data-testid="map-link-buyers-cta"
+                    onClick={onOpenProductBuyerLinker}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#F2D59B] dark:border-amber-500/40 bg-white dark:bg-slate-900 hover:bg-[#F9FAF8] dark:hover:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-[#9A5B00] dark:text-amber-200 cursor-pointer"
+                  >
+                    <Link2 className="h-3 w-3" />
+                    Link buyers in Hub
+                  </button>
+                )}
+              </div>
+            );
+          }
+
+          if (flowFilter === "clients") {
+            return (
+              <div
+                data-testid="map-product-buyer-coverage"
+                className="flex items-center gap-2 rounded-xl border border-[#B3DFD0] bg-[#E6F4EF]/95 text-[#046C4E] dark:border-emerald-500/35 dark:bg-slate-950/95 dark:text-emerald-200 backdrop-blur-md px-3 py-1.5 text-[11px] shadow-lg"
+              >
+                <Users className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {activeProduct.name}: showing {linkedBuyerIds.size} linked buyer
+                  {linkedBuyerIds.size === 1 ? "" : "s"} ({visibleBuyerLanes.length} of{" "}
+                  {allDownstream.length} outbound lanes).
+                </span>
+              </div>
+            );
+          }
+
+          return null;
+        })()}
       </div>
 
       {/* Coordinate-Pick Mode Banner */}
@@ -1010,6 +1096,72 @@ export function SupplyMap({
                     {inspectedLane.riskReason}
                   </p>
                 )}
+
+                {dir !== "DOWNSTREAM" && (() => {
+                  const laneExposure = computeDownstreamBuyerExposure({
+                    products,
+                    inputs,
+                    facilities: allFacilities ?? facilities,
+                    lanes: allLanes ?? lanes,
+                    productId: activeProductId,
+                    disruptedLaneIds: new Set([inspectedLane.laneId]),
+                  });
+                  if (laneExposure.exposedProducts.length === 0 && laneExposure.status !== "NO_LINKED_BOM_DATA") return null;
+                  return (
+                    <div
+                      data-testid="map-lane-buyer-exposure"
+                      className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-900/80 p-2.5 space-y-1.5 text-[11px]"
+                    >
+                      <div className="font-semibold text-[#11181C] dark:text-slate-100 flex items-center justify-between gap-2">
+                        <span>Downstream Exposure</span>
+                        <span className="font-mono text-[10px] text-[#59656C] dark:text-slate-400">
+                          {laneExposure.linkedDownstreamLanes}/{laneExposure.totalDownstreamLanes} mapped
+                        </span>
+                      </div>
+                      {laneExposure.exposedProducts.length > 0 && (
+                        <div className="text-[10px] text-[#59656C] dark:text-slate-400">
+                          {laneExposure.exposedProducts.map((product) => product.productName).join(", ")}
+                        </div>
+                      )}
+                      {laneExposure.status === "EXPOSED" ? (
+                        <div className="space-y-1">
+                          {laneExposure.exposedBuyers.map((b) => (
+                            <div
+                              key={b.laneId}
+                              className="flex items-center justify-between gap-1 text-[10px] text-[#B42318] dark:text-red-300"
+                            >
+                              <span className="truncate font-medium">
+                                {b.buyerName} ({b.countryCode})
+                              </span>
+                              <span className="font-mono shrink-0">{b.volumeSharePct}%</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : laneExposure.status === "NO_LINKED_BOM_DATA" ? (
+                        <p className="text-[#9A5B00] dark:text-amber-300">
+                          No linked BOM data. {laneExposure.assumptionNote}
+                        </p>
+                      ) : laneExposure.status === "NO_LINKED_BUYER_DATA" ? (
+                        <div className="space-y-1 text-[10px] text-[#9A5B00] dark:text-amber-300">
+                          <div>No linked buyer data for this product yet.</div>
+                          {onOpenProductBuyerLinker && (
+                            <button
+                              type="button"
+                              onClick={onOpenProductBuyerLinker}
+                              className="underline font-medium cursor-pointer"
+                            >
+                              Link outbound buyers in Hub
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-[10px] text-[#046C4E] dark:text-emerald-300">
+                          No buyers exposed.
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {onInspectLaneInHub && (
                   <button

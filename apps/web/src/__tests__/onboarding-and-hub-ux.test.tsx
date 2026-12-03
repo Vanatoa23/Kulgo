@@ -235,6 +235,43 @@ describe("Issues #86, #87, #93 — Onboarding Forms & Network Hub UX", () => {
     expect(html).toContain('data-testid="edit-route-category-input"');
     expect(html).toContain('data-testid="edit-route-new-material-btn"');
     expect(html).toContain("Raw Milk");
-    expect(html).toContain("max-[1599px]:absolute");
+    expect(html).toContain("max-xl:absolute");
+    expect(html).toContain("dark:bg-slate-950");
+  });
+
+  it("collapses empty CompanyDeclarationsSection into a compact bar when network is already populated (#104)", () => {
+    const collapsedHtml = renderToStaticMarkup(
+      createElement(CompanyDeclarationsSection, {
+        declarations: [],
+        facilities: [OWN_FAC],
+        hasPopulatedNetwork: true,
+        loadStatus: "ready",
+        saveError: null,
+        busy: false,
+        onRetryLoad: vi.fn(),
+        onCreateDeclaration: vi.fn(async () => true),
+        onPromoteDeclaration: vi.fn(async () => true),
+        onInspectFacility: vi.fn(),
+      }),
+    );
+    expect(collapsedHtml).toContain('data-testid="declarations-collapsed-bar"');
+    expect(collapsedHtml).toContain('data-testid="add-company-btn"');
+
+    const emptyNetworkHtml = renderToStaticMarkup(
+      createElement(CompanyDeclarationsSection, {
+        declarations: [],
+        facilities: [],
+        hasPopulatedNetwork: false,
+        loadStatus: "ready",
+        saveError: null,
+        busy: false,
+        onRetryLoad: vi.fn(),
+        onCreateDeclaration: vi.fn(async () => true),
+        onPromoteDeclaration: vi.fn(async () => true),
+        onInspectFacility: vi.fn(),
+      }),
+    );
+    expect(emptyNetworkHtml).not.toContain('data-testid="declarations-collapsed-bar"');
+    expect(emptyNetworkHtml).toContain("name-only supplier and client declarations");
   });
 });

@@ -26,6 +26,7 @@ export interface AppShellNavProps {
   onSeedDemo: () => void;
   seedingDemo: boolean;
   hasNetworkData: boolean;
+  isDemoWorkspace?: boolean;
   unreadAlertCount: number;
 }
 
@@ -78,6 +79,7 @@ export function AppShellNav({
   onSeedDemo,
   seedingDemo,
   hasNetworkData,
+  isDemoWorkspace = false,
 }: AppShellNavProps) {
   const drawerRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -243,9 +245,10 @@ export function AppShellNav({
           {!isCollapsed && <span className="truncate">Import / Export</span>}
         </button>
 
-        {hasNetworkData && !isCollapsed && (
+        {hasNetworkData && !isDemoWorkspace && !isCollapsed && (
           <button
             type="button"
+            data-testid="sidebar-seed-demo-btn"
             disabled={seedingDemo}
             onClick={() => {
               onCloseMobile?.();

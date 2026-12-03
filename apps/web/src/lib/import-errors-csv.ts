@@ -113,6 +113,15 @@ export function buildImportErrorsCsv(
     .filter(({ key }) => !diagnosticKeys.has(key));
   const sourceKeys = sourceColumns.map(({ key }) => key);
   const headers = [...errorHeaders, ...sourceColumns.map(({ header }) => header)];
+  const ownedEndpoint = sourceKeys.includes("suppliername") ? "to"
+    : sourceKeys.includes("buyername") || sourceKeys.includes("clientname") ? "from"
+    : undefined;
+  let ownedSiteColumn = sourceKeys.lastIndexOf("ownedsite");
+  if (ownedEndpoint && ownedSiteColumn === -1 &&
+      errors.some((error) => error.retryFacilityIds?.[ownedEndpoint])) {
+    ownedSiteColumn = sourceKeys.length;
+    headers.push("owned_site");
+  }
 
   const lines: string[] = [headers.map(escapeCsvCell).join(",")];
 
@@ -126,9 +135,17 @@ export function buildImportErrorsCsv(
     if (sourceColumns.length > 0) {
       const sourceRow = err.row >= 2 ? (sourceMatrix[err.row - 1] ?? []) : [];
       const cells = sourceColumns.map(({ index }) => sourceRow[index] ?? "");
+      if (ownedSiteColumn === sourceKeys.length) cells.push("");
+      const isOnboardingRow = ownedEndpoint &&
+        !cells[sourceKeys.lastIndexOf("recordtype")]?.trim() &&
+        !cells[sourceKeys.lastIndexOf("type")]?.trim();
       for (const endpoint of ["from", "to"] as const) {
         const facilityId = err.retryFacilityIds?.[endpoint];
         if (!facilityId) continue;
+        if (isOnboardingRow && endpoint === ownedEndpoint) {
+          cells[ownedSiteColumn] = facilityId;
+          continue;
+        }
 
         // Match the importer's precedence and leave unresolved cells editable.
         for (const suffix of ["facilityid", "facilityref", "facility"]) {

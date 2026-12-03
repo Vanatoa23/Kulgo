@@ -209,6 +209,7 @@ export function App() {
   const [simulatorAlternativePreset, setSimulatorAlternativePreset] =
     useState<WhatIfAlternativePreset | null>(null);
   const [importExportOpen, setImportExportOpen] = useState(false);
+  const [openProductsPanelTrigger, setOpenProductsPanelTrigger] = useState(0);
 
   // Filter & selection state
   const [activeProductId, setActiveProductId] = useState<string | null>(null);
@@ -949,6 +950,15 @@ export function App() {
   }
 
   const { unreadRedCount, unreadAmberCount } = countUnreadMatchedAlerts(alertFeed);
+  const isDemoWorkspace = network.products.some(
+    (p) => p.sku === "KUL-PX-01" || p.name === "Product X",
+  );
+  const handleOpenProductBuyerLinker = () => {
+    setSimulatorOpen(false);
+    setAlertsDrawerOpen(false);
+    setOpenProductsPanelTrigger((n) => n + 1);
+    navigateToPage("hub");
+  };
 
   return (
     <PendingContractSavesProvider key={`${session.organization.orgId}:${session.user.userId}`}>
@@ -966,6 +976,7 @@ export function App() {
         onSeedDemo={() => void handleSeedDemo()}
         seedingDemo={seedingDemo}
         hasNetworkData={network.facilities.length > 0}
+        isDemoWorkspace={isDemoWorkspace}
         unreadAlertCount={unreadRedCount + unreadAmberCount}
       />
 
@@ -1029,6 +1040,8 @@ export function App() {
               facilities={filtered.facilities}
               allFacilities={network.facilities}
               lanes={filtered.lanes}
+              allLanes={network.lanes}
+              openProductsPanelTrigger={openProductsPanelTrigger}
               contracts={network.contracts ?? []}
               contractLines={network.contractLines ?? []}
               invitations={invitations}
@@ -1086,8 +1099,12 @@ export function App() {
                 <>
                   <SupplyMap
                     facilities={filtered.facilities}
+                    allFacilities={network.facilities}
                     lanes={filtered.lanes}
+                    allLanes={network.lanes}
                     inputs={network.inputs}
+                    products={network.products}
+                    activeProductId={activeProductId}
                     riskSignals={network.riskSignals}
                     analytics={analytics}
                     selectedFacilityId={selectedFacilityId}
@@ -1115,6 +1132,7 @@ export function App() {
                       setSelectedLaneId(lane.laneId);
                       navigateToPage("hub");
                     }}
+                    onOpenProductBuyerLinker={handleOpenProductBuyerLinker}
                   />
                   {(() => {
                     const selectedMapFacility = selectedFacilityId
@@ -1128,6 +1146,7 @@ export function App() {
                         allFacilities={filtered.facilities}
                         lanes={filtered.lanes}
                         inputs={network.inputs}
+                        products={network.products}
                         contracts={network.contracts ?? []}
                         contractLines={network.contractLines ?? []}
                         invitations={invitations}
@@ -1281,6 +1300,8 @@ export function App() {
                   userRole={session.user.role}
                   facilities={network.facilities}
                   lanes={network.lanes}
+                  products={network.products}
+                  inputs={network.inputs}
                   includeDemoSignals={includeDemoSignals}
                   togglingDemoSignals={togglingDemoSignals}
                   onToggleDemoSignals={handleToggleDemoSignals}
@@ -1304,6 +1325,7 @@ export function App() {
                       navigateToPage("hub");
                     }
                   }}
+                  onOpenProductBuyerLinker={handleOpenProductBuyerLinker}
                 />
               </div>
             </aside>
@@ -1315,12 +1337,15 @@ export function App() {
       <WhatIfSimulatorDrawer
         open={simulatorOpen}
         lanes={filtered.lanes}
+        allLanes={network.lanes}
         facilities={network.facilities}
         inputs={network.inputs}
+        products={network.products}
         activeProductId={activeProductId}
         activeInputId={activeInputId}
         financialViewMode={financialViewMode}
         initialAlternativePreset={simulatorAlternativePreset}
+        onOpenProductBuyerLinker={handleOpenProductBuyerLinker}
         onClose={() => {
           setSimulatorOpen(false);
           setSimulatorAlternativePreset(null);
@@ -1374,12 +1399,17 @@ export function App() {
       <ImportExportModal
         open={importExportOpen}
         organization={session.organization}
+        facilities={network.facilities}
         activeProductId={activeProductId}
         activeInputId={activeInputId}
         financialWindow={financialWindow}
         onClose={() => setImportExportOpen(false)}
         onImported={() => {
           void loadWorkspaceNetwork(true);
+        }}
+        onOpenMap={() => {
+          setMapViewMode("map");
+          navigateToPage("map");
         }}
       />
     </div>

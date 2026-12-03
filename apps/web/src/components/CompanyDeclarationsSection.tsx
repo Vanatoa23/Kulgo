@@ -19,6 +19,7 @@ export type DeclarationsLoadStatus = "loading" | "error" | "ready";
 export interface CompanyDeclarationsSectionProps {
   declarations: readonly RelationshipDeclaration[];
   facilities?: readonly Facility[];
+  hasPopulatedNetwork?: boolean;
   loadStatus: DeclarationsLoadStatus;
   saveError: string | null;
   busy: boolean;
@@ -76,6 +77,7 @@ const hintClass = "mt-1 text-[10px] text-[#59656C] dark:text-slate-500";
 export function CompanyDeclarationsSection({
   declarations,
   facilities = [],
+  hasPopulatedNetwork = false,
   loadStatus,
   saveError,
   busy,
@@ -85,6 +87,7 @@ export function CompanyDeclarationsSection({
   onInspectFacility,
 }: CompanyDeclarationsSectionProps) {
   const [showForm, setShowForm] = useState(false);
+  const [expandedWhenEmpty, setExpandedWhenEmpty] = useState(false);
   const [draft, setDraft] = useState<DeclarationDraft>(EMPTY_DRAFT);
   const [saving, setSaving] = useState(false);
   const [promotingId, setPromotingId] = useState<string | null>(null);
@@ -210,6 +213,65 @@ export function CompanyDeclarationsSection({
     }
   };
 
+  const isCollapsedEmptyBar =
+    hasPopulatedNetwork &&
+    loadStatus === "ready" &&
+    declarations.length === 0 &&
+    !showForm &&
+    !expandedWhenEmpty &&
+    !statusMessage;
+
+  if (isCollapsedEmptyBar) {
+    return (
+      <section
+        data-testid="company-declarations-section"
+        aria-labelledby="company-declarations-heading"
+        className="rounded-xl border border-[#E2E5E1] dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/35 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2"
+      >
+        <div
+          data-testid="declarations-collapsed-bar"
+          className="flex items-center gap-2 min-w-0 text-[11px] text-[#59656C] dark:text-slate-400"
+        >
+          <h2
+            id="company-declarations-heading"
+            className="text-[11px] font-semibold uppercase tracking-wider text-[#2C363C] dark:text-slate-300 shrink-0"
+          >
+            Declared Companies (0)
+          </h2>
+          <span className="truncate">
+            Private name-only directory (separate from mapped facilities &amp; routes below).
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setExpandedWhenEmpty(true)}
+            className="rounded-md border border-[#E2E5E1] dark:border-slate-800 bg-[#F9FAF8] dark:bg-slate-950/60 hover:bg-[#ECEEEB] dark:hover:bg-slate-900 px-2 py-1 text-[11px] text-[#59656C] dark:text-slate-400 cursor-pointer"
+          >
+            Details
+          </button>
+          <button
+            ref={addButtonRef}
+            type="button"
+            data-testid="add-company-btn"
+            onClick={() => {
+              setExpandedWhenEmpty(true);
+              handleOpenForm();
+            }}
+            className="inline-flex items-center gap-1 rounded-md border border-dashed border-sky-200 dark:border-sky-500/35 bg-[#F9FAF8] dark:bg-slate-950/60 hover:bg-[#ECEEEB] dark:hover:bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:text-sky-300 cursor-pointer"
+          >
+            <Plus className="h-3 w-3" />
+            Add company
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const isEstoniaOrUnset =
+    draft.countryCode.trim() === "" ||
+    draft.countryCode.trim().toUpperCase() === "EE";
+
   return (
     <section
       data-testid="company-declarations-section"
@@ -225,22 +287,33 @@ export function CompanyDeclarationsSection({
             Declared Companies
           </h2>
           <p className="text-[11px] text-[#59656C] dark:text-slate-500 mt-0.5">
-            Your private supplier and client declarations. A name is enough to
-            start — map any company into your network below to link routes and
-            materials.
+            Your private name-only supplier and client declarations (no locations
+            or routes yet). Map any entry into a facility below to link routes,
+            products, and risk monitoring.
           </p>
         </div>
         {!showForm && (
-          <button
-            ref={addButtonRef}
-            type="button"
-            data-testid="add-company-btn"
-            onClick={handleOpenForm}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-sky-200 dark:border-sky-500/35 bg-[#F9FAF8] dark:bg-slate-950/60 hover:bg-[#F9FAF8] dark:hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-800 dark:text-sky-300 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add company
-          </button>
+          <div className="flex items-center gap-1.5">
+            {hasPopulatedNetwork && declarations.length === 0 && (
+              <button
+                type="button"
+                onClick={() => setExpandedWhenEmpty(false)}
+                className="rounded-lg border border-[#E2E5E1] dark:border-slate-800 px-2.5 py-1.5 text-xs text-[#59656C] dark:text-slate-400 hover:bg-[#ECEEEB] dark:hover:bg-slate-900 cursor-pointer"
+              >
+                Collapse
+              </button>
+            )}
+            <button
+              ref={addButtonRef}
+              type="button"
+              data-testid="add-company-btn"
+              onClick={handleOpenForm}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-sky-200 dark:border-sky-500/35 bg-[#F9FAF8] dark:bg-slate-950/60 hover:bg-[#F9FAF8] dark:hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-800 dark:text-sky-300 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add company
+            </button>
+          </div>
         )}
       </div>
 
@@ -272,19 +345,27 @@ export function CompanyDeclarationsSection({
                 <label htmlFor="decl-name" className="block text-[11px] font-medium text-[#2C363C] dark:text-slate-300">
                   Company name
                 </label>
-                <button
-                  type="button"
-                  disabled={registrySearching || draft.name.trim().length === 0}
-                  onClick={() => void handleRegistryLookup()}
-                  className="inline-flex items-center gap-1 rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-40 px-2 py-0.5 text-[10px] text-sky-800 dark:text-sky-300 cursor-pointer"
-                >
-                  {registrySearching ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <Search className="h-3 w-3" />
-                  )}
-                  Lookup EE Registry
-                </button>
+                {isEstoniaOrUnset ? (
+                  <button
+                    type="button"
+                    data-testid="lookup-ee-registry-btn"
+                    disabled={registrySearching || draft.name.trim().length === 0}
+                    onClick={() => void handleRegistryLookup()}
+                    title="Search the Estonian e-Business Register (EE companies only)"
+                    className="inline-flex items-center gap-1 rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 disabled:opacity-40 px-2 py-0.5 text-[10px] text-sky-800 dark:text-sky-300 cursor-pointer"
+                  >
+                    {registrySearching ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Search className="h-3 w-3" />
+                    )}
+                    Lookup EE Registry (EE only)
+                  </button>
+                ) : (
+                  <span className="text-[10px] text-[#59656C] dark:text-slate-500">
+                    Registry auto-lookup is Estonia (EE) only
+                  </span>
+                )}
               </div>
               <input
                 id="decl-name"
