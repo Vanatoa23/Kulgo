@@ -1111,10 +1111,17 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
       (a) => a.severity === "RED",
     ).length;
 
+    // Scenario edits retain the source network's products and facilities.
+    const includesDemoData = includesEstoniaDemoData(safeOrgId, network);
     return SimulateAnalyticsResponseSchema.parse({
-      baseline: { ...baselineSummary, financialRisk: baselineFinancialRisk },
+      baseline: {
+        ...baselineSummary,
+        esg: { ...baselineSummary.esg, includesDemoData },
+        financialRisk: baselineFinancialRisk,
+      },
       simulated: {
         ...simulatedSummary,
+        esg: { ...simulatedSummary.esg, includesDemoData },
         financialRisk: simulatedFinancialRisk,
       },
       deltas: {
