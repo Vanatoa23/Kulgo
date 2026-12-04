@@ -43,7 +43,7 @@ test.describe("Issue #123 — approximate HQ consent and preview validation besi
 
     const confirm = dialog.getByTestId("confirm-default-site-checkbox");
     await expect(confirm).toBeVisible();
-    await expect(dialog.getByTestId("import-default-site-warning")).toContainText("3 routes will connect to it");
+    await expect(dialog.getByTestId("import-default-site-warning")).toContainText("about 3 routes will connect to it (estimate");
     await expect(run).toBeDisabled();
     await expect(status).toContainText("tick the approximate-HQ confirmation");
     await expect(run).toHaveAttribute("aria-describedby", "import-status");
@@ -89,8 +89,7 @@ test.describe("Issue #123 — approximate HQ consent and preview validation besi
     const checkbox = dialog.getByTestId("confirm-default-site-checkbox");
     await expect(checkbox).toBeChecked();
     await page.unroute(/\/workspace\/import\?dryRun=true/);
-    await checkbox.uncheck();
-    await checkbox.check();
+    await dialog.getByTestId("retry-preview-btn").click();
     await expect(status).toContainText("Ready to import");
     await expect(run).toBeEnabled();
   });

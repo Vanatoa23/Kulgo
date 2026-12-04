@@ -473,6 +473,7 @@ export function ImportExportModal({
   );
   const [importError, setImportError] = useState<string | null>(null);
 
+  const [previewRetry, setPreviewRetry] = useState(0);
   const [serverPreview, setServerPreview] = useState<{
     payload: BulkImportJsonRequest;
     summary?: BulkImportSummary;
@@ -590,7 +591,7 @@ export function ImportExportModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, tab, requestPayload, xlsxBase64]);
+  }, [open, tab, requestPayload, xlsxBase64, previewRetry]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -1439,7 +1440,7 @@ export function ImportExportModal({
                           <span>
                       Confirm creating "{organization.name} HQ" at an approximate location
                       {preview && preview.defaultSiteRouteCount > 0
-                        ? ` — ${preview.defaultSiteRouteCount} route${preview.defaultSiteRouteCount === 1 ? "" : "s"} will connect to it`
+                        ? ` — about ${preview.defaultSiteRouteCount} route${preview.defaultSiteRouteCount === 1 ? "" : "s"} will connect to it (estimate; rows the server rejects are excluded)`
                         : preview?.format === "xlsx"
                           ? " — routes in this file without an owned site will connect to it"
                           : ""}
@@ -1457,6 +1458,19 @@ export function ImportExportModal({
                   >
                     {importStatusMessage}
                   </p>
+                  {previewError && !ownedSiteReason && !previewLoading && (
+                    <button
+                      type="button"
+                      data-testid="retry-preview-btn"
+                      onClick={() => {
+                        setServerPreview(null);
+                        setPreviewRetry((n) => n + 1);
+                      }}
+                      className="rounded-lg border border-[#E2E5E1] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3 py-1.5 text-xs font-medium text-[#2C363C] dark:text-slate-200 cursor-pointer"
+                    >
+                      Retry preview
+                    </button>
+                  )}
                 </div>
               )}
 
