@@ -36,6 +36,8 @@ import { buildImportErrorsCsv } from "../lib/import-errors-csv.js";
 
 export interface ImportExportModalProps {
   open: boolean;
+  tab: ModalTab;
+  onTabChange: (tab: ModalTab) => void;
   organization: Organization;
   facilities?: readonly Facility[];
   activeProductId: string | null;
@@ -448,6 +450,8 @@ function buildInputPreview(
 
 export function ImportExportModal({
   open,
+  tab,
+  onTabChange,
   organization,
   facilities = [],
   activeProductId,
@@ -457,7 +461,6 @@ export function ImportExportModal({
   onImported,
   onOpenMap,
 }: ImportExportModalProps) {
-  const [tab, setTab] = useState<ModalTab>("import");
   const [rawInput, setRawInput] = useState("");
   const [xlsxBase64, setXlsxBase64] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -481,12 +484,33 @@ export function ImportExportModal({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const [exportingKind, setExportingKind] = useState<
-    "json" | "csv" | "csrd" | null
+    "json" | "csv" | null
   >(null);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [csrdPreview, setCsrdPreview] = useState<ExecutiveReport | null>(null);
-  const [csrdPreviewLoading, setCsrdPreviewLoading] = useState(false);
-  const [csrdPreviewError, setCsrdPreviewError] = useState<string | null>(null);
+  const [csrdPreviewAttempt, setCsrdPreviewAttempt] = useState(0);
+  const { viewMode, windowStart, windowEndExclusive } = financialWindow ?? {};
+  const csrdRequest = useMemo(
+    () => open && tab === "export"
+      ? {
+          filters: {
+            productId: activeProductId ?? undefined,
+            inputId: activeInputId ?? undefined,
+            viewMode,
+            windowStart,
+            windowEndExclusive,
+          },
+          attempt: csrdPreviewAttempt,
+        }
+      : null,
+    [open, tab, activeProductId, activeInputId, viewMode, windowStart, windowEndExclusive, csrdPreviewAttempt],
+  );
+  const [csrdResult, setCsrdResult] = useState<{
+    request: NonNullable<typeof csrdRequest>;
+  } & ({ report: ExecutiveReport; error?: never } | { error: string; report?: never }) | null>(null);
+  const currentCsrdResult = csrdResult?.request === csrdRequest ? csrdResult : null;
+  const csrdPreview = currentCsrdResult?.report;
+  const csrdPreviewError = currentCsrdResult?.error;
+  const csrdPreviewLoading = csrdRequest !== null && currentCsrdResult === null;
   const exposure = csrdPreview?.financialExposure;
   const periodExposure = exposure?.viewMode === "PERIOD_WINDOW";
 
@@ -595,47 +619,26 @@ export function ImportExportModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
 
-  // Load the data-quality preview as soon as the Export tab is shown so the
-  // limitations are visible before any download is started.
   useEffect(() => {
-    if (!open || tab !== "export") return;
+    if (!csrdRequest) return;
     let cancelled = false;
-    setCsrdPreview(null);
-    setCsrdPreviewLoading(true);
-    setCsrdPreviewError(null);
-    getExecutiveReport({
-      productId: activeProductId ?? undefined,
-      inputId: activeInputId ?? undefined,
-      ...financialWindow,
-    })
-      .then((report) => {
-        if (!cancelled) setCsrdPreview(report);
-      })
-      .catch((err) => {
+    void getExecutiveReport(csrdRequest.filters).then(
+      (report) => {
+        if (!cancelled) setCsrdResult({ request: csrdRequest, report });
+      },
+      (err: unknown) => {
         if (!cancelled) {
-          setCsrdPreview(null);
-          setCsrdPreviewError(
-            err instanceof Error ? err.message : "Could not load data-quality summary.",
-          );
+          setCsrdResult({
+            request: csrdRequest,
+            error: err instanceof Error ? err.message : "Could not load data-quality summary.",
+          });
         }
-      })
-      .finally(() => {
-        if (!cancelled) setCsrdPreviewLoading(false);
-      });
+      },
+    );
     return () => {
       cancelled = true;
     };
-    // financialWindow is an object prop; depend on its primitives to avoid refetch loops.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    open,
-    tab,
-    activeProductId,
-    activeInputId,
-    financialWindow?.viewMode,
-    financialWindow?.windowStart,
-    financialWindow?.windowEndExclusive,
-  ]);
+  }, [csrdRequest]);
 
   if (!open) {
     return null;
@@ -775,18 +778,13 @@ export function ImportExportModal({
     }
   };
 
-  const handleDownloadCsrdReport = async () => {
-    setExportingKind("csrd");
+  const handleDownloadCsrdReport = () => {
+    if (!csrdPreview) return;
     setExportError(null);
     try {
-      const report = await getExecutiveReport({
-        productId: activeProductId ?? undefined,
-        inputId: activeInputId ?? undefined,
-        ...financialWindow,
-      });
       triggerBrowserDownload(
         `kulgo-csrd-report-${safeSlug}.json`,
-        JSON.stringify(report, null, 2),
+        JSON.stringify(csrdPreview, null, 2),
         "application/json",
       );
     } catch (err) {
@@ -795,8 +793,6 @@ export function ImportExportModal({
           ? err.message
           : "Failed to generate CSRD Executive Report.",
       );
-    } finally {
-      setExportingKind(null);
     }
   };
 
@@ -842,7 +838,7 @@ export function ImportExportModal({
         <div className="shrink-0 px-3.5 sm:px-5 pt-3 border-b border-[#E2E5E1] dark:border-slate-800 flex items-center gap-2 overflow-x-auto bg-white dark:bg-slate-900/30">
           <button
             type="button"
-            onClick={() => setTab("import")}
+            onClick={() => onTabChange("import")}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               tab === "import"
                 ? "border-emerald-400 text-[#046C4E] dark:text-emerald-200"
@@ -854,7 +850,7 @@ export function ImportExportModal({
           </button>
           <button
             type="button"
-            onClick={() => setTab("export")}
+            onClick={() => onTabChange("export")}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               tab === "export"
                 ? "border-emerald-400 text-[#046C4E] dark:text-emerald-200"
@@ -1577,37 +1573,39 @@ export function ImportExportModal({
                     </h3>
                     <p className="text-[11px] text-[#59656C] dark:text-slate-400">
                       Machine-readable JSON file of Scope 1/2/3 disclosures,
-                      verified coverage, and prioritized actions, intended for
-                      your own analysis or system integration. For a
-                      shareable, readable report, use the external PDF in the
-                      Executive Dashboard.
+                      verified coverage, and prioritized actions for internal
+                      analysis or system integration. For external sharing, use
+                      the external PDF in the Executive Dashboard (redacted).
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleDownloadCsrdReport}
-                    disabled={exportingKind !== null || csrdPreviewLoading}
+                    disabled={exportingKind !== null || !csrdPreview}
                     className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-60 px-3 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer"
                   >
-                    {exportingKind === "csrd" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5" />
-                    )}
+                    <Download className="h-3.5 w-3.5" />
                     <span>Download CSRD Report (JSON)</span>
                   </button>
                 </div>
               </div>
 
-              {csrdPreviewLoading && !csrdPreview && (
+              {csrdPreviewLoading && (
                 <p className="text-xs text-[#59656C] dark:text-slate-400" role="status">
                   Checking data quality…
                 </p>
               )}
-              {csrdPreviewError && (
-                <p className="text-xs text-[#B42318] dark:text-red-200" role="alert">
-                  Data-quality summary unavailable: {csrdPreviewError}
-                </p>
+              {csrdPreviewError !== undefined && (
+                <div className="space-y-1 text-xs text-[#B42318] dark:text-red-200">
+                  <p role="alert">Data-quality summary unavailable: {csrdPreviewError}</p>
+                  <button
+                    type="button"
+                    className="cursor-pointer font-semibold underline"
+                    onClick={() => setCsrdPreviewAttempt((attempt) => attempt + 1)}
+                  >
+                    Retry data-quality summary
+                  </button>
+                </div>
               )}
               {csrdPreview && (
                 <div
@@ -1621,30 +1619,24 @@ export function ImportExportModal({
                     <li>
                       {csrdPreview.csrdDisclosures.scope1Status === "MISSING" ||
                       csrdPreview.csrdDisclosures.scope2Status === "MISSING"
-                        ? `Missing: ${[
+                        ? `Missing organization-reported totals for ${[
                             csrdPreview.csrdDisclosures.scope1Status === "MISSING" ? "Scope 1" : null,
                             csrdPreview.csrdDisclosures.scope2Status === "MISSING" ? "Scope 2" : null,
                           ]
                             .filter(Boolean)
-                            .join(" and ")} emissions not reported.`
-                        : "Scope 1 and Scope 2 emissions are reported."}
-                    </li>
-                    <li>
-                      Verified coverage:{" "}
-                      {csrdPreview.verifiedPartnerCoverage.verifiedTier1Suppliers} of{" "}
-                      {csrdPreview.verifiedPartnerCoverage.totalTier1Suppliers} direct
-                      suppliers verified.
+                            .join(" and ")} emissions.`
+                        : "Organization totals are reported for Scope 1 and Scope 2 emissions."}
                     </li>
                     <li>
                       {csrdPreview.verifiedPartnerCoverage.totalTier1Suppliers === 0
-                        ? "No supplier data yet, so emissions metrics cannot be verified."
-                        : csrdPreview.analytics.esg.confidence === "NETWORK_VERIFIED" &&
-                            csrdPreview.csrdDisclosures.scope3Methodology === "PRIMARY_VERIFIED"
-                          ? "Displayed emissions metrics are based on verified data."
-                          : csrdPreview.csrdDisclosures.scope3Methodology === "HYBRID_VERIFIED_AND_ESTIMATED"
-                            ? "Displayed emissions metrics are partly verified and partly estimated."
-                            : "Displayed emissions metrics are estimated, not verified."}
-                      {exposure
+                        ? "No active direct suppliers in this report."
+                        : `Verified coverage: ${csrdPreview.verifiedPartnerCoverage.verifiedTier1Suppliers} of ${csrdPreview.verifiedPartnerCoverage.totalTier1Suppliers} active direct supplier sites verified.`}
+                    </li>
+                    <li>
+                      {csrdPreview.analytics.esg.upstreamScope3Tco2e > 0
+                        ? `${csrdPreview.csrdDisclosures.primaryDataSharePct ?? 0}% of Scope 3 purchased goods and services emissions use primary data (PCAF scores 1–2).`
+                        : "No Scope 3 purchased goods and services emissions in this report."}
+                      {exposure && exposure.baseEur !== null
                         ? ` Financial exposure is ${
                             {
                               CONTRACTED: "based on contracts",
@@ -1681,7 +1673,7 @@ export function ImportExportModal({
                   )}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                     <div className="rounded-lg bg-[#F9FAF8] dark:bg-slate-950 border border-[#E2E5E1] dark:border-slate-800 p-2">
-                      <span className="block text-[#59656C] dark:text-slate-500">Scope 1/2</span>
+                      <span className="block text-[#59656C] dark:text-slate-500">Org Scope 1/2 totals</span>
                       <span className="font-mono text-[#11181C] dark:text-slate-200">
                         {csrdPreview.csrdDisclosures.scope1Status} /{" "}
                         {csrdPreview.csrdDisclosures.scope2Status}
@@ -1692,11 +1684,9 @@ export function ImportExportModal({
                         Verified Partners
                       </span>
                       <span className="font-mono text-[#11181C] dark:text-slate-200">
-                        {csrdPreview.verifiedPartnerCoverage.verifiedTier1Suppliers}
-                        /
-                        {csrdPreview.verifiedPartnerCoverage.totalTier1Suppliers}{" "}
-                        ({csrdPreview.verifiedPartnerCoverage.verifiedCoveragePct}
-                        %)
+                        {csrdPreview.verifiedPartnerCoverage.totalTier1Suppliers > 0
+                          ? `${csrdPreview.verifiedPartnerCoverage.verifiedCoveragePct}% of active direct supplier sites`
+                          : "No active direct suppliers"}
                       </span>
                     </div>
                     <div className="rounded-lg bg-[#F9FAF8] dark:bg-slate-950 border border-[#E2E5E1] dark:border-slate-800 p-2">

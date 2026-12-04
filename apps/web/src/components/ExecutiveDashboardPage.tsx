@@ -24,7 +24,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useState } from "react";
-import { exportEsgLedgerCsv, getExecutiveReport } from "../lib/api.js";
+import { exportEsgLedgerCsv } from "../lib/api.js";
 import {
   downloadEsgExecutiveSummaryPdf,
   type PdfExportAudience,
@@ -57,7 +57,7 @@ export interface ExecutiveDashboardPageProps {
   onSelectFacility: (facilityId: string) => void;
   onOpenSimulator: () => void;
   onOpenDirectory: (capability?: string) => void;
-  onOpenImportExport: () => void;
+  onOpenImportExport: (tab?: "export") => void;
   onOpenSettings: () => void;
 }
 
@@ -147,34 +147,6 @@ export function ExecutiveDashboardPage({
     } catch (err) {
       setExportError(
         err instanceof Error ? err.message : "Failed to export CSV ledger.",
-      );
-    } finally {
-      setExportBusy(null);
-    }
-  };
-
-  const handleDownloadJsonReport = async () => {
-    setExportMenuOpen(false);
-    setExportBusy("json");
-    setExportError(null);
-    setExportNotice(null);
-    try {
-      const report = await getExecutiveReport(reportFilters);
-      const blob = new Blob([JSON.stringify(report, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `kulgo-executive-report-${organization.slug}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      setExportNotice("Structured JSON Executive Report downloaded.");
-    } catch (err) {
-      setExportError(
-        err instanceof Error ? err.message : "Failed to export JSON report.",
       );
     } finally {
       setExportBusy(null);
@@ -340,14 +312,17 @@ export function ExecutiveDashboardPage({
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => void handleDownloadJsonReport()}
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      onOpenImportExport("export");
+                    }}
                     className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[#11181C] dark:text-slate-200 hover:bg-[#ECEEEB] dark:hover:bg-slate-800/80 cursor-pointer"
                   >
                     <FileJson className="h-4 w-4 text-[#2C363C] dark:text-slate-300 shrink-0" />
                     <div>
                       <div className="font-semibold">Structured JSON Report</div>
                       <div className="text-[10px] text-[#59656C] dark:text-slate-400">
-                        CSRD Executive Report payload
+                        Review data quality before downloading the internal CSRD report
                       </div>
                     </div>
                   </button>

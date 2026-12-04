@@ -16,6 +16,7 @@ import {
   FACTOR_MATRIX_VERSION,
   SimulateAnalyticsResponseSchema,
   VolumeUnitSchema,
+  resolveFacilityRole,
   resolveLaneDirection,
   type AnalyticsSummary,
   type Contract,
@@ -570,7 +571,13 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
       financialRisk,
     });
 
-    const tier1Suppliers = network.facilities.filter((f) => !f.isOwnFacility);
+    // Match the supplier-site denominator used by ESG verified coverage.
+    const activeSupplierIds = new Set(
+      sourcingLanes.filter((lane) => lane.volumeSharePct > 0).map((lane) => lane.fromFacilityId),
+    );
+    const tier1Suppliers = network.facilities.filter(
+      (f) => resolveFacilityRole(f) === "SUPPLIER" && activeSupplierIds.has(f.facilityId),
+    );
     const verifiedTier1Suppliers = tier1Suppliers.filter(
       (f) => f.isPartnerVerified,
     ).length;
@@ -632,9 +639,9 @@ export class OrgScopedAnalyticsRepository implements AnalyticsRepository {
     }
 
     const scope3Methodology =
-      summary.verifiedCoveragePct === 100 && tier1Suppliers.length > 0
+      verifiedTier1Suppliers > 0 && unverifiedTier1Suppliers === 0
         ? "PRIMARY_VERIFIED"
-        : summary.verifiedCoveragePct > 0
+        : verifiedTier1Suppliers > 0
           ? "HYBRID_VERIFIED_AND_ESTIMATED"
           : "SPEND_AND_FACTOR_ESTIMATED";
 

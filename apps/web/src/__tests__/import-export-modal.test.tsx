@@ -26,6 +26,8 @@ describe("Issue #90 — ImportExportModal & AppErrorBoundary regression tests", 
     const closedHtml = renderToStaticMarkup(
       createElement(ImportExportModal, {
         open: false,
+        tab: "import",
+        onTabChange: vi.fn(),
         organization: SAMPLE_ORG,
         activeProductId: null,
         activeInputId: null,
@@ -38,6 +40,8 @@ describe("Issue #90 — ImportExportModal & AppErrorBoundary regression tests", 
     const openHtml = renderToStaticMarkup(
       createElement(ImportExportModal, {
         open: true,
+        tab: "import",
+        onTabChange: vi.fn(),
         organization: SAMPLE_ORG,
         activeProductId: null,
         activeInputId: null,
