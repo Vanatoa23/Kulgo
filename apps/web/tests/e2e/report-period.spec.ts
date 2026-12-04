@@ -95,7 +95,10 @@ test("the selected quarter reaches the dashboard, CSRD downloads, ledger and PDF
     expect(report.csrdDisclosures.totalReportedTco2e).toBe(192);
   };
   await openExports();
-  assertReport(await downloadFrom(() => page.getByRole("menuitem", { name: /Structured JSON Report/ }).click()));
+  await page.getByRole("menuitem", { name: /Structured JSON Report/ }).click();
+  await expect(page.getByText(/Scope 3 activity window 2026-04-01 to 2026-06-11/)).toBeVisible();
+  assertReport(await downloadFrom(() => page.getByRole("button", { name: "Download CSRD Report (JSON)" }).click()));
+  await page.getByRole("button", { name: "Close import and export modal" }).click();
   await openExports();
   const ledgerResponse = page.waitForResponse((response) => response.url().includes("/analytics/esg-ledger?"));
   const ledger = await downloadFrom(() => page.getByRole("menuitem", { name: /Auditor CSV Ledger/ }).click());
@@ -114,7 +117,7 @@ test("the selected quarter reaches the dashboard, CSRD downloads, ledger and PDF
   await openExports();
   await page.getByRole("menuitem", { name: /Bulk Import \/ Export Workspace/ }).click();
   await page.getByRole("button", { name: "Export & CSRD Report" }).click();
-  assertReport(await downloadFrom(() => page.getByRole("button", { name: "Download CSRD Report" }).click()));
   await expect(page.getByText("CSRD Executive Summary Preview")).toBeVisible();
   await expect(page.getByText(/Scope 3 activity window 2026-04-01 to 2026-06-11/)).toBeVisible();
+  assertReport(await downloadFrom(() => page.getByRole("button", { name: "Download CSRD Report (JSON)" }).click()));
 });

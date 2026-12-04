@@ -211,6 +211,11 @@ export function App() {
   const [simulatorAlternativePreset, setSimulatorAlternativePreset] =
     useState<WhatIfAlternativePreset | null>(null);
   const [importExportOpen, setImportExportOpen] = useState(false);
+  const [importExportTab, setImportExportTab] = useState<"import" | "export">("import");
+  const openImportExport = (tab: "import" | "export" = "import") => {
+    setImportExportTab(tab);
+    setImportExportOpen(true);
+  };
   const [openProductsPanelTrigger, setOpenProductsPanelTrigger] = useState(0);
 
   // Filter & selection state
@@ -994,7 +999,7 @@ export function App() {
         mobileOpen={mobileNavOpen}
         onCloseMobile={closeMobileNav}
         returnFocusRef={mobileNavToggleRef}
-        onOpenImportExport={() => setImportExportOpen(true)}
+        onOpenImportExport={() => openImportExport()}
         onSeedDemo={() => void handleSeedDemo()}
         seedingDemo={seedingDemo}
         hasNetworkData={network.facilities.length > 0}
@@ -1096,7 +1101,7 @@ export function App() {
                 setDirectoryFacilityContext({ facilityId, facilityName });
                 setDirectoryOpen(true);
               }}
-              onOpenImportExport={() => setImportExportOpen(true)}
+              onOpenImportExport={() => openImportExport()}
               onSeedDemo={() => void handleSeedDemo()}
               onCreateFacility={handleCreateFacility}
               onUpdateFacility={handleUpdateFacility}
@@ -1273,7 +1278,7 @@ export function App() {
                 setDirectoryInitialCapability(cap ?? "");
                 setDirectoryOpen(true);
               }}
-              onOpenImportExport={() => setImportExportOpen(true)}
+              onOpenImportExport={openImportExport}
               onOpenSettings={() => navigateToPage("settings")}
             />
           )}
@@ -1422,6 +1427,8 @@ export function App() {
 
       <ImportExportModal
         open={importExportOpen}
+        tab={importExportTab}
+        onTabChange={setImportExportTab}
         organization={session.organization}
         facilities={network.facilities}
         lanes={network.lanes}
