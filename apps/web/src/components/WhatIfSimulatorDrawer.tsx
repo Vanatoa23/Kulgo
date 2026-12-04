@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { simulateAnalytics } from "../lib/api.js";
+import { summarizeLaneLinkCoverage } from "../lib/workspace-utils.js";
+import { InboundRouteLinks } from "./InboundRouteLinks.js";
 import { InfoTooltip } from "./InfoTooltip.js";
 
 export interface WhatIfAlternativePreset {
@@ -50,6 +52,7 @@ export interface WhatIfSimulatorDrawerProps {
   financialViewMode?: FinancialViewMode;
   initialAlternativePreset?: WhatIfAlternativePreset | null;
   onOpenProductBuyerLinker?: () => void;
+  onOpenInboundRoute?: (lane: SupplyLane) => void;
   onClose: () => void;
 }
 
@@ -112,6 +115,7 @@ export function WhatIfSimulatorDrawer({
   financialViewMode,
   initialAlternativePreset = null,
   onOpenProductBuyerLinker,
+  onOpenInboundRoute,
   onClose,
 }: WhatIfSimulatorDrawerProps) {
   const [drafts, setDrafts] = useState<Record<string, DraftLaneOverride>>({});
@@ -228,6 +232,19 @@ export function WhatIfSimulatorDrawer({
       }),
     };
   }, [lanes, drafts, products, inputs, facilities, effectiveLanesForExposure, activeProductId, activeInputId]);
+
+  const reviewWorkspaceBomLinks =
+    buyerExposure.data.status === "NO_LINKED_BOM_DATA" && buyerExposure.data.missingBomLaneIds.length === 0;
+  const inboundRoutesToLink = useMemo(() => {
+    if (reviewWorkspaceBomLinks) {
+      return summarizeLaneLinkCoverage(effectiveLanesForExposure, facilities, inputs, products).unlinkedInboundLanes;
+    }
+    const missingIds = new Set(buyerExposure.data.missingBomLaneIds);
+    const facilityIds = new Set(facilities.map((facility) => facility.facilityId));
+    return effectiveLanesForExposure.filter(
+      (lane) => missingIds.has(lane.laneId) && facilityIds.has(lane.toFacilityId),
+    );
+  }, [buyerExposure.data.missingBomLaneIds, facilities, inputs, products, effectiveLanesForExposure, reviewWorkspaceBomLinks]);
 
   // Run stateless simulation whenever laneChanges updates (debounced 220ms)
   useEffect(() => {
@@ -716,7 +733,7 @@ export function WhatIfSimulatorDrawer({
                 ))}
               </ul>
             ) : buyerExposure.data.status === "NO_LINKED_BOM_DATA" ? (
-              <div data-testid="buyer-exposure-no-bom-data" className="text-[#9A5B00] dark:text-amber-200">
+              <div data-testid="buyer-exposure-no-bom-data" className="space-y-1.5 text-[#9A5B00] dark:text-amber-200">
                 <strong>No linked BOM data.</strong> {buyerExposure.data.assumptionNote}
               </div>
             ) : buyerExposure.data.status === "NO_LINKED_BUYER_DATA" ? (
@@ -731,7 +748,9 @@ export function WhatIfSimulatorDrawer({
                 <p className="text-[10px] leading-relaxed">
                   {buyerExposure.data.assumptionNote}
                 </p>
-                {onOpenProductBuyerLinker && (
+                {buyerExposure.data.totalDownstreamLanes === 0 ? (
+                  <p>Add a route from your site to a downstream client in Network Hub, then link it to the finished product.</p>
+                ) : onOpenProductBuyerLinker && (
                   <button
                     type="button"
                     data-testid="whatif-link-buyers-btn"
@@ -759,6 +778,12 @@ export function WhatIfSimulatorDrawer({
               <p className="text-[10px] text-[#59656C] dark:text-slate-400">
                 {buyerExposure.data.assumptionNote}
               </p>
+            )}
+            {onOpenInboundRoute && inboundRoutesToLink.length > 0 && (
+              <>
+                {reviewWorkspaceBomLinks && <p>Unlinked inbound routes in this workspace</p>}
+                <InboundRouteLinks lanes={inboundRoutesToLink} facilities={facilities} onOpenRoute={onOpenInboundRoute} />
+              </>
             )}
           </div>
         )}

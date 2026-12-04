@@ -6,6 +6,9 @@ import {
   type Facility,
   type Organization,
   type FinancialViewMode,
+  type Product,
+  type SupplyInput,
+  type SupplyLane,
 } from "@kulgo/shared";
 import {
   AlertTriangle,
@@ -33,11 +36,16 @@ import {
   previewBulkImportWorkspace,
 } from "../lib/api.js";
 import { buildImportErrorsCsv } from "../lib/import-errors-csv.js";
+import { summarizeLaneLinkCoverage } from "../lib/workspace-utils.js";
+import { InboundRouteLinks } from "./InboundRouteLinks.js";
 
 export interface ImportExportModalProps {
   open: boolean;
   organization: Organization;
   facilities?: readonly Facility[];
+  lanes?: readonly SupplyLane[];
+  inputs?: readonly SupplyInput[];
+  products?: readonly Product[];
   activeProductId: string | null;
   activeInputId: string | null;
   financialWindow?: {
@@ -46,8 +54,11 @@ export interface ImportExportModalProps {
     windowEndExclusive?: string;
   };
   onClose: () => void;
-  onImported: () => void;
+  onImported: () => Promise<boolean>;
   onOpenMap?: () => void;
+  onOpenHub?: () => void;
+  onOpenProductBuyerLinker?: () => void;
+  onOpenInboundRoute?: (lane: SupplyLane) => void;
 }
 
 type ModalTab = "import" | "export";
@@ -450,17 +461,30 @@ export function ImportExportModal({
   open,
   organization,
   facilities = [],
+  lanes = [],
+  inputs = [],
+  products = [],
   activeProductId,
   activeInputId,
   financialWindow,
   onClose,
   onImported,
   onOpenMap,
+  onOpenHub,
+  onOpenProductBuyerLinker,
+  onOpenInboundRoute,
 }: ImportExportModalProps) {
   const [tab, setTab] = useState<ModalTab>("import");
   const [rawInput, setRawInput] = useState("");
   const [xlsxBase64, setXlsxBase64] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  const linkCoverage = useMemo(
+    () => summarizeLaneLinkCoverage(lanes, facilities, inputs, products),
+    [lanes, facilities, inputs, products],
+  );
+  const missingInbound = linkCoverage.inboundLinked < linkCoverage.inboundTotal;
+  const missingOutbound = linkCoverage.outboundLinked < linkCoverage.outboundTotal;
+  const [coverageReady, setCoverageReady] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState<string | null>(
     null,
   );
@@ -682,8 +706,8 @@ export function ImportExportModal({
 
     try {
       const result = await bulkImportWorkspace(requestPayload);
+      setCoverageReady(await onImported());
       setImportResult(result);
-      onImported();
     } catch (err) {
       setImportError(
         err instanceof Error ? err.message : "Bulk import failed.",
@@ -1358,13 +1382,63 @@ export function ImportExportModal({
                       </span>
                     )}
                   </div>
+                  {!coverageReady && (
+                    <p className="text-[11px]">The workspace could not be refreshed. Reload the page to review imported route links.</p>
+                  )}
+                  {coverageReady && (linkCoverage.inboundTotal > 0 || linkCoverage.outboundTotal > 0) && (
+                    <div
+                      data-testid="import-link-coverage"
+                      className={`rounded-lg border p-2.5 space-y-1.5 text-[11px] ${
+                        missingInbound || missingOutbound
+                          ? "border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/30 text-[#9A5B00] dark:text-amber-200"
+                          : "border-[#B3DFD0] dark:border-emerald-500/30 bg-[#E6F4EF] dark:bg-emerald-950/20 text-[#046C4E] dark:text-emerald-200"
+                      }`}
+                    >
+                      <p data-testid="import-link-coverage-inbound">
+                        {linkCoverage.inboundLinked}/{linkCoverage.inboundTotal} inbound and internal routes in this workspace linked to product inputs
+                      </p>
+                      <p data-testid="import-link-coverage-outbound">
+                        {linkCoverage.outboundLinked}/{linkCoverage.outboundTotal} outbound routes in this workspace linked to products
+                      </p>
+                      {(missingInbound || missingOutbound) && (
+                        <p>Unlinked routes can leave buyer exposure incomplete.</p>
+                      )}
+                      {onOpenInboundRoute && (
+                        <InboundRouteLinks
+                          lanes={linkCoverage.unlinkedInboundLanes}
+                          facilities={facilities}
+                          onOpenRoute={(lane) => {
+                            onClose();
+                            onOpenInboundRoute(lane);
+                          }}
+                        />
+                      )}
+                      {missingOutbound && onOpenProductBuyerLinker && (
+                        <button
+                          type="button"
+                          data-testid="import-link-routes-btn"
+                          onClick={() => {
+                            onClose();
+                            onOpenProductBuyerLinker();
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#F2D59B] dark:border-amber-500/40 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-200 hover:bg-[#F9FAF8] dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          Link outbound buyer lanes in Hub
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
                     <span className="text-[#046C4E] dark:text-emerald-200 font-medium">
                       Next step:
                     </span>
                     <button
                       type="button"
-                      onClick={onClose}
+                      onClick={() => {
+                        onClose();
+                        onOpenHub?.();
+                      }}
                       className="inline-flex items-center gap-1 rounded-md border border-[#B3DFD0] dark:border-emerald-500/40 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-[#046C4E] dark:text-emerald-200 hover:bg-[#F9FAF8] dark:hover:bg-slate-800 cursor-pointer"
                     >
                       Inspect in Network Hub

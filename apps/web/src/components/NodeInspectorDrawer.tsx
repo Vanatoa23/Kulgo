@@ -38,7 +38,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { getFacilityAlternatives } from "../lib/api.js";
 import { formatGraphNodeBadge } from "../lib/labels.js";
 import { CountrySelect } from "./CountrySelect.js";
@@ -87,6 +87,7 @@ export interface NodeInspectorDrawerProps {
   onCreateSupplyInput?: (
     input: CreateSupplyInputInput,
   ) => Promise<SupplyInput | null>;
+  onLinkMaterialToProduct?: (inputId: string, productId: string) => Promise<boolean>;
   onApplyAllocationSplits: (
     splits: ReadonlyArray<{ laneId: string; allocationSplitPct: number }>,
   ) => Promise<boolean>;
@@ -154,6 +155,7 @@ export function NodeInspectorDrawer({
   onCreateLane,
   onUpdateLane,
   onCreateSupplyInput,
+  onLinkMaterialToProduct,
   onApplyAllocationSplits,
   onDeleteLane,
   onCreateInvite,
@@ -239,6 +241,7 @@ export function NodeInspectorDrawer({
   const [expandedLaneId, setExpandedLaneId] = useState<string | null>(
     initialLaneId ?? outgoingLanes[0]?.laneId ?? incomingLanes[0]?.laneId ?? null,
   );
+  const initialLaneButtonRef = useRef<HTMLButtonElement>(null);
   const [showAdvancedLane, setShowAdvancedLane] = useState(false);
 
   // Lane edit state
@@ -309,6 +312,8 @@ export function NodeInspectorDrawer({
   const [inlineMatName, setInlineMatName] = useState("");
   const [inlineMatCategory, setInlineMatCategory] = useState("");
   const [inlineMatUnit, setInlineMatUnit] = useState<VolumeUnit>("TONNES");
+  const [inlineMatProductId, setInlineMatProductId] = useState("");
+  const [materialBomProductId, setMaterialBomProductId] = useState("");
   const [inlineMatError, setInlineMatError] = useState<string | null>(null);
   const [creatingInlineMat, setCreatingInlineMat] = useState(false);
 
@@ -346,6 +351,12 @@ export function NodeInspectorDrawer({
     );
   }, [facility.facilityId, initialLaneId]);
 
+  useEffect(() => {
+    if (initialLaneId && initialLaneId === expandedLaneId) {
+      initialLaneButtonRef.current?.focus();
+    }
+  }, [initialLaneId, expandedLaneId]);
+
   // Sync split drafts when outgoing lanes change
   useEffect(() => {
     const next: Record<string, number> = {};
@@ -381,7 +392,7 @@ export function NodeInspectorDrawer({
       expandedLane.leadTimeDays !== null ? String(expandedLane.leadTimeDays) : "",
     );
     setLaneDistance(
-      expandedLane.distanceKm !== null ? String(Math.round(expandedLane.distanceKm)) : "",
+      expandedLane.distanceKm !== null ? String(expandedLane.distanceKm) : "",
     );
     setLaneRisk(expandedLane.riskStatus);
     setLaneRiskReason(expandedLane.riskReason ?? "");
@@ -401,6 +412,7 @@ export function NodeInspectorDrawer({
     setLaneInputId(expandedLane.inputId ?? "");
     setLaneProductId(expandedLane.productId ?? "");
     setLaneMaterialCategory(expandedLane.materialCategory);
+    setMaterialBomProductId("");
   }, [expandedLane?.inputId, expandedLane?.productId, expandedLane?.materialCategory]);
 
   const isInboundRouteForm =
@@ -466,6 +478,7 @@ export function NodeInspectorDrawer({
         name: trimmedName,
         category: trimmedCat,
         unit: inlineMatUnit,
+        ...(target === "edit-route" && inlineMatProductId ? { productId: inlineMatProductId } : {}),
       });
       if (!created) {
         setInlineMatError("Could not create material. Please try again.");
@@ -1361,6 +1374,7 @@ export function NodeInspectorDrawer({
                   >
                     <button
                       type="button"
+                      ref={lane.laneId === initialLaneId ? initialLaneButtonRef : undefined}
                       aria-expanded={isExpanded}
                       aria-label={`Toggle route ${fromFac?.name ?? "Origin"} to ${toFac?.name ?? "Destination"}`}
                       onClick={() =>
@@ -1453,6 +1467,7 @@ export function NodeInspectorDrawer({
                                   onClick={() => {
                                     setInlineMatError(null);
                                     setInlineMatUnit(lane.volumeUnit);
+                                    setInlineMatProductId("");
                                     setInlineMatTarget((prev) =>
                                       prev === "edit-route"
                                         ? null
@@ -1489,6 +1504,9 @@ export function NodeInspectorDrawer({
                                 {inputs.map((inp) => (
                                   <option key={inp.inputId} value={inp.inputId}>
                                     {inp.name} ({inp.category})
+                                    {laneDir !== "DOWNSTREAM" && inp.productId && productsById.has(inp.productId)
+                                      ? ` · ${productsById.get(inp.productId)?.name}`
+                                      : ""}
                                   </option>
                                 ))}
                               </select>
@@ -1505,6 +1523,42 @@ export function NodeInspectorDrawer({
                                 className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"
                               />
                             </div>
+
+                            {laneDir !== "DOWNSTREAM" && (
+                              <p className="text-[10px] text-[#59656C] dark:text-slate-400">
+                                {products.length === 0
+                                  ? "Add a finished product in Hub → Products to set up BOM links."
+                                  : "For buyer exposure, select a material linked to the finished product and save the route."}
+                              </p>
+                            )}
+                            {laneDir !== "DOWNSTREAM" && linkedInput && laneInputId === linkedInput.inputId &&
+                              (!linkedInput.productId || !productsById.has(linkedInput.productId)) &&
+                              products.length > 0 && onLinkMaterialToProduct && (
+                              <div className="space-y-1">
+                                <p className="text-[10px]">Link this material to a finished product. This applies to every route using the material.</p>
+                                <div className="flex flex-wrap gap-1">
+                                  <select
+                                    aria-label="BOM product for existing material"
+                                    value={materialBomProductId}
+                                    onChange={(e) => setMaterialBomProductId(e.target.value)}
+                                    className="rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-1.5 py-1"
+                                  >
+                                    <option value="">Select finished product</option>
+                                    {products.map((product) => (
+                                      <option key={product.productId} value={product.productId}>{product.name}</option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    disabled={busy || !materialBomProductId}
+                                    onClick={() => void onLinkMaterialToProduct(linkedInput.inputId, materialBomProductId)}
+                                    className="rounded border border-[#C7CDC5] dark:border-slate-700 px-2 py-1 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    Save BOM product
+                                  </button>
+                                </div>
+                              </div>
+                            )}
 
                             {inlineMatTarget === "edit-route" &&
                               onCreateSupplyInput && (
@@ -1577,6 +1631,19 @@ export function NodeInspectorDrawer({
                                         </option>
                                       ))}
                                     </select>
+                                    {laneDir !== "DOWNSTREAM" && products.length > 0 && (
+                                      <select
+                                        aria-label="New material BOM product"
+                                        value={inlineMatProductId}
+                                        onChange={(e) => setInlineMatProductId(e.target.value)}
+                                        className="col-span-2 rounded border border-[#C7CDC5] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs"
+                                      >
+                                        <option value="">BOM product (optional)</option>
+                                        {products.map((product) => (
+                                          <option key={product.productId} value={product.productId}>{product.name}</option>
+                                        ))}
+                                      </select>
+                                    )}
                                   </div>
                                   <div className="flex justify-end gap-1.5">
                                     <button
@@ -1649,6 +1716,7 @@ export function NodeInspectorDrawer({
                               <input
                                 type="number"
                                 min={0}
+                                step="any"
                                 value={laneDistance}
                                 onChange={(e) => setLaneDistance(e.target.value)}
                                 className="w-full rounded border border-[#C7CDC5] dark:border-slate-700 bg-[#F9FAF8] dark:bg-slate-950 px-2 py-1 text-xs text-[#11181C] dark:text-white"

@@ -582,7 +582,7 @@ describe("Issue #105: computeDownstreamBuyerExposure", () => {
     });
     expect(result).toMatchObject({
       status: "NO_LINKED_BOM_DATA", linkedDownstreamLanes: 1, unlinkedDownstreamLanes: 1,
-      exposedProducts: [], exposedBuyers: [],
+      exposedProducts: [], exposedBuyers: [], missingBomLaneIds: [laneUpAId],
     });
   });
 });

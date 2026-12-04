@@ -1063,3 +1063,58 @@ export function parseCapabilitiesInput(raw: string): string[] {
     ),
   );
 }
+
+export interface LaneLinkCoverage {
+  inboundTotal: number;
+  inboundLinked: number;
+  outboundTotal: number;
+  outboundLinked: number;
+  unlinkedInboundLanes: SupplyLane[];
+}
+
+/**
+ * Counts how many inbound routes are linked to a product BOM input and how many
+ * outbound routes are linked to a product. Mirrors computeBuyerExposure: every
+ * non-downstream route (including internal) counts as inbound, and an outbound
+ * route only counts as linked when its destination facility exists.
+ */
+export function summarizeLaneLinkCoverage(
+  lanes: readonly SupplyLane[],
+  facilities: readonly Facility[],
+  inputs: readonly SupplyInput[],
+  products: readonly Product[],
+): LaneLinkCoverage {
+  const facilitiesById = new Map(facilities.map((f) => [f.facilityId, f]));
+  const inputsById = new Map(inputs.map((i) => [i.inputId, i]));
+  const productIds = new Set(products.map((p) => p.productId));
+  const coverage: LaneLinkCoverage = {
+    inboundTotal: 0,
+    inboundLinked: 0,
+    outboundTotal: 0,
+    outboundLinked: 0,
+    unlinkedInboundLanes: [],
+  };
+  for (const lane of lanes) {
+    const direction = resolveLaneDirection(
+      lane,
+      facilitiesById.get(lane.fromFacilityId),
+      facilitiesById.get(lane.toFacilityId),
+    );
+    if (direction !== "DOWNSTREAM") {
+      coverage.inboundTotal += 1;
+      const productId = lane.inputId ? inputsById.get(lane.inputId)?.productId : undefined;
+      if (productId && productIds.has(productId)) coverage.inboundLinked += 1;
+      else if (facilitiesById.has(lane.toFacilityId)) coverage.unlinkedInboundLanes.push(lane);
+    } else {
+      coverage.outboundTotal += 1;
+      if (
+        lane.productId &&
+        productIds.has(lane.productId) &&
+        facilitiesById.has(lane.toFacilityId)
+      ) {
+        coverage.outboundLinked += 1;
+      }
+    }
+  }
+  return coverage;
+}

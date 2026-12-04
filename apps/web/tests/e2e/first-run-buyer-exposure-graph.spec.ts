@@ -20,6 +20,94 @@ async function registerFreshWorkspace(page: Page, prefix: string) {
 test.describe("Issues #104, #105, #113 — First-Run Network Setup, Buyer Exposure & Logical Graph", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
+  test("repairs imported inbound BOM and outbound buyer links through the Hub", async ({ page }) => {
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:)/, (route) => route.abort());
+    await registerFreshWorkspace(page, "import-links");
+    const pumpResponse = await page.request.post("/api/v1/workspace/products", {
+      data: { name: "Pump", sku: "PUMP" },
+    });
+    const sensorResponse = await page.request.post("/api/v1/workspace/products", {
+      data: { name: "Sensor", sku: "SENSOR" },
+    });
+    expect(pumpResponse.status()).toBe(201);
+    expect(sensorResponse.status()).toBe(201);
+    const { product: pump } = await pumpResponse.json();
+    const sealResponse = await page.request.post("/api/v1/workspace/inputs", {
+      data: { name: "Seal", category: "Rubber" },
+    });
+    expect(sealResponse.status()).toBe(201);
+    const { input: seal } = await sealResponse.json();
+    await page.reload();
+
+    await page.getByLabel("Filter by product").selectOption({ label: "Pump" });
+    await page.getByTestId("nav-map").click();
+    await page.getByRole("button", { name: /Import \/ Export/ }).click();
+    const dialog = page.getByRole("dialog", { name: /Import, Export & CSRD Report/i });
+    await dialog.getByTestId("bulk-import-textarea").fill([
+      "recordType,refKey,name,kind,countryCode,lat,lng,relationshipRole,fromFacility,toFacility,materialCategory,transportMode,volumeSharePct,riskStatus,inputId,productSku,distanceKm",
+      "FACILITY,site,Tallinn Assembly,FACTORY,EE,59.43,24.75,OWN",
+      "FACILITY,metal,Metal Supplier,FACTORY,LV,56.95,24.10,SUPPLIER",
+      "FACILITY,rubber,Seal Supplier,FACTORY,PL,54.35,18.65,SUPPLIER",
+      "FACILITY,pump-buyer,Pump Buyer,WAREHOUSE,FI,60.17,24.94,CLIENT",
+      "FACILITY,sensor-buyer,Sensor Buyer,WAREHOUSE,SE,59.33,18.07,CLIENT",
+      "LANE,,,,,,,,metal,site,Alloy,ROAD,100,GREEN,,,125.5",
+      `LANE,,,,,,,,rubber,site,Rubber,ROAD,100,RED,${seal.inputId}`,
+      "LANE,,,,,,,,site,pump-buyer,Pumps,SEA,100,GREEN",
+      "LANE,,,,,,,,site,sensor-buyer,Sensors,SEA,100,GREEN,,SENSOR",
+    ].join("\n"));
+    await expect(dialog.getByTestId("preview-create-count")).toContainText("5 fac · 4 lanes");
+    await dialog.getByRole("button", { name: "Import into Workspace" }).click();
+    await expect(dialog.getByTestId("import-link-coverage-inbound")).toContainText("0/2");
+    await expect(dialog.getByTestId("import-link-coverage-outbound")).toContainText("1/2");
+    await expect(dialog.getByRole("button", { name: "Link outbound buyer lanes in Hub" })).toBeVisible();
+    await dialog.getByRole("button", { name: /Link material for Metal Supplier/ }).click();
+
+    const inspector = page.getByTestId("node-inspector-drawer");
+    await expect(dialog).toBeHidden();
+    await expect(inspector.getByTestId("edit-route-category-input")).toHaveValue("Alloy");
+    await inspector.getByTestId("edit-route-new-material-btn").click();
+    await inspector.getByLabel("Inline new material name").fill("Pump housing");
+    await inspector.getByLabel("Inline new material category").fill("Alloy");
+    await inspector.getByLabel("New material BOM product").selectOption(pump.productId);
+    await inspector.getByRole("button", { name: "Create & Select" }).click();
+    await expect(inspector.getByTestId("edit-route-material-select")).not.toHaveValue("");
+    await inspector.getByRole("button", { name: "Save Route", exact: true }).click();
+    await expect(inspector.getByText("Route attributes saved.")).toBeVisible();
+    const network = await (await page.request.get("/api/v1/workspace/network")).json();
+    expect(network.lanes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ materialCategory: "Alloy", distanceKm: 125.5, inputId: expect.any(String) }),
+    ]));
+
+    await page.getByTestId("nav-map").click();
+    await page.getByLabel("Filter by product").selectOption({ label: "All Products" });
+    await page.getByRole("button", { name: /What-If/i }).click();
+    const exposure = page.getByTestId("whatif-buyer-exposure");
+    await expect(exposure).toContainText("No linked BOM data");
+    await expect(exposure.getByRole("button", { name: /Link material for Metal Supplier/ })).toHaveCount(0);
+    await exposure.getByRole("button", { name: /Link material for Seal Supplier/ }).click();
+    await expect(inspector.getByTestId("edit-route-material-select")).toHaveValue(seal.inputId);
+    await inspector.getByLabel("BOM product for existing material").selectOption(pump.productId);
+    await inspector.getByRole("button", { name: "Save BOM product" }).click();
+    await expect(inspector.getByRole("button", { name: "Save BOM product" })).toBeHidden();
+
+    await page.getByTestId("nav-map").click();
+    await page.getByRole("button", { name: /What-If/i }).click();
+    await expect(exposure).toContainText("No linked buyer data");
+    await exposure.getByRole("button", { name: "Link outbound buyer lanes in Hub" }).click();
+    await page.getByTestId(`link-product-buyers-btn-${pump.productId}`).click();
+    const linker = page.getByTestId(`product-buyer-linker-${pump.productId}`);
+    await linker.getByText("Pump Buyer").click();
+    await linker.getByRole("button", { name: "Save Linked Buyers" }).click();
+    await expect(page.getByTestId("hub-products-panel")).toContainText("Saved buyer links: 1 outbound lane linked");
+
+    await page.getByTestId("nav-map").click();
+    await page.getByRole("button", { name: /What-If/i }).click();
+    await expect(exposure).toContainText("2/2 outbound lanes linked");
+    await expect(exposure.getByTestId("exposed-buyers-list").getByRole("listitem")).toHaveCount(1);
+    await expect(exposure).toContainText("Pump Buyer");
+    await expect(exposure).not.toContainText("Sensor Buyer");
+  });
+
   test("previews owned-site selection and retries a corrected buyer CSV file", async ({ page }) => {
     await registerFreshWorkspace(page, "buyer-file");
     const catalogue = await page.request.post("/api/v1/workspace/products", {
