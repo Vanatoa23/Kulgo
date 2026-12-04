@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidIsoCountryCode } from "./countries.js";
 import { MaterialArchetypeSchema } from "./esg.js";
 
 export const FacilityKindSchema = z.enum([
@@ -415,8 +416,8 @@ export const CountryCodeInputSchema = z
   .length(2)
   .transform((value) => value.toUpperCase())
   .refine(
-    (value) => /^[A-Z]{2}$/.test(value),
-    "countryCode must be a 2-letter ISO code",
+    (value) => /^[A-Z]{2}$/.test(value) && isValidIsoCountryCode(value),
+    "countryCode must be a valid 2-letter ISO country code",
   );
 
 export const CreateProductInputSchema = z.object({

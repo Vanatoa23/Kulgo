@@ -835,4 +835,106 @@ describe("Product-linked deliveries and owned-site import preflight", () => {
     });
     expect((await network()).lanes.find((lane) => lane.laneId === legacy.laneId)?.productId).toBe(a.productId);
   });
+
+  it.each(["SUPPLIER", "BUYER"] as const)(
+    "rejects unmapped/unsupported countries in %s CSV imports without Tallinn fallback and supports corrected-row retry without duplicate routes",
+    async (mode) => {
+      const { run, network } = await fixture();
+      await run({ facilities: [site("Dispatch Plant")] });
+      const before = await network();
+      expect(before.facilities).toHaveLength(1);
+
+      const isSupplier = mode === "SUPPLIER";
+      const header = isSupplier
+        ? "supplier_name,country_code,owned_site,material_category,annual_volume,lat,lng"
+        : "buyer_name,country_code,owned_site,material_category,annual_volume,lat,lng";
+
+      const csv = (...rows: string[]) => ({ csv: [header, ...rows].join("\n") });
+
+      const initialDraft = csv(
+        `Nordic Partner,FI,Dispatch Plant,Components,100,,`,
+        `Unknown Country Partner,ZZ,Dispatch Plant,Components,50,,`,
+        `Malformed Country Partner,ZZZ,Dispatch Plant,Components,50,,`,
+        `Missing Country Partner,,Dispatch Plant,Components,50,,`,
+        `Spanish Partner No Coords,ES,Dispatch Plant,Components,75,,`,
+        `Spanish Partner Partial Coords,ES,Dispatch Plant,Components,75,40.4168,`,
+      );
+
+      // 1. Preview (dryRun: true)
+      const preview = await run(initialDraft, true);
+      expect(preview).toMatchObject({
+        dryRun: true,
+        createdFacilities: 1,
+        createdLanes: 1,
+        rejectedRows: 5,
+      });
+      expect(preview.errors).toEqual([
+        expect.objectContaining({ row: 3, entity: "FACILITY", field: "country_code" }),
+        expect.objectContaining({ row: 4, entity: "FACILITY", field: "country_code" }),
+        expect.objectContaining({ row: 5, entity: "FACILITY", field: "country_code" }),
+        expect.objectContaining({
+          row: 6,
+          entity: "FACILITY",
+          field: "lat",
+          message: expect.stringContaining("ES"),
+        }),
+        expect.objectContaining({
+          row: 7,
+          entity: "FACILITY",
+          field: "lng",
+          message: expect.stringContaining("Both lat and lng"),
+        }),
+      ]);
+      expect(await network()).toEqual(before);
+
+      // 2. Commit (dryRun: false)
+      const committed = await run(initialDraft, false);
+      expect(committed).toEqual({ ...preview, dryRun: false });
+
+      const afterFirstCommit = await network();
+      const partnersAfterFirst = afterFirstCommit.facilities.filter((f) => !f.isOwnFacility);
+      expect(partnersAfterFirst).toHaveLength(1);
+      expect(partnersAfterFirst[0]).toMatchObject({
+        name: "Nordic Partner",
+        countryCode: "FI",
+        locationPrecision: "HQ_ESTIMATED",
+      });
+      expect(afterFirstCommit.lanes).toHaveLength(1);
+
+      // 3. Corrected-row retry (re-submitting full CSV with fixed rows) must not duplicate existing route
+      const correctedDraft = csv(
+        `Nordic Partner,FI,Dispatch Plant,Components,100,,`,
+        `German Partner,DE,Dispatch Plant,Components,50,,`,
+        `Spanish Partner With Coords,ES,Dispatch Plant,Components,75,40.4168,-3.7038`,
+      );
+
+      const retryPreview = await run(correctedDraft, true);
+      expect(retryPreview).toMatchObject({
+        dryRun: true,
+        createdFacilities: 2,
+        skippedFacilities: 1,
+        createdLanes: 2,
+        skippedLanes: 1,
+        rejectedRows: 0,
+        errors: [],
+      });
+
+      const retryCommit = await run(correctedDraft, false);
+      expect(retryCommit).toEqual({ ...retryPreview, dryRun: false });
+
+      const finalNetwork = await network();
+      const finalPartners = finalNetwork.facilities.filter((f) => !f.isOwnFacility);
+      expect(finalPartners).toHaveLength(3);
+      expect(finalNetwork.lanes).toHaveLength(3);
+
+      const spanishPartner = finalPartners.find((f) => f.name === "Spanish Partner With Coords");
+      expect(spanishPartner).toMatchObject({
+        countryCode: "ES",
+        lat: 40.4168,
+        lng: -3.7038,
+        locationPrecision: "SITE_VERIFIED",
+      });
+      expect(finalPartners.some((f) => f.lat === 59.437 && f.lng === 24.7536)).toBe(false);
+    },
+  );
 });
