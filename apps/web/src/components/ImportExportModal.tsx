@@ -500,6 +500,7 @@ export function ImportExportModal({
   );
   const [importError, setImportError] = useState<string | null>(null);
 
+  const [previewRetry, setPreviewRetry] = useState(0);
   const [serverPreview, setServerPreview] = useState<{
     payload: BulkImportJsonRequest;
     summary?: BulkImportSummary;
@@ -596,10 +597,30 @@ export function ImportExportModal({
   const needsDefaultSiteConfirmation =
     ownedSiteReason === "CONFIRM_HQ" ||
     Boolean(previewSummary?.autoCreatedDefaultSiteName) ||
-    (confirmDefaultSite && !currentPreview);
+    confirmDefaultSite;
   const showSiteSelector =
     ownedSiteReason === "SELECT_SITE" || Boolean(selectedDefaultSiteId);
   const previewLoading = Boolean(requestPayload && !currentPreview);
+
+  const importStatusMessage = (() => {
+    if (importing) return "Importing…";
+    if (!requestPayload) {
+      return preview?.format === "invalid"
+        ? "Import is disabled: fix the input errors shown above."
+        : "Import is disabled: paste CSV/JSON or upload a file first.";
+    }
+    if (previewLoading) return "Validating preview…";
+    if (ownedSiteReason === "SELECT_SITE") {
+      return "Import is disabled: choose which owned site the imported routes connect to.";
+    }
+    if (needsDefaultSiteConfirmation && !confirmDefaultSite) {
+      return "Import is disabled: tick the approximate-HQ confirmation above to continue.";
+    }
+    if (previewError) {
+      return `Import is disabled: ${previewError.replace(/[.\s]+$/, "")}. Edit the file or site choice to re-check.`;
+    }
+    return "Preview validated. Ready to import.";
+  })();
 
   useEffect(() => {
     if (!open || tab !== "import" || !requestPayload) return;
@@ -620,7 +641,7 @@ export function ImportExportModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, tab, requestPayload, xlsxBase64]);
+  }, [open, tab, requestPayload, xlsxBase64, previewRetry]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -1157,49 +1178,6 @@ export function ImportExportModal({
                         </div>
                       )}
 
-                      {(showSiteSelector || needsDefaultSiteConfirmation) && (
-                        <div
-                          data-testid="import-default-site-warning"
-                          className="rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-[#FEF7E6] dark:bg-amber-950/35 p-3 space-y-2 text-[11px] text-[#9A5B00] dark:text-amber-200"
-                        >
-                          {showSiteSelector && (
-                            <select
-                              aria-label="Default owned site for imported routes"
-                              data-testid="default-owned-site-select"
-                              value={selectedSite?.facilityId ?? ""}
-                              onChange={(e) => {
-                                setSelectedDefaultSiteId(e.target.value);
-                                setConfirmDefaultSite(false);
-                              }}
-                              className="w-full rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
-                            >
-                              <option value="">Choose an owned site</option>
-                              {existingOwnSites.map((site) => (
-                                <option key={site.facilityId} value={site.facilityId}>
-                                  {site.name} ({site.countryCode})
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                          {needsDefaultSiteConfirmation && (
-                            <label className="flex items-center gap-2 cursor-pointer font-medium">
-                              <input
-                                type="checkbox"
-                                data-testid="confirm-default-site-checkbox"
-                                checked={confirmDefaultSite}
-                                onChange={(e) => setConfirmDefaultSite(e.target.checked)}
-                                className="accent-amber-600"
-                              />
-                              <span>Confirm creating "{organization.name} HQ" at an approximate location</span>
-                            </label>
-                          )}
-                        </div>
-                      )}
-                      {previewError && (
-                        <p role="status" className="text-[11px] text-[#B42318] dark:text-red-300">
-                          {previewError}
-                        </p>
-                      )}
                       {previewSummary && (
                         <div className="space-y-2">
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
@@ -1533,7 +1511,83 @@ export function ImportExportModal({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E2E5E1] dark:border-slate-800">
+              <div className="sticky bottom-0 z-10 -mx-3.5 sm:-mx-5 -mb-3.5 sm:-mb-5 px-3.5 sm:px-5 pb-3.5 sm:pb-5 pt-2 space-y-2 bg-white dark:bg-slate-950 border-t border-[#E2E5E1] dark:border-slate-800 max-h-[55dvh] overflow-y-auto">
+              {!importResult && (
+                <div
+                  data-testid="import-decision-panel"
+                  className="space-y-2"
+                >
+                  {(showSiteSelector || needsDefaultSiteConfirmation) && (
+                    <div
+                      data-testid="import-default-site-warning"
+                      className="rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-[#FEF7E6] dark:bg-amber-950/35 p-3 space-y-2 text-[11px] text-[#9A5B00] dark:text-amber-200"
+                    >
+                      {showSiteSelector && (
+                        <select
+                          aria-label="Default owned site for imported routes"
+                          data-testid="default-owned-site-select"
+                          value={selectedSite?.facilityId ?? ""}
+                          onChange={(e) => {
+                            setSelectedDefaultSiteId(e.target.value);
+                            setConfirmDefaultSite(false);
+                          }}
+                          className="w-full rounded-lg border border-[#F2D59B] dark:border-amber-500/40 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-[#11181C] dark:text-white"
+                        >
+                          <option value="">Choose an owned site</option>
+                          {existingOwnSites.map((site) => (
+                            <option key={site.facilityId} value={site.facilityId}>
+                              {site.name} ({site.countryCode})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {needsDefaultSiteConfirmation && (
+                        <label className="flex items-center gap-2 cursor-pointer font-medium">
+                          <input
+                            type="checkbox"
+                            data-testid="confirm-default-site-checkbox"
+                            checked={confirmDefaultSite}
+                            onChange={(e) => setConfirmDefaultSite(e.target.checked)}
+                            className="accent-amber-600"
+                          />
+                          <span>
+                      Confirm creating "{organization.name} HQ" at an approximate location
+                      {preview && preview.defaultSiteRouteCount > 0
+                        ? ` — about ${preview.defaultSiteRouteCount} route${preview.defaultSiteRouteCount === 1 ? "" : "s"} will connect to it (estimate; rows the server rejects are excluded)`
+                        : preview?.format === "xlsx"
+                          ? " — routes in this file without an owned site will connect to it"
+                          : ""}
+                    </span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                  <p
+                    id="import-status"
+                    data-testid="import-status"
+                    role="status"
+                    aria-live="polite"
+                    className={`text-[11px] ${previewError ? "text-[#B42318] dark:text-red-300" : "text-[#59656C] dark:text-slate-300"}`}
+                  >
+                    {importStatusMessage}
+                  </p>
+                  {previewError && !ownedSiteReason && !previewLoading && (
+                    <button
+                      type="button"
+                      data-testid="retry-preview-btn"
+                      onClick={() => {
+                        setServerPreview(null);
+                        setPreviewRetry((n) => n + 1);
+                      }}
+                      className="rounded-lg border border-[#E2E5E1] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#ECEEEB] dark:hover:bg-slate-800 px-3 py-1.5 text-xs font-medium text-[#2C363C] dark:text-slate-200 cursor-pointer"
+                    >
+                      Retry preview
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={onClose}
@@ -1549,6 +1603,7 @@ export function ImportExportModal({
                     importing ||
                     !previewSummary
                   }
+                  aria-describedby="import-status"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] dark:bg-emerald-500 hover:bg-[#065F46] dark:hover:bg-emerald-400 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer"
                 >
                   {importing ? (
@@ -1558,6 +1613,7 @@ export function ImportExportModal({
                   )}
                   <span>Import into Workspace</span>
                 </button>
+              </div>
               </div>
             </>
           ) : (
