@@ -1400,9 +1400,13 @@ export function App() {
         open={importExportOpen}
         organization={session.organization}
         facilities={network.facilities}
+        lanes={network.lanes}
+        inputs={network.inputs}
+        products={network.products}
         activeProductId={activeProductId}
         activeInputId={activeInputId}
         financialWindow={financialWindow}
+        onOpenProductLinker={handleOpenProductBuyerLinker}
         onClose={() => setImportExportOpen(false)}
         onImported={() => {
           void loadWorkspaceNetwork(true);

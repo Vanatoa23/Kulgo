@@ -718,6 +718,19 @@ export function WhatIfSimulatorDrawer({
             ) : buyerExposure.data.status === "NO_LINKED_BOM_DATA" ? (
               <div data-testid="buyer-exposure-no-bom-data" className="text-[#9A5B00] dark:text-amber-200">
                 <strong>No linked BOM data.</strong> {buyerExposure.data.assumptionNote}
+                {onOpenProductBuyerLinker && (
+                  <div className="pt-1.5">
+                    <button
+                      type="button"
+                      data-testid="whatif-link-bom-btn"
+                      onClick={onOpenProductBuyerLinker}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#F2D59B] dark:border-amber-500/40 bg-white dark:bg-slate-900 hover:bg-[#F9FAF8] dark:hover:bg-slate-800 px-2.5 py-1 text-[10px] font-semibold text-[#9A5B00] dark:text-amber-200 cursor-pointer"
+                    >
+                      <Link2 className="h-3 w-3" />
+                      Link routes to BOM inputs and products in Hub
+                    </button>
+                  </div>
+                )}
               </div>
             ) : buyerExposure.data.status === "NO_LINKED_BUYER_DATA" ? (
               <div

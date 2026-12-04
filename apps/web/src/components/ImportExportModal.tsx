@@ -6,6 +6,9 @@ import {
   type Facility,
   type Organization,
   type FinancialViewMode,
+  type Product,
+  type SupplyInput,
+  type SupplyLane,
 } from "@kulgo/shared";
 import {
   AlertTriangle,
@@ -33,11 +36,15 @@ import {
   previewBulkImportWorkspace,
 } from "../lib/api.js";
 import { buildImportErrorsCsv } from "../lib/import-errors-csv.js";
+import { summarizeLaneLinkCoverage } from "../lib/workspace-utils.js";
 
 export interface ImportExportModalProps {
   open: boolean;
   organization: Organization;
   facilities?: readonly Facility[];
+  lanes?: readonly SupplyLane[];
+  inputs?: readonly SupplyInput[];
+  products?: readonly Product[];
   activeProductId: string | null;
   activeInputId: string | null;
   financialWindow?: {
@@ -48,6 +55,8 @@ export interface ImportExportModalProps {
   onClose: () => void;
   onImported: () => void;
   onOpenMap?: () => void;
+  /** Opens the Hub product/BOM linker so imported routes can be mapped. */
+  onOpenProductLinker?: () => void;
 }
 
 type ModalTab = "import" | "export";
@@ -450,13 +459,21 @@ export function ImportExportModal({
   open,
   organization,
   facilities = [],
+  lanes = [],
+  inputs = [],
+  products = [],
   activeProductId,
   activeInputId,
   financialWindow,
   onClose,
   onImported,
   onOpenMap,
+  onOpenProductLinker,
 }: ImportExportModalProps) {
+  const linkCoverage = useMemo(
+    () => summarizeLaneLinkCoverage(lanes, facilities, inputs, products),
+    [lanes, facilities, inputs, products],
+  );
   const [tab, setTab] = useState<ModalTab>("import");
   const [rawInput, setRawInput] = useState("");
   const [xlsxBase64, setXlsxBase64] = useState<string | null>(null);
@@ -1358,6 +1375,46 @@ export function ImportExportModal({
                       </span>
                     )}
                   </div>
+                  {(linkCoverage.inboundTotal > 0 || linkCoverage.outboundTotal > 0) && (
+                    <div
+                      data-testid="import-link-coverage"
+                      className={`rounded-lg border p-2.5 space-y-1.5 text-[11px] ${
+                        linkCoverage.inboundLinked < linkCoverage.inboundTotal ||
+                        linkCoverage.outboundLinked < linkCoverage.outboundTotal
+                          ? "border-[#F2D59B] dark:border-amber-500/30 bg-[#FEF7E6] dark:bg-amber-950/30 text-[#9A5B00] dark:text-amber-200"
+                          : "border-[#B3DFD0] dark:border-emerald-500/30 bg-[#E6F4EF] dark:bg-emerald-950/20 text-[#046C4E] dark:text-emerald-200"
+                      }`}
+                    >
+                      <p data-testid="import-link-coverage-inbound">
+                        {linkCoverage.inboundLinked}/{linkCoverage.inboundTotal} inbound routes in this workspace linked to product inputs
+                      </p>
+                      <p data-testid="import-link-coverage-outbound">
+                        {linkCoverage.outboundLinked}/{linkCoverage.outboundTotal} outbound routes in this workspace linked to products
+                      </p>
+                      {(linkCoverage.inboundLinked < linkCoverage.inboundTotal ||
+                        linkCoverage.outboundLinked < linkCoverage.outboundTotal) && (
+                        <>
+                          <p>
+                            Buyer exposure is unknown, not zero, until these routes are linked.
+                          </p>
+                          {onOpenProductLinker && (
+                            <button
+                              type="button"
+                              data-testid="import-link-routes-btn"
+                              onClick={() => {
+                                onClose();
+                                onOpenProductLinker();
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#F2D59B] dark:border-amber-500/40 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-[#9A5B00] dark:text-amber-200 hover:bg-[#F9FAF8] dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              Link routes to products in Hub
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
                     <span className="text-[#046C4E] dark:text-emerald-200 font-medium">
                       Next step:
