@@ -1069,6 +1069,7 @@ export interface LaneLinkCoverage {
   inboundLinked: number;
   outboundTotal: number;
   outboundLinked: number;
+  unlinkedInboundLanes: SupplyLane[];
 }
 
 /**
@@ -1091,6 +1092,7 @@ export function summarizeLaneLinkCoverage(
     inboundLinked: 0,
     outboundTotal: 0,
     outboundLinked: 0,
+    unlinkedInboundLanes: [],
   };
   for (const lane of lanes) {
     const direction = resolveLaneDirection(
@@ -1102,6 +1104,7 @@ export function summarizeLaneLinkCoverage(
       coverage.inboundTotal += 1;
       const productId = lane.inputId ? inputsById.get(lane.inputId)?.productId : undefined;
       if (productId && productIds.has(productId)) coverage.inboundLinked += 1;
+      else if (facilitiesById.has(lane.toFacilityId)) coverage.unlinkedInboundLanes.push(lane);
     } else {
       coverage.outboundTotal += 1;
       if (

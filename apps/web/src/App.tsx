@@ -13,6 +13,7 @@ import type {
   Invitation,
   RelationshipDeclaration,
   SupplyInput,
+  SupplyLane,
   UpdateFacilityInput,
   UpdateSupplyLaneInput,
   WorkspaceNetworkResponse,
@@ -64,6 +65,7 @@ import {
   updateAlertPreferences,
   updateFacility,
   updateLane,
+  updateSupplyInput,
   type LiveAlertFeedResponse,
 } from "./lib/api.js";
 import { createRequestGuard, type RequestTicket } from "./lib/request-guard";
@@ -826,6 +828,17 @@ export function App() {
       });
     });
 
+  const handleLinkMaterialToProduct = (inputId: string, productId: string) =>
+    runMutation(async (commit) => {
+      const updated = await updateSupplyInput(inputId, { productId });
+      commit(() => {
+        setNetwork((prev) => ({
+          ...prev,
+          inputs: prev.inputs.map((input) => (input.inputId === inputId ? updated : input)),
+        }));
+      });
+    });
+
   const handleApplyAllocationSplits = (
     splits: ReadonlyArray<{ laneId: string; allocationSplitPct: number }>,
   ) =>
@@ -955,8 +968,17 @@ export function App() {
   );
   const handleOpenProductBuyerLinker = () => {
     setSimulatorOpen(false);
-    setAlertsDrawerOpen(false);
+    setSimulatorAlternativePreset(null);
+    setSelectedFacilityId(null);
+    setSelectedLaneId(null);
     setOpenProductsPanelTrigger((n) => n + 1);
+    navigateToPage("hub");
+  };
+  const handleOpenInboundRoute = (lane: SupplyLane) => {
+    setSimulatorOpen(false);
+    setSimulatorAlternativePreset(null);
+    setSelectedFacilityId(lane.toFacilityId);
+    setSelectedLaneId(lane.laneId);
     navigateToPage("hub");
   };
 
@@ -1086,6 +1108,7 @@ export function App() {
               onCreateProduct={handleCreateProduct}
               onDeleteProduct={handleDeleteProduct}
               onCreateSupplyInput={handleCreateSupplyInput}
+              onLinkMaterialToProduct={handleLinkMaterialToProduct}
               onDeleteSupplyInput={handleDeleteSupplyInput}
               onCreateInvite={handleCreateInvite}
               onContractsChanged={() => loadWorkspaceNetwork(false)}
@@ -1346,6 +1369,7 @@ export function App() {
         financialViewMode={financialViewMode}
         initialAlternativePreset={simulatorAlternativePreset}
         onOpenProductBuyerLinker={handleOpenProductBuyerLinker}
+        onOpenInboundRoute={handleOpenInboundRoute}
         onClose={() => {
           setSimulatorOpen(false);
           setSimulatorAlternativePreset(null);
@@ -1406,11 +1430,11 @@ export function App() {
         activeProductId={activeProductId}
         activeInputId={activeInputId}
         financialWindow={financialWindow}
-        onOpenProductLinker={handleOpenProductBuyerLinker}
+        onOpenProductBuyerLinker={handleOpenProductBuyerLinker}
+        onOpenInboundRoute={handleOpenInboundRoute}
+        onOpenHub={() => navigateToPage("hub")}
         onClose={() => setImportExportOpen(false)}
-        onImported={() => {
-          void loadWorkspaceNetwork(true);
-        }}
+        onImported={() => loadWorkspaceNetwork(true)}
         onOpenMap={() => {
           setMapViewMode("map");
           navigateToPage("map");

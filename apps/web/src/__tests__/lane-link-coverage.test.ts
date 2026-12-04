@@ -14,8 +14,9 @@ describe("summarizeLaneLinkCoverage", () => {
 
   it("reports zero linked when nothing is mapped", () => {
     const lanes = [lane("a", "s1", "own"), lane("b", "own", "b1")];
-    expect(summarizeLaneLinkCoverage(lanes, facilities, inputs, products)).toEqual({
+    expect(summarizeLaneLinkCoverage(lanes, facilities, inputs, products)).toMatchObject({
       inboundTotal: 1, inboundLinked: 0, outboundTotal: 1, outboundLinked: 0,
+      unlinkedInboundLanes: [lanes[0]],
     });
   });
 
@@ -26,8 +27,9 @@ describe("summarizeLaneLinkCoverage", () => {
       lane("c", "own", "b1", { productId: "p1" }),
       lane("d", "own", "b2", { productId: "gone" }),
     ];
-    expect(summarizeLaneLinkCoverage(lanes, facilities, inputs, products)).toEqual({
+    expect(summarizeLaneLinkCoverage(lanes, facilities, inputs, products)).toMatchObject({
       inboundTotal: 2, inboundLinked: 1, outboundTotal: 2, outboundLinked: 1,
+      unlinkedInboundLanes: [lanes[1]],
     });
   });
 
@@ -46,6 +48,7 @@ describe("summarizeLaneLinkCoverage", () => {
   it("handles empty input and unknown input ids", () => {
     expect(summarizeLaneLinkCoverage([], [], [], [])).toEqual({
       inboundTotal: 0, inboundLinked: 0, outboundTotal: 0, outboundLinked: 0,
+      unlinkedInboundLanes: [],
     });
     const lanes = [lane("u", "s1", "own", { inputId: "nope" })];
     expect(summarizeLaneLinkCoverage(lanes, facilities, inputs, products).inboundLinked).toBe(0);

@@ -815,6 +815,7 @@ export interface DownstreamBuyerExposureResult {
   totalDownstreamLanes: number;
   linkedDownstreamLanes: number;
   unlinkedDownstreamLanes: number;
+  missingBomLaneIds: string[];
   assumptionNote: string;
 }
 
@@ -867,12 +868,14 @@ export function computeDownstreamBuyerExposure(params: {
   const unlinkedDownstreamLanes = downstreamLanes.length - allLinkedDownstreamLanes.length;
 
   const upstreamLanes = lanes.filter((lane) => !isDownstream(lane));
-  const upstreamProductId = (lane: SupplyLane) =>
-    lane.inputId ? inputsById.get(lane.inputId)?.productId : undefined;
+  const upstreamProductId = (lane: SupplyLane) => {
+    const productId = lane.inputId ? inputsById.get(lane.inputId)?.productId : undefined;
+    return productId && productsById.has(productId) ? productId : undefined;
+  };
   const hasBomInScope = (!selectedProductId && upstreamLanes.length === 0) || upstreamLanes.some((lane) => {
     const productId = upstreamProductId(lane);
     return Boolean(
-      productId && productsById.has(productId) &&
+      productId &&
       (!selectedProductId || productId === selectedProductId) &&
       (!selectedInputId || lane.inputId === selectedInputId),
     );
@@ -976,10 +979,10 @@ export function computeDownstreamBuyerExposure(params: {
     }
   }
 
-  const missingBomCount = affectedUpstreamLanes.filter((lane) => {
-    const productId = upstreamProductId(lane);
-    return !productId || !productsById.has(productId);
-  }).length;
+  const missingBomLaneIds = affectedUpstreamLanes
+    .filter((lane) => !upstreamProductId(lane))
+    .map((lane) => lane.laneId);
+  const missingBomCount = missingBomLaneIds.length;
   const missingBuyerData =
     missingBuyerLinks.length > 0 ||
     ((Boolean(selectedProductId) || products.length > 0 || downstreamLanes.length > 0) &&
@@ -1017,6 +1020,7 @@ export function computeDownstreamBuyerExposure(params: {
     totalDownstreamLanes: downstreamLanes.length,
     linkedDownstreamLanes: linkedDownstreamLanes.length,
     unlinkedDownstreamLanes,
+    missingBomLaneIds,
     assumptionNote,
   };
 }

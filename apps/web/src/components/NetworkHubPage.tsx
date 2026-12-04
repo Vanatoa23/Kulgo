@@ -101,6 +101,7 @@ export interface NetworkHubPageProps {
     input: CreateSupplyInputInput,
   ) => Promise<SupplyInput | null>;
   onDeleteSupplyInput?: (inputId: string) => Promise<boolean>;
+  onLinkMaterialToProduct: (inputId: string, productId: string) => Promise<boolean>;
   onCreateInvite: (
     input: CreateInviteInput,
   ) => Promise<CreateInviteResponse | null>;
@@ -198,6 +199,7 @@ export function NetworkHubPage({
   onDeleteProduct,
   onCreateSupplyInput,
   onDeleteSupplyInput,
+  onLinkMaterialToProduct,
   onCreateInvite,
   onContractsChanged,
 }: NetworkHubPageProps) {
@@ -275,14 +277,16 @@ export function NetworkHubPage({
     let updatedCount = 0;
     try {
       for (const lane of downstreamLanes) {
+        if (!Object.hasOwn(selectedOutboundLaneIds, lane.laneId)) continue;
         const shouldLink = Boolean(selectedOutboundLaneIds[lane.laneId]);
         const currentlyLinked = lane.productId === productId;
-        if (shouldLink && !currentlyLinked) {
-          const ok = await onUpdateLane(lane.laneId, { productId });
-          if (ok) updatedCount += 1;
-        } else if (!shouldLink && currentlyLinked) {
-          const ok = await onUpdateLane(lane.laneId, { productId: null });
-          if (ok) updatedCount += 1;
+        if (shouldLink !== currentlyLinked) {
+          const ok = await onUpdateLane(lane.laneId, { productId: shouldLink ? productId : null });
+          if (!ok) {
+            setProductLinkNotice("Some buyer links could not be saved. Review the error and retry.");
+            return;
+          }
+          updatedCount += 1;
         }
       }
       const linkedTotal = downstreamLanes.filter((l) =>
@@ -842,7 +846,7 @@ export function NetworkHubPage({
                   const parentProduct = inp.productId
                     ? productsById.get(inp.productId)
                     : undefined;
-                  const routeCount = lanes.filter(
+                  const routeCount = effectiveAllLanes.filter(
                     (l) => l.inputId === inp.inputId,
                   ).length;
                   return (
@@ -1292,7 +1296,9 @@ export function NetworkHubPage({
         <NodeInspectorDrawer
           facility={selectedFacility}
           allFacilities={effectiveAllFacilities}
-          lanes={lanes}
+          lanes={selectedLaneId && !lanes.some((lane) => lane.laneId === selectedLaneId)
+            ? effectiveAllLanes
+            : lanes}
           inputs={inputs}
           products={products}
           contracts={contracts}
@@ -1312,6 +1318,7 @@ export function NetworkHubPage({
           onCreateLane={onCreateLane}
           onUpdateLane={onUpdateLane}
           onCreateSupplyInput={onCreateSupplyInput}
+          onLinkMaterialToProduct={onLinkMaterialToProduct}
           onApplyAllocationSplits={onApplyAllocationSplits}
           onDeleteLane={onDeleteLane}
           onCreateInvite={onCreateInvite}
