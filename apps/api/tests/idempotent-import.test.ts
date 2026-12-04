@@ -835,4 +835,143 @@ describe("Product-linked deliveries and owned-site import preflight", () => {
     });
     expect((await network()).lanes.find((lane) => lane.laneId === legacy.laneId)?.productId).toBe(a.productId);
   });
+
+  it.each(["SUPPLIER", "BUYER"] as const)(
+    "rejects unmapped/unsupported countries in %s CSV imports without Tallinn fallback and supports corrected-row retry without duplicate routes",
+    async (mode) => {
+      const { run, network } = await fixture();
+      await run({ facilities: [site("Dispatch Plant")] });
+      const before = await network();
+      expect(before.facilities).toHaveLength(1);
+
+      const isSupplier = mode === "SUPPLIER";
+      const header = isSupplier
+        ? "supplier_name,country_code,owned_site,material_category,annual_volume,lat,lng"
+        : "buyer_name,country_code,owned_site,material_category,annual_volume,lat,lng";
+
+      const csv = (...rows: string[]) => ({ csv: [header, ...rows].join("\n") });
+
+      const initialDraft = csv(
+        `Nordic Partner,FI,Dispatch Plant,Components,100,,`,
+        `Unknown Country Partner,ZZ,Dispatch Plant,Components,50,,`,
+        `Malformed Country Partner,ZZZ,Dispatch Plant,Components,50,,`,
+        `Missing Country Partner,,Dispatch Plant,Components,50,,`,
+        `Spanish Partner No Coords,ES,Dispatch Plant,Components,75,,`,
+        `Spanish Partner Partial Coords,ES,Dispatch Plant,Components,75,40.4168,`,
+        `Aland Partner,AX,Dispatch Plant,Components,75,,`,
+        `Malformed Latitude,FI,Dispatch Plant,Components,75,west,25`,
+        `Out of Range Longitude,FI,Dispatch Plant,Components,75,60,181`,
+      );
+
+      // 1. Preview (dryRun: true)
+      const preview = await run(initialDraft, true);
+      expect(preview).toMatchObject({
+        dryRun: true,
+        createdFacilities: 1,
+        createdLanes: 1,
+        rejectedRows: 8,
+      });
+      expect(preview.errors).toEqual([
+        expect.objectContaining({ row: 3, entity: "FACILITY", field: "country_code" }),
+        expect.objectContaining({ row: 4, entity: "FACILITY", field: "country_code" }),
+        expect.objectContaining({ row: 5, entity: "FACILITY", field: "country_code" }),
+        expect.objectContaining({
+          row: 6,
+          entity: "FACILITY",
+          field: "lat",
+          message: expect.stringContaining("ES"),
+        }),
+        expect.objectContaining({
+          row: 7,
+          entity: "FACILITY",
+          field: "lng",
+          message: expect.stringContaining("Both lat and lng"),
+        }),
+        expect.objectContaining({
+          row: 8,
+          entity: "FACILITY",
+          field: "lat",
+          message: expect.stringContaining("No default country centroid"),
+        }),
+        expect.objectContaining({ row: 9, entity: "FACILITY", field: "lat" }),
+        expect.objectContaining({ row: 10, entity: "FACILITY", field: "lng" }),
+      ]);
+      expect(await network()).toEqual(before);
+
+      // 2. Commit (dryRun: false)
+      const committed = await run(initialDraft, false);
+      expect(committed).toEqual({ ...preview, dryRun: false });
+
+      const afterFirstCommit = await network();
+      const partnersAfterFirst = afterFirstCommit.facilities.filter((f) => !f.isOwnFacility);
+      expect(partnersAfterFirst).toHaveLength(1);
+      expect(partnersAfterFirst[0]).toMatchObject({
+        name: "Nordic Partner",
+        countryCode: "FI",
+        locationPrecision: "HQ_ESTIMATED",
+      });
+      expect(afterFirstCommit.lanes).toHaveLength(1);
+
+      // 3. Corrected-row retry (re-submitting full CSV with fixed rows) must not duplicate existing route
+      const correctedDraft = csv(
+        `Nordic Partner,FI,Dispatch Plant,Components,100,,`,
+        `German Partner,DE,Dispatch Plant,Components,50,,`,
+        `Spanish Partner With Coords,ES,Dispatch Plant,Components,75,40.4168,-3.7038`,
+        `Aland Partner,ax,Dispatch Plant,Components,75,60.0973,19.9348`,
+      );
+
+      const retryPreview = await run(correctedDraft, true);
+      expect(retryPreview).toMatchObject({
+        dryRun: true,
+        createdFacilities: 3,
+        skippedFacilities: 1,
+        createdLanes: 3,
+        skippedLanes: 1,
+        rejectedRows: 0,
+        errors: [],
+      });
+
+      const retryCommit = await run(correctedDraft, false);
+      expect(retryCommit).toEqual({ ...retryPreview, dryRun: false });
+
+      const finalNetwork = await network();
+      const finalPartners = finalNetwork.facilities.filter((f) => !f.isOwnFacility);
+      expect(finalPartners).toHaveLength(4);
+      expect(finalNetwork.lanes).toHaveLength(4);
+
+      const spanishPartner = finalPartners.find((f) => f.name === "Spanish Partner With Coords");
+      expect(spanishPartner).toMatchObject({
+        countryCode: "ES",
+        lat: 40.4168,
+        lng: -3.7038,
+        locationPrecision: "SITE_VERIFIED",
+      });
+      expect(finalPartners.find((f) => f.name === "Aland Partner")).toMatchObject({
+        countryCode: "AX",
+        lat: 60.0973,
+        lng: 19.9348,
+        locationPrecision: "SITE_VERIFIED",
+      });
+      expect(finalPartners.some((f) => f.lat === 59.437 && f.lng === 24.7536)).toBe(false);
+
+      const locationRetry = await run(csv(
+        `Nordic Partner,FI,Dispatch Plant,Components,100,61.5,23.75`,
+        `Nordic Partner,FI,Dispatch Plant,Components,100,,`,
+      ));
+      expect(locationRetry).toMatchObject({
+        updatedFacilities: 1,
+        skippedFacilities: 1,
+        createdLanes: 0,
+        rejectedRows: 0,
+      });
+      const afterLocationRetry = await network();
+      expect(afterLocationRetry.facilities.find((f) => f.name === "Nordic Partner")).toMatchObject({
+        facilityId: partnersAfterFirst[0]!.facilityId,
+        lat: 61.5,
+        lng: 23.75,
+        locationPrecision: "SITE_VERIFIED",
+      });
+      expect(afterLocationRetry.lanes).toHaveLength(4);
+    },
+  );
 });

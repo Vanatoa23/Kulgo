@@ -6,6 +6,7 @@ import {
   BulkImportLaneRowSchema,
   BulkImportSummarySchema,
   WorkspaceExportJsonSchema,
+  isValidIsoCountryCode,
   resolveFacilityRole,
   resolveLaneDirection,
   type BulkImportError,
@@ -566,6 +567,83 @@ const IMPORT_COUNTRY_CENTROIDS: Readonly<Record<string, readonly [number, number
   CN: [31.2304, 121.4737],
 };
 
+function resolveImportedPartnerLocation(
+  countryCode: string,
+  rawLat: string | undefined,
+  rawLng: string | undefined,
+  rowNumber: number,
+):
+  | { ok: true; lat: number; lng: number; hasExactCoords: boolean }
+  | { ok: false; error: BulkImportError } {
+  const explicitLat = parseOptionalNumber(rawLat);
+  const explicitLng = parseOptionalNumber(rawLng);
+  const hasLat = explicitLat !== undefined;
+  const hasLng = explicitLng !== undefined;
+
+  if (hasLat !== hasLng) {
+    return {
+      ok: false,
+      error: {
+        row: rowNumber,
+        entity: "FACILITY",
+        field: hasLat ? "lng" : "lat",
+        message: `Both lat and lng coordinates must be provided together for "${countryCode}".`,
+      },
+    };
+  }
+
+  if (hasLat && hasLng) {
+    if (!Number.isFinite(explicitLat) || explicitLat < -90 || explicitLat > 90) {
+      return {
+        ok: false,
+        error: {
+          row: rowNumber,
+          entity: "FACILITY",
+          field: "lat",
+          message: `Invalid lat "${rawLat}". Expected a finite number between -90 and 90.`,
+        },
+      };
+    }
+    if (!Number.isFinite(explicitLng) || explicitLng < -180 || explicitLng > 180) {
+      return {
+        ok: false,
+        error: {
+          row: rowNumber,
+          entity: "FACILITY",
+          field: "lng",
+          message: `Invalid lng "${rawLng}". Expected a finite number between -180 and 180.`,
+        },
+      };
+    }
+    return {
+      ok: true,
+      lat: explicitLat,
+      lng: explicitLng,
+      hasExactCoords: true,
+    };
+  }
+
+  const centroid = IMPORT_COUNTRY_CENTROIDS[countryCode];
+  if (!centroid) {
+    return {
+      ok: false,
+      error: {
+        row: rowNumber,
+        entity: "FACILITY",
+        field: "lat",
+        message: `No default country centroid is available for "${countryCode}". Provide valid lat and lng coordinates for this row.`,
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    lat: centroid[0],
+    lng: centroid[1],
+    hasExactCoords: false,
+  };
+}
+
 export interface SupplierOutreachHint {
   supplierName: string;
   email: string;
@@ -593,6 +671,7 @@ type ImportFacilityItem = {
   rowNumber: number;
   raw: unknown;
   hasExactCoordinates?: boolean;
+  usesCountryCentroid?: boolean;
 };
 
 export interface ParsedCsvPayload {
@@ -687,29 +766,38 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
         continue;
       }
 
-      const countryCode = (record.countrycode || "EE").toUpperCase();
-      if (!/^[A-Z]{2}$/.test(countryCode)) {
+      const countryCode = (record.countrycode || "").toUpperCase();
+      if (!/^[A-Z]{2}$/.test(countryCode) || !isValidIsoCountryCode(countryCode)) {
         errors.push({
           row: rowNumber,
           entity: "FACILITY",
           field: "country_code",
-          message: `Invalid country_code "${record.countrycode}". Expected 2-letter ISO code.`,
+          message: `Unsupported or invalid country_code "${record.countrycode ?? ""}". Expected a valid 2-letter ISO country code.`,
         });
         continue;
       }
 
-      const centroid = IMPORT_COUNTRY_CENTROIDS[countryCode] ?? [59.437, 24.7536];
-      const lat = parseOptionalNumber(record.lat) ?? centroid[0];
-      const lng = parseOptionalNumber(record.lng) ?? centroid[1];
+      const resolvedCoords = resolveImportedPartnerLocation(
+        countryCode,
+        record.lat,
+        record.lng,
+        rowNumber,
+      );
+      if (resolvedCoords.ok === false) {
+        errors.push(resolvedCoords.error);
+        continue;
+      }
+      const { lat, lng, hasExactCoords } = resolvedCoords;
       const refKey = `sup-row-${rowNumber}`;
 
       facilities.push({
         rowNumber,
+        usesCountryCentroid: !hasExactCoords,
         raw: {
           refKey,
           name: supplierName,
           kind: "FACTORY",
-          locationPrecision: "HQ_ESTIMATED",
+          locationPrecision: hasExactCoords ? "SITE_VERIFIED" : "HQ_ESTIMATED",
           countryCode,
           regionCode: record.regioncode || null,
           lat,
@@ -791,28 +879,33 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
         continue;
       }
 
-      const countryCode = (record.countrycode || "EE").toUpperCase();
-      if (!/^[A-Z]{2}$/.test(countryCode)) {
+      const countryCode = (record.countrycode || "").toUpperCase();
+      if (!/^[A-Z]{2}$/.test(countryCode) || !isValidIsoCountryCode(countryCode)) {
         errors.push({
           row: rowNumber,
           entity: "FACILITY",
           field: "country_code",
-          message: `Invalid country_code "${record.countrycode}". Expected 2-letter ISO code.`,
+          message: `Unsupported or invalid country_code "${record.countrycode ?? ""}". Expected a valid 2-letter ISO country code.`,
         });
         continue;
       }
 
-      const centroid = IMPORT_COUNTRY_CENTROIDS[countryCode] ?? [59.437, 24.7536];
-      const explicitLat = parseOptionalNumber(record.lat);
-      const explicitLng = parseOptionalNumber(record.lng);
-      const lat = explicitLat ?? centroid[0];
-      const lng = explicitLng ?? centroid[1];
-      const hasExactCoords =
-        explicitLat !== undefined && explicitLng !== undefined;
+      const resolvedCoords = resolveImportedPartnerLocation(
+        countryCode,
+        record.lat,
+        record.lng,
+        rowNumber,
+      );
+      if (resolvedCoords.ok === false) {
+        errors.push(resolvedCoords.error);
+        continue;
+      }
+      const { lat, lng, hasExactCoords } = resolvedCoords;
       const refKey = `cli-row-${rowNumber}`;
 
       facilities.push({
         rowNumber,
+        usesCountryCentroid: !hasExactCoords,
         raw: {
           refKey,
           name: buyerName,
@@ -1184,6 +1277,7 @@ function buildFacilityUpdatePatch(
   existing: Facility,
   incoming: CreateFacilityInput,
   raw: Record<string, unknown>,
+  usesCountryCentroid: boolean | undefined,
 ): UpdateFacilityInput {
   const patch: UpdateFacilityInput = {};
   if (raw.name !== undefined && incoming.name.trim() !== existing.name.trim()) {
@@ -1192,11 +1286,19 @@ function buildFacilityUpdatePatch(
   if (raw.kind !== undefined && incoming.kind !== existing.kind) {
     patch.kind = incoming.kind;
   }
-  if (
-    raw.locationPrecision !== undefined &&
-    incoming.locationPrecision !== existing.locationPrecision
-  ) {
-    patch.locationPrecision = incoming.locationPrecision;
+  if (!usesCountryCentroid) {
+    if (
+      raw.locationPrecision !== undefined &&
+      incoming.locationPrecision !== existing.locationPrecision
+    ) {
+      patch.locationPrecision = incoming.locationPrecision;
+    }
+    if (raw.lat !== undefined && !valuesEqual(incoming.lat, existing.lat)) {
+      patch.lat = incoming.lat;
+    }
+    if (raw.lng !== undefined && !valuesEqual(incoming.lng, existing.lng)) {
+      patch.lng = incoming.lng;
+    }
   }
   if (
     raw.countryCode !== undefined &&
@@ -1209,12 +1311,6 @@ function buildFacilityUpdatePatch(
     !valuesEqual(incoming.regionCode ?? null, existing.regionCode ?? null)
   ) {
     patch.regionCode = incoming.regionCode ?? null;
-  }
-  if (raw.lat !== undefined && !valuesEqual(incoming.lat, existing.lat)) {
-    patch.lat = incoming.lat;
-  }
-  if (raw.lng !== undefined && !valuesEqual(incoming.lng, existing.lng)) {
-    patch.lng = incoming.lng;
   }
   if (
     raw.isOwnFacility !== undefined &&
@@ -1707,7 +1803,7 @@ async function executeBulkImportUnlocked(
     if (existingMatchId) {
       const existingFac = facilitiesById.get(existingMatchId);
       if (existingFac) {
-        const patch = buildFacilityUpdatePatch(existingFac, createInput, rawObj);
+        const patch = buildFacilityUpdatePatch(existingFac, createInput, rawObj, item.usesCountryCentroid);
         if (Object.keys(patch).length > 0) {
           const updated = {
             ...existingFac,
