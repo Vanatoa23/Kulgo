@@ -38,7 +38,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { getFacilityAlternatives } from "../lib/api.js";
 import { formatGraphNodeBadge } from "../lib/labels.js";
 import { CountrySelect } from "./CountrySelect.js";
@@ -241,6 +241,7 @@ export function NodeInspectorDrawer({
   const [expandedLaneId, setExpandedLaneId] = useState<string | null>(
     initialLaneId ?? outgoingLanes[0]?.laneId ?? incomingLanes[0]?.laneId ?? null,
   );
+  const initialLaneButtonRef = useRef<HTMLButtonElement>(null);
   const [showAdvancedLane, setShowAdvancedLane] = useState(false);
 
   // Lane edit state
@@ -349,6 +350,12 @@ export function NodeInspectorDrawer({
         null,
     );
   }, [facility.facilityId, initialLaneId]);
+
+  useEffect(() => {
+    if (initialLaneId && initialLaneId === expandedLaneId) {
+      initialLaneButtonRef.current?.focus();
+    }
+  }, [initialLaneId, expandedLaneId]);
 
   // Sync split drafts when outgoing lanes change
   useEffect(() => {
@@ -1367,6 +1374,7 @@ export function NodeInspectorDrawer({
                   >
                     <button
                       type="button"
+                      ref={lane.laneId === initialLaneId ? initialLaneButtonRef : undefined}
                       aria-expanded={isExpanded}
                       aria-label={`Toggle route ${fromFac?.name ?? "Origin"} to ${toFac?.name ?? "Destination"}`}
                       onClick={() =>

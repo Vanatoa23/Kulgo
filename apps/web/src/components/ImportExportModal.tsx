@@ -474,6 +474,10 @@ export function ImportExportModal({
   onOpenProductBuyerLinker,
   onOpenInboundRoute,
 }: ImportExportModalProps) {
+  const [tab, setTab] = useState<ModalTab>("import");
+  const [rawInput, setRawInput] = useState("");
+  const [xlsxBase64, setXlsxBase64] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const linkCoverage = useMemo(
     () => summarizeLaneLinkCoverage(lanes, facilities, inputs, products),
     [lanes, facilities, inputs, products],
@@ -481,10 +485,6 @@ export function ImportExportModal({
   const missingInbound = linkCoverage.inboundLinked < linkCoverage.inboundTotal;
   const missingOutbound = linkCoverage.outboundLinked < linkCoverage.outboundTotal;
   const [coverageReady, setCoverageReady] = useState(false);
-  const [tab, setTab] = useState<ModalTab>("import");
-  const [rawInput, setRawInput] = useState("");
-  const [xlsxBase64, setXlsxBase64] = useState<string | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
   const [downloadingTemplate, setDownloadingTemplate] = useState<string | null>(
     null,
   );
@@ -1383,7 +1383,7 @@ export function ImportExportModal({
                     )}
                   </div>
                   {!coverageReady && (
-                    <p className="text-[11px]">Route link coverage is unavailable. Reopen the workspace to review imported routes.</p>
+                    <p className="text-[11px]">The workspace could not be refreshed. Reload the page to review imported route links.</p>
                   )}
                   {coverageReady && (linkCoverage.inboundTotal > 0 || linkCoverage.outboundTotal > 0) && (
                     <div
