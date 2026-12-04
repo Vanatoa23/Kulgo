@@ -858,6 +858,9 @@ describe("Product-linked deliveries and owned-site import preflight", () => {
         `Missing Country Partner,,Dispatch Plant,Components,50,,`,
         `Spanish Partner No Coords,ES,Dispatch Plant,Components,75,,`,
         `Spanish Partner Partial Coords,ES,Dispatch Plant,Components,75,40.4168,`,
+        `Aland Partner,AX,Dispatch Plant,Components,75,,`,
+        `Malformed Latitude,FI,Dispatch Plant,Components,75,west,25`,
+        `Out of Range Longitude,FI,Dispatch Plant,Components,75,60,181`,
       );
 
       // 1. Preview (dryRun: true)
@@ -866,7 +869,7 @@ describe("Product-linked deliveries and owned-site import preflight", () => {
         dryRun: true,
         createdFacilities: 1,
         createdLanes: 1,
-        rejectedRows: 5,
+        rejectedRows: 8,
       });
       expect(preview.errors).toEqual([
         expect.objectContaining({ row: 3, entity: "FACILITY", field: "country_code" }),
@@ -884,6 +887,14 @@ describe("Product-linked deliveries and owned-site import preflight", () => {
           field: "lng",
           message: expect.stringContaining("Both lat and lng"),
         }),
+        expect.objectContaining({
+          row: 8,
+          entity: "FACILITY",
+          field: "lat",
+          message: expect.stringContaining("No default country centroid"),
+        }),
+        expect.objectContaining({ row: 9, entity: "FACILITY", field: "lat" }),
+        expect.objectContaining({ row: 10, entity: "FACILITY", field: "lng" }),
       ]);
       expect(await network()).toEqual(before);
 
@@ -906,14 +917,15 @@ describe("Product-linked deliveries and owned-site import preflight", () => {
         `Nordic Partner,FI,Dispatch Plant,Components,100,,`,
         `German Partner,DE,Dispatch Plant,Components,50,,`,
         `Spanish Partner With Coords,ES,Dispatch Plant,Components,75,40.4168,-3.7038`,
+        `Aland Partner,ax,Dispatch Plant,Components,75,60.0973,19.9348`,
       );
 
       const retryPreview = await run(correctedDraft, true);
       expect(retryPreview).toMatchObject({
         dryRun: true,
-        createdFacilities: 2,
+        createdFacilities: 3,
         skippedFacilities: 1,
-        createdLanes: 2,
+        createdLanes: 3,
         skippedLanes: 1,
         rejectedRows: 0,
         errors: [],
@@ -924,8 +936,8 @@ describe("Product-linked deliveries and owned-site import preflight", () => {
 
       const finalNetwork = await network();
       const finalPartners = finalNetwork.facilities.filter((f) => !f.isOwnFacility);
-      expect(finalPartners).toHaveLength(3);
-      expect(finalNetwork.lanes).toHaveLength(3);
+      expect(finalPartners).toHaveLength(4);
+      expect(finalNetwork.lanes).toHaveLength(4);
 
       const spanishPartner = finalPartners.find((f) => f.name === "Spanish Partner With Coords");
       expect(spanishPartner).toMatchObject({
@@ -934,7 +946,32 @@ describe("Product-linked deliveries and owned-site import preflight", () => {
         lng: -3.7038,
         locationPrecision: "SITE_VERIFIED",
       });
+      expect(finalPartners.find((f) => f.name === "Aland Partner")).toMatchObject({
+        countryCode: "AX",
+        lat: 60.0973,
+        lng: 19.9348,
+        locationPrecision: "SITE_VERIFIED",
+      });
       expect(finalPartners.some((f) => f.lat === 59.437 && f.lng === 24.7536)).toBe(false);
+
+      const locationRetry = await run(csv(
+        `Nordic Partner,FI,Dispatch Plant,Components,100,61.5,23.75`,
+        `Nordic Partner,FI,Dispatch Plant,Components,100,,`,
+      ));
+      expect(locationRetry).toMatchObject({
+        updatedFacilities: 1,
+        skippedFacilities: 1,
+        createdLanes: 0,
+        rejectedRows: 0,
+      });
+      const afterLocationRetry = await network();
+      expect(afterLocationRetry.facilities.find((f) => f.name === "Nordic Partner")).toMatchObject({
+        facilityId: partnersAfterFirst[0]!.facilityId,
+        lat: 61.5,
+        lng: 23.75,
+        locationPrecision: "SITE_VERIFIED",
+      });
+      expect(afterLocationRetry.lanes).toHaveLength(4);
     },
   );
 });

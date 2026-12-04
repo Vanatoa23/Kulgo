@@ -671,6 +671,7 @@ type ImportFacilityItem = {
   rowNumber: number;
   raw: unknown;
   hasExactCoordinates?: boolean;
+  usesCountryCentroid?: boolean;
 };
 
 export interface ParsedCsvPayload {
@@ -782,7 +783,7 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
         record.lng,
         rowNumber,
       );
-      if (!resolvedCoords.ok) {
+      if (resolvedCoords.ok === false) {
         errors.push(resolvedCoords.error);
         continue;
       }
@@ -791,7 +792,7 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
 
       facilities.push({
         rowNumber,
-        hasExactCoordinates: hasExactCoords,
+        usesCountryCentroid: !hasExactCoords,
         raw: {
           refKey,
           name: supplierName,
@@ -895,7 +896,7 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
         record.lng,
         rowNumber,
       );
-      if (!resolvedCoords.ok) {
+      if (resolvedCoords.ok === false) {
         errors.push(resolvedCoords.error);
         continue;
       }
@@ -904,7 +905,7 @@ export function parseBulkImportMatrix(matrix: string[][]): ParsedCsvPayload {
 
       facilities.push({
         rowNumber,
-        hasExactCoordinates: hasExactCoords,
+        usesCountryCentroid: !hasExactCoords,
         raw: {
           refKey,
           name: buyerName,
@@ -1276,6 +1277,7 @@ function buildFacilityUpdatePatch(
   existing: Facility,
   incoming: CreateFacilityInput,
   raw: Record<string, unknown>,
+  usesCountryCentroid: boolean | undefined,
 ): UpdateFacilityInput {
   const patch: UpdateFacilityInput = {};
   if (raw.name !== undefined && incoming.name.trim() !== existing.name.trim()) {
@@ -1284,11 +1286,19 @@ function buildFacilityUpdatePatch(
   if (raw.kind !== undefined && incoming.kind !== existing.kind) {
     patch.kind = incoming.kind;
   }
-  if (
-    raw.locationPrecision !== undefined &&
-    incoming.locationPrecision !== existing.locationPrecision
-  ) {
-    patch.locationPrecision = incoming.locationPrecision;
+  if (!usesCountryCentroid) {
+    if (
+      raw.locationPrecision !== undefined &&
+      incoming.locationPrecision !== existing.locationPrecision
+    ) {
+      patch.locationPrecision = incoming.locationPrecision;
+    }
+    if (raw.lat !== undefined && !valuesEqual(incoming.lat, existing.lat)) {
+      patch.lat = incoming.lat;
+    }
+    if (raw.lng !== undefined && !valuesEqual(incoming.lng, existing.lng)) {
+      patch.lng = incoming.lng;
+    }
   }
   if (
     raw.countryCode !== undefined &&
@@ -1301,12 +1311,6 @@ function buildFacilityUpdatePatch(
     !valuesEqual(incoming.regionCode ?? null, existing.regionCode ?? null)
   ) {
     patch.regionCode = incoming.regionCode ?? null;
-  }
-  if (raw.lat !== undefined && !valuesEqual(incoming.lat, existing.lat)) {
-    patch.lat = incoming.lat;
-  }
-  if (raw.lng !== undefined && !valuesEqual(incoming.lng, existing.lng)) {
-    patch.lng = incoming.lng;
   }
   if (
     raw.isOwnFacility !== undefined &&
@@ -1799,7 +1803,7 @@ async function executeBulkImportUnlocked(
     if (existingMatchId) {
       const existingFac = facilitiesById.get(existingMatchId);
       if (existingFac) {
-        const patch = buildFacilityUpdatePatch(existingFac, createInput, rawObj);
+        const patch = buildFacilityUpdatePatch(existingFac, createInput, rawObj, item.usesCountryCentroid);
         if (Object.keys(patch).length > 0) {
           const updated = {
             ...existingFac,
